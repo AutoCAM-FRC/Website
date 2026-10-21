@@ -5,7 +5,7 @@ import { ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { useParams } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
-import { Alert } from "@/app/signup/page";
+import { Alert } from "@/components/Auth/AuthVisuals";
 import type { ApiKey } from "@/app/types";
 import trpcClient from '@/lib/trpc/client';
 

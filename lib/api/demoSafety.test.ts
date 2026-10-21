@@ -1,0 +1,90 @@
+import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { NextRequest } from 'next/server';
+import { eq } from 'drizzle-orm';
+import { randomUUID } from 'node:crypto';
+import db from '../db';
+import { user } from '../db/schema/auth';
+import { Teams, Materials } from '../db/schema/core';
+import { TeamKeys } from '../db/schema/entities';
+import { Parts, Plates, PartCategories, PartCategoryAssignments, Jobs } from '../db/schema/cam';
+import { auth } from '../auth/server';
+import { createKeyDigest } from '../auth/keyDigest';
+import { checkUserTeam } from './common';
+import { PUT as Assign } from './pc/assignments';
+import { POST as Queue } from './plates/jobs';
+import { Request, Complete, Heartbeat } from './jobs';
+import { scopeNames as scopes } from '../scopes';
+vi.spyOn(auth.api,'getSession').mockResolvedValue(null);
+let token:string,team:number,other:number,category:number,plate:number,part:number,second:number;
+function req(path:string, body?:object, claim?:{id:number;claim_token:string}) {
+ const headers:Record<string,string>={authorization:`Bearer ${token}`};
+ if(body)headers['content-type']='application/json';
+ if(claim){headers['x-autocam-job-id']=String(claim.id);headers['x-autocam-claim-token']=claim.claim_token;}
+ return new NextRequest('http://127.0.0.1'+path,{method:'POST',headers,body:body?JSON.stringify(body):undefined});
+}
+const params=(id?:number)=>({params:Promise.resolve(id?{id}:undefined)});
+beforeEach(async()=>{
+ token=randomUUID();const uid=randomUUID();
+ await db.insert(user).values({id:uid,email:uid+'@example.test',name:'Review'});
+ [team,other]=(await db.insert(Teams).values([{name:uid,owner:uid},{name:uid+'other',owner:uid}]).returning()).map(t=>t.id);
+ await db.insert(TeamKeys).values({team_id:team,name:uid,digest:createKeyDigest(token),scopes:[scopes.jobs.create,scopes.jobs.process,scopes.pc.assignments.write]});
+ await db.insert(Materials).values({team_id:team,name:'AL 6061'});
+ [category]=(await db.insert(PartCategories).values({team_id:team,material:'AL 6061',thickness:.125}).returning()).map(p=>p.id);
+ [plate]=(await db.insert(Plates).values({category_id:category,name:'Test',width:24,length:48,true_depth:.125}).returning()).map(p=>p.id);
+ [part,second]=(await db.insert(Parts).values([{category_id:category,name:'A',epic:'e',ticket:'t',quantity:3,original_quantity:3},{category_id:category,name:'B',epic:'e',ticket:'t',quantity:1,original_quantity:1}]).returning()).map(p=>p.id);
+});
+describe('Team and inventory boundaries',()=>{
+ test('API keys cannot authorize another team',async()=>{
+  await expect(db.transaction(tx=>checkUserTeam(tx as never,{keyDigest:createKeyDigest(token)},other))).rejects.toMatchObject({status:403});
+  await expect(db.transaction(tx=>checkUserTeam(tx as never,{keyDigest:createKeyDigest(token)},team))).resolves.toBeUndefined();
+ });
+ test('batch assignment fails without partially reserving another part',async()=>{
+  const res=await Assign(req('/assign',{plate_id:plate,assignments:[{part_id:part,quantity:2},{part_id:second,quantity:2}]}),params(category));
+  expect(res.status).toBe(409);
+  expect((await db.query.Parts.findFirst({where:eq(Parts.id,part)}))?.quantity).toBe(3);
+  expect(await db.select().from(PartCategoryAssignments).where(eq(PartCategoryAssignments.plate_id,plate))).toHaveLength(0);
+ });
+ test('reservation retries are idempotent and releasing restores inventory',async()=>{
+  const body={plate_id:plate,assignments:[{part_id:part,quantity:2}]};
+  expect((await Assign(req('/assign',body),params(category))).status).toBe(204);
+  expect((await Assign(req('/assign',body),params(category))).status).toBe(204);
+  expect((await db.query.Parts.findFirst({where:eq(Parts.id,part)}))?.quantity).toBe(1);
+  expect((await Assign(req('/assign',{plate_id:plate,assignments:[]}),params(category))).status).toBe(204);
+  expect((await db.query.Parts.findFirst({where:eq(Parts.id,part)}))?.quantity).toBe(3);
+ });
+ test('empty plate and invalid quantities never enter the queue',async()=>{
+  expect((await Queue(req('/queue',{type:'arrange'}),params(plate))).status).toBe(422);
+  expect((await Assign(req('/assign',{plate_id:plate,part_id:part,quantity:1.5}),params(category))).status).toBe(422);
+ });
+ test('active jobs prevent reassignment and duplicate enqueue',async()=>{
+  await Assign(req('/assign',{plate_id:plate,part_id:part,quantity:1}),params(category));
+  expect((await Queue(req('/queue',{type:'arrange'}),params(plate))).status).toBe(201);
+  expect((await Queue(req('/queue',{type:'arrange'}),params(plate))).status).toBe(409);
+  expect((await Assign(req('/assign',{plate_id:plate,part_id:part,quantity:2}),params(category))).status).toBe(409);
+ });
+});
+describe('Job claims',()=>{
+ async function queued(){const [j]=await db.insert(Jobs).values({team_id:team,kind:'plate:arrange',payload:{}}).returning();return j;}
+ test('one outstanding claim per key and job-specific completion',async()=>{
+  await queued();await queued();
+  const response=await Request(req('/request'),params());expect(response.status).toBe(200);
+  const claim=await response.json();expect(claim.claim_token).toBeTruthy();
+  expect((await Request(req('/request'),params())).status).toBe(204);
+  expect((await Heartbeat(req('/heartbeat',undefined,{...claim,claim_token:'wrong'}),params())).status).toBe(403);
+  expect((await Heartbeat(req('/heartbeat',undefined,claim),params())).status).toBe(204);
+  const form=new FormData();form.set('data',JSON.stringify({error:'Controlled test failure',excess_parts:[]}));
+  const completion=new NextRequest('http://127.0.0.1/complete',{method:'POST',headers:{authorization:`Bearer ${token}`,'x-autocam-job-id':String(claim.id),'x-autocam-claim-token':claim.claim_token},body:form});
+  expect((await Complete(completion,params())).status).toBe(204);
+  const next=await (await Request(req('/request'),params())).json();expect(next.id).not.toBe(claim.id);
+  // A late duplicate completion for the old claim cannot finish the new claim.
+  expect((await Complete(req('/complete',undefined,claim),params())).status).toBe(204);
+  expect((await db.query.Jobs.findFirst({where:eq(Jobs.id,next.id)}))?.response).toBeNull();
+ });
+ test('expired work is failed visibly and never silently re-executed',async()=>{
+  await queued();const claim=await (await Request(req('/request'),params())).json();
+  await db.update(Jobs).set({payload:{_claim:{token:claim.claim_token,expires_at:Date.now()-1}}}).where(eq(Jobs.id,claim.id));
+  expect((await Heartbeat(req('/heartbeat',undefined,claim),params())).status).toBe(409);
+  expect((await Request(req('/request'),params())).status).toBe(204);
+  expect((await db.query.Jobs.findFirst({where:eq(Jobs.id,claim.id)}))?.response).toMatchObject({error:expect.stringContaining('stopped responding')});
+ });
+});

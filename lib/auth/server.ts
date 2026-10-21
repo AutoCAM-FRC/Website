@@ -7,7 +7,6 @@ import { eq } from "drizzle-orm";
 import { TeamKeys } from "../db/schema/entities";
 import { openAPI } from "better-auth/plugins";
 import { routeResponse } from "../api/common";
-import { NextRequest } from "next/server";
 import { PgliteDatabase } from "drizzle-orm/pglite";
 import { createKeyDigest } from "./keyDigest";
 
@@ -39,11 +38,12 @@ export const auth = betterAuth({
   plugins: [openAPI()],
 })
 
-export async function getKeyDigest(req: NextRequest) {
+export async function getKeyDigest(req: Request) {
   const authHeader = req.headers.get("authorization");
   if (!authHeader) return;
-  const token = authHeader.split("Bearer ")[1];
-  return createKeyDigest(token);
+  const match = /^Bearer ([^\s]+)$/i.exec(authHeader);
+  if (!match) throw routeResponse(401, { message: "Invalid bearer authorization" });
+  return createKeyDigest(match[1]);
 }
 
 export async function teamIdFromDigest(tx: Transaction, authType: AuthType) {

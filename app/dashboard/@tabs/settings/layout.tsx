@@ -6,7 +6,7 @@ import { useEffect, useRef } from "react";
 import { useSelectedLayoutSegments } from "next/navigation";
 import { useAnimate } from "framer-motion";
 import trpcClient from '@/lib/trpc/client';
-export function useCurrentTab() {
+function useCurrentTab() {
   const segments = useSelectedLayoutSegments("settingstabs");
   console.log('SEGMENTS', segments)
   if (segments.length === 0) return "default";

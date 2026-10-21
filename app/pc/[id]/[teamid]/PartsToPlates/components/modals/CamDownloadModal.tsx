@@ -50,7 +50,7 @@ export function CamDownloadModal({
               onClick={(e) => e.stopPropagation()}
             >
               <div className={styles.camModalHeader}>
-                <span>CAM Bundle Ready</span>
+                <span>CAM Bundle Ready for Review</span>
                 <button
                   type="button"
                   className={styles.camModalClose}
@@ -66,6 +66,7 @@ export function CamDownloadModal({
                 </button>
               </div>
               <div className={styles.camModalBody}>
+                <p>Review the included Fusion document, simulate the setup, and verify stock, fixtures, tools, and machine origin before running the NC programs.</p>
                 <div className={styles.camModalControls}>
                   <label className={styles.camModalLabel}>Arrange Preview</label>
                   {loading ? (

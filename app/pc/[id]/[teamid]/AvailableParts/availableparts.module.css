@@ -100,8 +100,8 @@
 .counterValue:focus {
     outline: None;
 }
-input::-webkit-outer-spin-button,
-input::-webkit-inner-spin-button {
+ .counterValue::-webkit-outer-spin-button,
+ .counterValue::-webkit-inner-spin-button {
   -webkit-appearance: none;
   margin: 0;
 }

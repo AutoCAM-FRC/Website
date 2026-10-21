@@ -1,3 +1,4 @@
+import { validateStepFile } from "./inputValidation";
 import { Drafts, PartCategories, Parts, BoxTubes } from "@/lib/db/schema/cam";
 import { Teams } from "@/lib/db/schema/core";
 import { createInsertSchema, createSelectSchema, createUpdateSchema } from "drizzle-zod";
@@ -25,7 +26,7 @@ const CreateSchema = zod.object({
     name: zod.string().optional(),
     epic: zod.string().optional(),
     ticket: zod.string().optional(),
-    quantity: zod.number().positive().optional(),
+    quantity: zod.number().int().positive().max(10000).optional(),
     category_id: zod.number().optional(),
     pending_category: PendingCategorySchema.optional()
   }),
@@ -37,7 +38,7 @@ const UpdateSchema = zod.object({
   name: zod.string().nullable().optional(),
   epic: zod.string().nullable().optional(),
   ticket: zod.string().nullable().optional(),
-  quantity: zod.number().positive().nullable().optional(),
+  quantity: zod.number().int().positive().max(10000).nullable().optional(),
   category_id: zod.number().nullable().optional(),
   pending_category: PendingCategorySchema.nullable().optional()
 });
@@ -326,8 +327,11 @@ export const POST = routeFactory(async (req, authType, tx, team_id) => {
     return routeResponse(422, { message: "Missing data field" });
   }
 
-  const data = await parseSchema(JSON.parse(dataStr), CreateSchema.shape.data);
+  let raw: unknown;
+  try { raw = JSON.parse(dataStr); } catch { return routeResponse(422, { message: "Invalid JSON data" }); }
+  const data = await parseSchema(raw, CreateSchema.shape.data);
 
+  if(file) await validateStepFile(file);
   const [draft] = await tx.insert(Drafts).values({
     team_id,
     user_id,
@@ -421,6 +425,7 @@ export const PATCHFile = routeFactory(async (req, authType, tx, id) => {
     return routeResponse(422, { message: "Missing file" });
   }
 
+  await validateStepFile(file);
   await client.send(new PutObjectCommand({
     Bucket: process.env.AUTOCAM_BUCKET,
     Key: `teams/${draft.team_id}/drafts/${id}`,
@@ -508,6 +513,8 @@ export const FINALIZE = routeFactory(async (req, authType, tx, id) => {
       return routeResponse(422, { message: "Part requires a category" });
     }
 
+    const category = await tx.query.PartCategories.findFirst({ where: eq(PartCategories.id, category_id) });
+    if (!category || category.team_id !== draft.team_id) return routeResponse(403);
     // Create the part
     const [part] = await tx.insert(Parts).values({
       name: draft.name,

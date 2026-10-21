@@ -1,8 +1,11 @@
-import { and, asc, eq, getTableColumns, isNull, sql } from "drizzle-orm";
+import { randomUUID } from "node:crypto";
+import { Arrangement } from "./jobValidation";
+import { LEASE_MS, claimFrom, expired, ownsClaim } from "./jobClaims";
+import { and, asc, eq, getTableColumns, isNull, isNotNull, sql } from "drizzle-orm";
 import { JobKind, Jobs } from "../db/schema/cam";
 import { TeamKeys } from "../db/schema/entities";
 import zod, { ZodType } from "zod";
-import { createSelectSchema, Json } from "drizzle-zod";
+import { createSelectSchema } from "drizzle-zod";
 import { client } from "../aws";
 import { DeleteObjectCommand, GetObjectCommand, PutObjectCommand } from "@aws-sdk/client-s3";
 import { scopeNames as scopes } from "../scopes";
@@ -23,14 +26,16 @@ export const Job = createSelectSchema(Jobs).extend({
 }).openapi("Job");
 
 const SuccessJobResponse = zod.object({
-  file: zod.instanceof(File),
-  data: zod.strictObject({})
+  file: zod.instanceof(File).refine(file=>file.size>0 && file.size<=100*1024*1024,"Result file must contain between 1 byte and 100 MiB"),
+  data: zod.strictObject({ arrangement: Arrangement })
 })
 
 const CamSuccessJobResponse = zod.object({
-  file: zod.instanceof(File),
+  file: zod.instanceof(File).refine(file=>file.size>0 && file.size<=100*1024*1024,"Result file must contain between 1 byte and 100 MiB"),
   data: zod.strictObject({
-    total_machining_time: zod.number().nonnegative().optional()
+    total_machining_time: zod.number().nonnegative().optional(),
+    review_required: zod.literal(true),
+    program_count: zod.number().int().positive()
   })
 })
 
@@ -89,42 +94,55 @@ export const SingleGET = routeFactory(async (req, authType, tx, id) => {
   })
 }, { user: { emailVerified: true }, apiKey: { scopes: [scopes.jobs.read] } });
 
+async function sweepExpired(tx: Transaction, teamId:number) {
+  const active=await tx.select().from(Jobs).where(and(eq(Jobs.team_id,teamId),isNotNull(Jobs.claimed_by),isNull(Jobs.response))).for('update',{skipLocked:true});
+  for(const job of active) if(expired(job)) await tx.update(Jobs).set({response:{error:'Runner stopped responding. Review the previous attempt, then retry this job.'}}).where(eq(Jobs.id,job.id));
+}
+
 export const Request = routeFactory(async (req, authType, tx) => {
   if (!authType.keyDigest) return routeResponse(401);
   const teamId = await teamIdFromDigest(tx, authType);
-  // Update last_activity timestamp for this API key
-  await tx.update(TeamKeys).set({ last_activity: new Date() }).where(eq(TeamKeys.digest, authType.keyDigest));
-  const result = await tx.update(Jobs).set({ claimed_by: authType.keyDigest })
-    .where(eq(Jobs.id, tx.select({ id: Jobs.id })
-      .from(Jobs).where(and(eq(Jobs.team_id, teamId), isNull(Jobs.claimed_by)))
-      .orderBy(asc(Jobs.created_at))
-      .for("update", { skipLocked: true }).limit(1))).returning();
-  if (result.length === 0) return routeResponse(204);
-  const [job] = result;
-  return routeResponse(200, await parseSchema(job, RequestSchema));
+  await tx.select().from(TeamKeys).where(eq(TeamKeys.digest,authType.keyDigest)).for('update');
+  await sweepExpired(tx,teamId);
+  await tx.update(TeamKeys).set({last_activity:new Date()}).where(eq(TeamKeys.digest,authType.keyDigest));
+  const outstanding=await tx.query.Jobs.findFirst({where:and(eq(Jobs.claimed_by,authType.keyDigest),isNull(Jobs.response))});
+  if(outstanding) return routeResponse(204);
+  const [next]=await tx.select().from(Jobs).where(and(eq(Jobs.team_id,teamId),isNull(Jobs.claimed_by),isNull(Jobs.response))).orderBy(asc(Jobs.created_at),asc(Jobs.id)).for('update',{skipLocked:true}).limit(1);
+  if(!next) return routeResponse(204);
+  const token=randomUUID();
+  const payload={...(next.payload as Record<string,unknown>),_claim:{token,expires_at:Date.now()+LEASE_MS}};
+  const [job]=await tx.update(Jobs).set({claimed_by:authType.keyDigest,payload}).where(eq(Jobs.id,next.id)).returning();
+  return routeResponse(200,{...await parseSchema(job,RequestSchema),claim_token:token});
 }, { apiKey: { scopes: [scopes.jobs.process] } });
 
+async function claimedJob(req: Parameters<Parameters<typeof routeFactory>[0]>[0], authType:{keyDigest?:string}, tx:Transaction) {
+  const id=Number(req.headers.get('x-autocam-job-id'));
+  if(!Number.isSafeInteger(id)||id<=0) throw routeResponse(422,{message:'Job ID and claim token headers are required. Update the runner.'});
+  const [job]=await tx.select().from(Jobs).where(eq(Jobs.id,id)).for('update');
+  if(!job) throw routeResponse(404);
+  if(job.claimed_by!==authType.keyDigest || !ownsClaim(job.payload,req.headers.get('x-autocam-claim-token'))) throw routeResponse(403,{message:'This claim does not own the job'});
+  if(job.response===null && expired(job)) throw routeResponse(409,{message:'Job claim expired; do not upload a late result'});
+  return job;
+}
+
+export const Heartbeat = routeFactory(async(req,authType,tx)=>{
+  const job=await claimedJob(req,authType,tx);
+  if(job.response!==null) return routeResponse(409,{message:'Job has already finished'});
+  const payload={...(job.payload as Record<string,unknown>),_claim:{...claimFrom(job.payload)!,expires_at:Date.now()+LEASE_MS}};
+  await tx.update(Jobs).set({payload}).where(eq(Jobs.id,job.id));
+  return routeResponse(204);
+},{apiKey:{scopes:[scopes.jobs.process]}});
+
 export const Complete = routeFactory(async (req, authType, tx) => {
-  if (!authType.keyDigest) return routeResponse(401);
-  const job = await tx.query.Jobs.findFirst({
-    where: and(
-      eq(Jobs.claimed_by, authType.keyDigest),
-      isNull(Jobs.response)
-    )
-  });
-  if (!job) return routeResponse(404);
+  const job=await claimedJob(req,authType,tx);
+  if(job.response!==null) return routeResponse(204); // Same claim completion retries are idempotent.
   const body = await parseFormData(await req.formData(), JobResponses[job.kind]);
-  const result = await tx.update(Jobs).set({ response: body.data }).where(eq(Jobs.id, job.id));
-  if (result.rowCount === 0) return routeResponse(404);
   if ("file" in body) {
-    await client.send(new PutObjectCommand({
-      Bucket: process.env.AUTOCAM_BUCKET,
-      Key: `teams/${job.team_id}/jobs/${job.id}`,
-      ACL: "private",
-      Body: await body.file.bytes(),
-      ContentType: body.file.type
-    }));
+    const bytes=await body.file.bytes();
+    if(job.kind==='plate:arrange' ? !(bytes[0]===137 && bytes[1]===80 && bytes[2]===78 && bytes[3]===71) : !(bytes[0]===80 && bytes[1]===75)) return routeResponse(422,{message:'Invalid job artifact type'});
+    await client.send(new PutObjectCommand({Bucket:process.env.AUTOCAM_BUCKET,Key:`teams/${job.team_id}/jobs/${job.id}`,ACL:'private',Body:bytes,ContentType:job.kind==='plate:arrange'?'image/png':'application/zip'}));
   }
+  await tx.update(Jobs).set({response:body.data}).where(eq(Jobs.id,job.id));
   return routeResponse(204);
 }, { apiKey: { scopes: [scopes.jobs.process] } });
 
@@ -134,6 +152,7 @@ export const DELETE = routeFactory(async (req, authType, tx, id) => {
   if (!job) return routeResponse(404);
   await checkUserTeam(tx, authType, job.team_id);
 
+  if(job.claimed_by && job.response===null && !expired(job)) return routeResponse(409,{message:"Runner is processing this job. Wait for completion or claim expiry."});
   await tx.delete(Jobs).where(eq(Jobs.id, id));
   await client.send(new DeleteObjectCommand({
     Bucket: process.env.AUTOCAM_BUCKET,

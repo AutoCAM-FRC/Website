@@ -1,5 +1,5 @@
-import { Jobs, PartCategoryAssignments, PlateJobs, Plates } from "@/lib/db/schema/cam";
-import { eq } from "drizzle-orm";
+import { Jobs, PartCategoryAssignments, PlateJobs, Plates, Parts } from "@/lib/db/schema/cam";
+import { and, eq, isNull } from "drizzle-orm";
 import zod from "zod";
 import { registry } from "@/lib/openapi/registry";
 import { apiKey, userSession } from "../auth";
@@ -7,19 +7,13 @@ import { scopeNames as scopes } from "@/lib/scopes";
 import { checkUserTeam, CommonAuthorization, Conflict, parseSchema, routeFactory, routeResponse, ValidationError } from "../common";
 import { Job, queuePositionSubquery } from "../jobs";
 
+import { Assignments, Arrangement, plateStock, ToolSelection, validateToolSelection } from "../jobValidation";
+
 type PlateCategoryRef = { team_id: number };
 
 const CreateSchema = zod.discriminatedUnion("type", [
   zod.object({ type: zod.literal("arrange") }),
-  zod.object({
-    type: zod.literal("cam"),
-    machine_id: zod.number(),
-    tool_ids: zod.array(zod.number()),
-    tool_items: zod.array(zod.object({
-      tool_id: zod.number(),
-      tool_guid: zod.string()
-    })).optional()
-  })
+  ToolSelection.extend({ type: zod.literal("cam"), arrange_job_id: zod.number().int().positive() })
 ]);
 
 const JobSchema = Job.transform(x => ({ ...x, kind: x.kind.replace(/^(plate:)/, "") }));
@@ -104,6 +98,7 @@ export const GET = routeFactory(async (req, authType, tx, id) => {
 
 export const POST = routeFactory(async (req, authType, tx, plate_id) => {
   if (!plate_id) return routeResponse(422);
+  await tx.select().from(Plates).where(eq(Plates.id, plate_id)).for("update");
   const plate = await tx.query.Plates.findFirst({
     where: eq(Plates.id, plate_id),
     with: { category: true }
@@ -116,15 +111,38 @@ export const POST = routeFactory(async (req, authType, tx, plate_id) => {
   );
   const body = await parseSchema(await req.json(), CreateSchema);
 
-  const { type, ...payload } = body;
+  const { type, ...selection } = body;
+  const active = await tx.select().from(PlateJobs).innerJoin(Jobs, eq(PlateJobs.job_id, Jobs.id))
+    .where(and(eq(PlateJobs.plate_id, plate_id), isNull(Jobs.response)));
+  if (active.length) return routeResponse(409, { message: "This plate already has an active job" });
   const assignments = await tx.query.PartCategoryAssignments.findMany({
     where: eq(PartCategoryAssignments.plate_id, plate_id),
-    columns: { part_id: true, quantity: true }
+    columns: { part_id: true, quantity: true },
+    orderBy: PartCategoryAssignments.part_id
   });
+  const parsed = Assignments.safeParse(assignments);
+  if (!parsed.success || assignments.reduce((n,r)=>n+r.quantity,0)>1000) return routeResponse(422,{message:"Assign between 1 and 1000 valid part instances"});
+  for (const assignment of assignments) {
+    const part = await tx.query.Parts.findFirst({where:eq(Parts.id,assignment.part_id)});
+    if (!part || part.category_id!==plate.category_id) return routeResponse(422,{message:"Assigned part does not match this plate's category"});
+  }
+  let stock;
+  try { stock=plateStock(plate); } catch { return routeResponse(422,{message:"Invalid dimensions or stock thickness"}); }
+  let arrangement;
+  let materialId: number | undefined;
+  if (body.type === 'cam') {
+    materialId = await validateToolSelection(tx,(plate.category as PlateCategoryRef).team_id,body,stock.material);
+    const link=await tx.query.PlateJobs.findFirst({where:and(eq(PlateJobs.plate_id,plate_id),eq(PlateJobs.job_id,body.arrange_job_id)),with:{job:true}});
+    const response=link?.job?.response as {arrangement?:unknown}|undefined;
+    const approved=Arrangement.safeParse(response?.arrangement);
+    if (!approved.success || JSON.stringify(approved.data.inputs.stock)!==JSON.stringify(stock) || JSON.stringify(approved.data.inputs.assignments)!==JSON.stringify(assignments)) return routeResponse(409,{message:"Arrange this plate again: the preview is missing or the inputs changed"});
+    arrangement=approved.data;
+  }
+  const payload={...selection,assignments,plate_id,stock,...(materialId?{material_id:materialId}:{}),...(arrangement?{arrangement}:{})};
   const [id] = await tx.insert(Jobs).values({
     team_id: (plate.category as PlateCategoryRef).team_id,
     kind: `plate:${type}`,
-    payload: { ...payload, assignments, plate_id }
+    payload
   }).returning({ id: Jobs.id });
   // Create plate job
   await tx.insert(PlateJobs).values({ job_id: id.id, plate_id });

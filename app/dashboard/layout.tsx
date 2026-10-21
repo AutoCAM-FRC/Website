@@ -33,7 +33,7 @@ if (typeof window !== "undefined" && window.performance?.measure) {
   };
 }
 
-export function useCurrentTab() {
+function useCurrentTab() {
   const segment = useSelectedLayoutSegment("tabs");
   const path = usePathname();
   if (!segment && path.includes("/dashboard/settings"))

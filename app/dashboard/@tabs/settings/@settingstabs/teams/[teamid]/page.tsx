@@ -15,7 +15,7 @@ import { authClient } from "@/lib/auth/client";
 const sectionDelayStep = 0.15;
 const sectionEase = [0.25, 0.46, 0.45, 0.94] as const;
 
-export function TeamName({
+function TeamName({
   oldTeamName,
   rename = true,
   handleFormSubmit,

@@ -14,7 +14,7 @@ import {
 import Image from "next/image";
 import { useParams } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
-import { Alert } from "@/app/signup/page";
+import { Alert } from "@/components/Auth/AuthVisuals";
 import { ConditionalMarquee } from "@/app/dashboard/@tabs/boxtubes/ConditionalMarquee";
 import { ScopeEnum } from "@/lib/scopes";
 import trpcClient from '@/lib/trpc/client';

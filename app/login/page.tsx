@@ -2,12 +2,12 @@
 import styles from "./login.module.css";
 import { motion } from "framer-motion";
 import { SecondaryButton } from "@/components/Buttons/Buttons";
-import { Header } from "@/app/page";
+import { Header } from "@/components/Auth/Header";
 import { authClient } from "@/lib/auth/client";
 import { useRouter } from "next/navigation";
 import { FormEvent, useState, Dispatch, SetStateAction } from "react";
-import { RobotPic } from "../signup/page";
-import { Alert } from "../signup/page";
+import { RobotPic } from "@/components/Auth/AuthVisuals";
+import { Alert } from "@/components/Auth/AuthVisuals";
 import { ErrorModal } from "../dashboard/@tabs/settings/@settingstabs/teams/[teamid]/ApiKeys/ApiKeys";
 
 function LoginContainer({

@@ -1,7 +1,6 @@
 import { initTRPC, TRPCError } from '@trpc/server';
 import { OpenApiMeta } from 'trpc-to-openapi';
-import { auth } from '../auth/server';
-import crypto from "crypto";
+import { auth, getKeyDigest } from '../auth/server';
 import { FetchCreateContextFnOptions } from '@trpc/server/adapters/fetch';
 import db from '../db';
 import { TeamKeys } from '../db/schema/entities';
@@ -9,9 +8,7 @@ import { eq } from 'drizzle-orm';
 
 export async function createContext({ req }: FetchCreateContextFnOptions) {
   const session = await auth.api.getSession({ headers: req.headers });
-  let apiKey = req.headers.get("authorization");
-  if (apiKey)
-    apiKey = crypto.createHmac("sha256", "key").update(apiKey.split(" ")[1]).digest("hex");
+  const apiKey = await getKeyDigest(req);
   return { session, apiKey };
 }
 

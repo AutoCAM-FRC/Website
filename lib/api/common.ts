@@ -168,7 +168,12 @@ export function routeResponse(status = 200, data?: object) {
 
 export async function checkUserTeam(tx: Transaction, authType: AuthType, tid: number | undefined, admin: boolean = false) {
   if (!tid) throw routeResponse(404);
-  if (!authType.userId) return;
+  if (!authType.userId) {
+    if (!authType.keyDigest) throw routeResponse(401);
+    const key = await tx.query.TeamKeys.findFirst({ where: eq(TeamKeys.digest, authType.keyDigest) });
+    if (!key || key.team_id !== tid) throw routeResponse(403, { message: "API key belongs to a different team" });
+    return;
+  }
   const member = await tx.query.TeamMembers.findFirst({
     where: and(
       eq(TeamMembers.user_id, authType.userId),
@@ -180,7 +185,12 @@ export async function checkUserTeam(tx: Transaction, authType: AuthType, tid: nu
 }
 
 export async function checkUserTeamTRPC(ctx: Context, tid: number, admin: boolean = false) {
-  if (!ctx.session) return;
+  if (!ctx.session) {
+    if (!ctx.apiKey) throw new TRPCError({code:'UNAUTHORIZED'});
+    const key=await db.query.TeamKeys.findFirst({where:eq(TeamKeys.digest,ctx.apiKey)});
+    if(!key || key.team_id!==tid) throw new TRPCError({code:'FORBIDDEN'});
+    return;
+  }
   const member = await db.query.TeamMembers.findFirst({
     where: and(
       eq(TeamMembers.user_id, ctx.session.user.id),

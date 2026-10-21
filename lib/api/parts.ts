@@ -1,3 +1,4 @@
+import { validateStepFile } from "./inputValidation";
 import { PartCategories, Parts } from "@/lib/db/schema/cam";
 import { createInsertSchema, createSelectSchema, createUpdateSchema } from "drizzle-zod";
 import zod from "zod";
@@ -11,10 +12,10 @@ import { DeleteObjectCommand, GetObjectCommand, PutObjectCommand } from "@aws-sd
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 
 const CreateSchema = zod.object({
-  data: createInsertSchema(Parts).omit({ category_id: true, original_quantity: true }),
+  data: createInsertSchema(Parts, { quantity: zod.number().int().positive().max(10000) }).omit({ category_id: true, original_quantity: true }),
   file: zod.instanceof(File).openapi({ type: "string", format: "binary" })
 });
-const UpdateSchema = createUpdateSchema(Parts).omit({ category_id: true, original_quantity: true });
+const UpdateSchema = createUpdateSchema(Parts, { quantity: zod.number().int().nonnegative().max(10000) }).omit({ category_id: true, original_quantity: true });
 const Part = createSelectSchema(Parts).extend({ file: zod.httpUrl() }).omit({ category_id: true }).openapi("Part");
 const MultipleParts = zod.array(Part.omit({ file: true }));
 
@@ -164,6 +165,7 @@ export const POST = routeFactory(async (req, authType, tx, category_id) => {
   const pc = await tx.query.PartCategories.findFirst({ where: eq(PartCategories.id, category_id) });
   await checkUserTeam(tx, authType, pc?.team_id);
   const { data, file } = await parseFormData(await req.formData(), CreateSchema);
+  await validateStepFile(file);
   const [id] = await tx
     .insert(Parts)
     .values({ ...data, original_quantity: data.quantity, category_id })

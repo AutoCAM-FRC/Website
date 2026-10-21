@@ -2,10 +2,10 @@
 import styles from "./forgot-password.module.css";
 import { motion } from "framer-motion";
 import { SecondaryButton } from "@/components/Buttons/Buttons";
-import { Header } from "@/app/page";
+import { Header } from "@/components/Auth/Header";
 import { authClient } from "@/lib/auth/client";
 import { FormEvent, useState, Dispatch, SetStateAction } from "react";
-import { RobotPic } from "../signup/page";
+import { RobotPic } from "@/components/Auth/AuthVisuals";
 import { ErrorModal } from "../dashboard/@tabs/settings/@settingstabs/teams/[teamid]/ApiKeys/ApiKeys";
 
 function ForgotPasswordContainer({

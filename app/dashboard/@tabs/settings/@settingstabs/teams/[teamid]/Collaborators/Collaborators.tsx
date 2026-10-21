@@ -6,7 +6,7 @@ import { useEffect, useRef, useState, FormEvent, useCallback } from "react";
 import { Collaborator } from "@/app/types";
 import Image from "next/image";
 import { authClient } from "@/lib/auth/client";
-import { Alert } from "@/app/signup/page";
+import { Alert } from "@/components/Auth/AuthVisuals";
 
 interface CollaboratorsProps {
   optional?: boolean;

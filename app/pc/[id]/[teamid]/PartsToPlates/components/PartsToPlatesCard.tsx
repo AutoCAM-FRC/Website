@@ -1151,68 +1151,10 @@ export function PartsToPlatesCard({
     }, 400);
   }
 
-  async function syncPlateAssignments(
-    plateId: number,
-    desiredAssignments: { partId: number; quantity: number }[]
-  ) {
-    if (!Number.isFinite(categoryId) || categoryId <= 0) return false;
-    try {
-      const res = await fetch(`/api/pc/${categoryId}/assignments`);
-      if (!res.ok) {
-        console.error(
-          "Failed to fetch assignments before arrange:",
-          await res.text()
-        );
-        return false;
-      }
-      const assignments: Array<{
-        part_id: number;
-        plate_id: number;
-        quantity: number;
-      }> = await res.json();
-      const currentAssignments = assignments.filter(
-        (assignment) => assignment.plate_id === plateId
-      );
-
-      const desiredMap = new Map<number, number>();
-      for (const assignment of desiredAssignments) {
-        if (assignment.quantity <= 0) continue;
-        desiredMap.set(
-          assignment.partId,
-          (desiredMap.get(assignment.partId) ?? 0) + assignment.quantity
-        );
-      }
-
-      const currentMap = new Map<number, number>();
-      for (const assignment of currentAssignments) {
-        currentMap.set(assignment.part_id, assignment.quantity);
-      }
-
-      const partIds = new Set([...desiredMap.keys(), ...currentMap.keys()]);
-      const updates = Array.from(partIds).map((partId) =>
-        fetch(`/api/pc/${categoryId}/assignments`, {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            plate_id: plateId,
-            part_id: partId,
-            quantity: desiredMap.get(partId) ?? 0,
-          }),
-        })
-      );
-
-      if (updates.length === 0) return true;
-      const responses = await Promise.all(updates);
-      const failed = responses.filter((res) => !res.ok);
-      if (failed.length > 0) {
-        console.error("Failed to sync assignments before arrange.");
-        return false;
-      }
-      return true;
-    } catch (err) {
-      console.error("Failed to sync assignments before arrange:", err);
-      return false;
-    }
+  async function syncPlateAssignments(plateId:number, desiredAssignments:{partId:number;quantity:number}[]) {
+    const res=await fetch(`/api/pc/${categoryId}/assignments`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({plate_id:plateId,assignments:desiredAssignments.filter(p=>p.quantity>0).map(p=>({part_id:p.partId,quantity:p.quantity}))})});
+    if(!res.ok) throw new Error((await res.text()) || 'Could not reserve parts');
+    return true;
   }
 
   async function handleArrange() {
@@ -1264,48 +1206,7 @@ export function PartsToPlatesCard({
         }
 
         realPlateId = (await createPlateRes.json()).id;
-        for (const assignment of assignments) {
-          if (assignment.quantity <= 0) continue;
-
-          const assignRes = await fetch(`/api/pc/${categoryId}/assignments`, {
-            method: "PUT",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              plate_id: realPlateId,
-              part_id: assignment.partId,
-              quantity: assignment.quantity,
-            }),
-          });
-
-          if (!assignRes.ok) {
-            console.error(
-              "Failed to assign part:",
-              assignment.partId,
-              await assignRes.text()
-            );
-          }
-
-          const oldPart = await fetch(`/api/parts/${assignment.partId}`);
-          const oldPartQuantity = (await oldPart.json()).quantity;
-          const changeQuantityRes = await fetch(
-            `/api/parts/${assignment.partId}`,
-            {
-              method: "PATCH",
-              headers: {
-                "Content-Type": "application/json",
-              },
-              body: JSON.stringify({
-                quantity: oldPartQuantity - assignment.quantity,
-              }),
-            }
-          );
-          if (!changeQuantityRes.ok) {
-            console.error(
-              "Failed to update part quantity:",
-              await changeQuantityRes.text()
-            );
-          }
-        }
+        await syncPlateAssignments(realPlateId, assignments);
 
         const oldPlateId = localPlate.id;
         const newPlates = plates.map((p, idx) =>
@@ -1425,6 +1326,7 @@ export function PartsToPlatesCard({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           type: "cam",
+          arrange_job_id: camModalArrangeJobId,
           machine_id: selectedMachineId,
           tool_ids: toolLibraryIds,
           tool_items: toolItems,
