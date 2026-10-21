@@ -43,15 +43,19 @@ export default router({
     authStrategies: ["user"],
     emailVerified: true
   }).input(createUpdateSchema(TeamKeys).extend({
-    team_id: zod.number(),
+    id: zod.number().int().positive(),
+    team_id: zod.number().int().positive(),
     scopes: zod.array(ScopeEnum).optional(),
     is_fusion_server: zod.boolean().optional()
   }).omit({ digest: true }))
     .mutation(async opts => {
-      const key = await db.query.TeamKeys.findFirst({ where: eq(TeamKeys.id, opts.input.team_id) });
+      const key = await db.query.TeamKeys.findFirst({ where: eq(TeamKeys.id, opts.input.id) });
       if (!key) throw new TRPCError({ code: "NOT_FOUND" });
       await checkUserTeamTRPC(opts.ctx, key.team_id, true);
-      await db.update(TeamKeys).set(opts.input).where(eq(TeamKeys.id, opts.input.team_id));
+      if (key.team_id !== opts.input.team_id) throw new TRPCError({ code: "FORBIDDEN" });
+      const { id, team_id, ...changes } = opts.input;
+      void team_id;
+      await db.update(TeamKeys).set(changes).where(eq(TeamKeys.id, id));
     }),
 
   delete: procedure.meta({

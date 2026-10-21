@@ -5,7 +5,7 @@ import { randomUUID } from 'node:crypto';
 import db from '../db';
 import { user } from '../db/schema/auth';
 import { Teams, Materials } from '../db/schema/core';
-import { TeamKeys } from '../db/schema/entities';
+import { TeamKeys, TeamMembers } from '../db/schema/entities';
 import { Parts, Plates, PartCategories, PartCategoryAssignments, Jobs } from '../db/schema/cam';
 import { auth } from '../auth/server';
 import { createKeyDigest } from '../auth/keyDigest';
@@ -13,6 +13,7 @@ import { checkUserTeam } from './common';
 import { PUT as Assign } from './pc/assignments';
 import { POST as Queue } from './plates/jobs';
 import { Request, Complete, Heartbeat } from './jobs';
+import keyRouter from './teams/keys';
 import { scopeNames as scopes } from '../scopes';
 vi.spyOn(auth.api,'getSession').mockResolvedValue(null);
 let token:string,team:number,other:number,category:number,plate:number,part:number,second:number;
@@ -61,6 +62,18 @@ describe('Team and inventory boundaries',()=>{
   expect((await Queue(req('/queue',{type:'arrange'}),params(plate))).status).toBe(201);
   expect((await Queue(req('/queue',{type:'arrange'}),params(plate))).status).toBe(409);
   expect((await Assign(req('/assign',{plate_id:plate,part_id:part,quantity:2}),params(category))).status).toBe(409);
+ });
+});
+describe('API key editing',()=>{
+ test('updates the requested key and cannot move it into another team',async()=>{
+  const own=await db.query.Teams.findFirst({where:eq(Teams.id,team)});
+  await db.insert(TeamMembers).values({team_id:team,user_id:own!.owner,admin:true});
+  const [key]=await db.insert(TeamKeys).values({team_id:team,name:'Specific target',digest:createKeyDigest(randomUUID()),scopes:[]}).returning();
+  const caller=keyRouter.createCaller({session:{user:{id:own!.owner,emailVerified:true}},apiKey:undefined} as never);
+  await caller.update({id:key.id,team_id:team,name:'Updated target'});
+  expect((await db.query.TeamKeys.findFirst({where:eq(TeamKeys.id,key.id)}))?.name).toBe('Updated target');
+  await expect(caller.update({id:key.id,team_id:other,name:'Moved'})).rejects.toMatchObject({code:'FORBIDDEN'});
+  expect((await db.query.TeamKeys.findFirst({where:eq(TeamKeys.id,key.id)}))?.team_id).toBe(team);
  });
 });
 describe('Job claims',()=>{
