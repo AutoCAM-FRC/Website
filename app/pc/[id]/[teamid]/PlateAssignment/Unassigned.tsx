@@ -88,7 +88,7 @@ export function Unassigned({
 }
 
 function UnassignedCard({ partId }: { partId: number }) {
-  const { parts, unassignedParts } = useMaterialEvents();
+  const { parts, unassignedParts, plates, setPartsToPlates, setUnassignedParts } = useMaterialEvents();
   const part = parts.find((p) => p.id === partId);
   const quantity = unassignedParts[partId];
   const [expanded, setExpanded] = useState(false);
@@ -125,6 +125,31 @@ function UnassignedCard({ partId }: { partId: number }) {
           onClick={() => setExpanded(!expanded)}
         />
       </div>
+      <select
+        aria-label={`Move ${part?.name ?? "part"} to plate`}
+        value=""
+        onChange={(event) => {
+          const plateId = Number(event.target.value);
+          if (!plates.some((plate) => plate.id === plateId) || quantity <= 0) return;
+          setPartsToPlates((previous) => {
+            const assignments = previous[plateId] ?? [];
+            const existing = assignments.find((entry) => entry.partId === partId);
+            return {
+              ...previous,
+              [plateId]: existing
+                ? assignments.map((entry) => entry.partId === partId
+                  ? { ...entry, quantity: entry.quantity + quantity } : entry)
+                : [...assignments, { partId, quantity }],
+            };
+          });
+          setUnassignedParts((previous) => ({ ...previous, [partId]: 0 }));
+        }}
+      >
+        <option value="" disabled>Move to plate…</option>
+        {plates.map((plate, index) => plate.id && (
+          <option key={plate.id} value={plate.id}>Plate {index + 1}</option>
+        ))}
+      </select>
       <AnimatePresence>
         {expanded ? (
           <motion.div
