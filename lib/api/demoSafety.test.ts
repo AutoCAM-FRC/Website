@@ -16,7 +16,7 @@ import { Request, Complete, Heartbeat } from './jobs';
 import keyRouter from './teams/keys';
 import { POST as CreateCategory, PATCH as PatchCategory } from './pc';
 import { POST as CreatePlate, PATCH as PatchPlate } from './plates';
-import { POST as CreateDraft, PATCH as PatchDraft, FINALIZE as FinalizeDraft } from './drafts';
+import { POST as CreateDraft, PATCH as PatchDraft, FINALIZE as FinalizeDraft, GET as ListDrafts } from './drafts';
 import { scopeNames as scopes } from '../scopes';
 vi.spyOn(auth.api,'getSession').mockResolvedValue(null);
 let token:string,team:number,other:number,category:number,plate:number,part:number,second:number;
@@ -167,9 +167,10 @@ describe('Stock and draft mistake recovery',()=>{
   expect(await db.select().from(Drafts).where(eq(Drafts.team_id,team))).toHaveLength(0);
  });
  test('saved legacy draft errors remain correctable and cannot finalize invalid categories',async()=>{
-  await authorize([scopes.drafts.write]);
+  await authorize([scopes.drafts.read,scopes.drafts.write]);
   const owner=await db.query.Teams.findFirst({where:eq(Teams.id,team)});
   const [draft]=await db.insert(Drafts).values({team_id:team,user_id:owner!.owner,type:'part',name:'Legacy',epic:'Test',ticket:'Test',quantity:1,has_file:true,pending_category:{material:'AL 6061',thickness:0}}).returning();
+  expect((await ListDrafts(req('/api/drafts'),params())).status).toBe(200);
   expect((await FinalizeDraft(req('/api/drafts/finalize'),params(draft.id))).status).toBe(422);
   expect((await PatchDraft(req('/api/drafts/'+draft.id,{pending_category:{material:'AL 606I',thickness:.125}}),params(draft.id))).status).toBe(422);
   expect((await PatchDraft(req('/api/drafts/'+draft.id,{pending_category:{material:'AL 6061',thickness:.125}}),params(draft.id))).status).toBe(204);

@@ -43,7 +43,8 @@ const UpdateSchema = zod.object({
 // Response schemas
 const Draft = createSelectSchema(Drafts).extend({
   file: zod.httpUrl().optional(),
-  pending_category: PendingCategorySchema.nullable()
+  // Keep old drafts readable so invalid values can be corrected before finalization.
+  pending_category: zod.object({ material: zod.string(), thickness: zod.number() }).nullable()
 }).omit({ team_id: true, user_id: true }).openapi("Draft");
 
 const MultipleDrafts = zod.array(Draft.omit({ file: true }));
