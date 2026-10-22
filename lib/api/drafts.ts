@@ -1,4 +1,4 @@
-import { validateStepFile } from "./inputValidation";
+import { CategoryFields, validateCategoryMaterial, validateStepFile } from "./inputValidation";
 import { Drafts, PartCategories, Parts, BoxTubes } from "@/lib/db/schema/cam";
 import { Teams } from "@/lib/db/schema/core";
 import { createInsertSchema, createSelectSchema, createUpdateSchema } from "drizzle-zod";
@@ -14,10 +14,7 @@ import { client } from "@/lib/aws";
 import { CopyObjectCommand, DeleteObjectCommand, GetObjectCommand, PutObjectCommand } from "@aws-sdk/client-s3";
 
 // Pending category schema for inline category creation
-const PendingCategorySchema = zod.object({
-  material: zod.string(),
-  thickness: zod.number().positive()
-});
+const PendingCategorySchema = zod.object(CategoryFields);
 
 // Create schema - file is optional, data fields are optional
 const CreateSchema = zod.object({
@@ -331,6 +328,7 @@ export const POST = routeFactory(async (req, authType, tx, team_id) => {
   try { raw = JSON.parse(dataStr); } catch { return routeResponse(422, { message: "Invalid JSON data" }); }
   const data = await parseSchema(raw, CreateSchema.shape.data);
 
+  if(data.pending_category) await validateCategoryMaterial(tx,team_id,data.pending_category.material);
   if(file) await validateStepFile(file);
   const [draft] = await tx.insert(Drafts).values({
     team_id,
@@ -400,6 +398,7 @@ export const PATCH = routeFactory(async (req, authType, tx, id) => {
   await checkUserTeam(tx, authType, draft.team_id);
 
   const body = await parseSchema(await req.json(), UpdateSchema);
+  if(body.pending_category) await validateCategoryMaterial(tx,draft.team_id,body.pending_category.material);
 
   await tx.update(Drafts).set({
     ...body,
@@ -488,7 +487,8 @@ export const FINALIZE = routeFactory(async (req, authType, tx, id) => {
 
     if (!category_id && draft.pending_category) {
       // Create the category first
-      const pc = draft.pending_category as { material: string; thickness: number };
+      const pc = await parseSchema(draft.pending_category, PendingCategorySchema);
+      await validateCategoryMaterial(tx,draft.team_id,pc.material);
 
       // Check if category already exists
       const existing = await tx.query.PartCategories.findFirst({

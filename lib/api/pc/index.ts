@@ -1,3 +1,4 @@
+import { CategoryFields, validateCategoryMaterial } from '../inputValidation';
 import './assignments';
 import { createInsertSchema, createSelectSchema, createUpdateSchema } from "drizzle-zod";
 import { registry } from "../../openapi/registry";
@@ -9,8 +10,8 @@ import { checkUserTeam, CommonAuthorization, Conflict, IDPolicy, parseSchema, re
 import { teamIdFromDigest } from "../../auth/server";
 import { and, eq } from "drizzle-orm";
 
-const CreateSchema = createInsertSchema(PartCategories).omit({ team_id: true });
-const UpdateSchema = createUpdateSchema(PartCategories).omit({ team_id: true });
+const CreateSchema = createInsertSchema(PartCategories, CategoryFields).omit({ team_id: true });
+const UpdateSchema = createUpdateSchema(PartCategories, CategoryFields).omit({ team_id: true }).partial();
 const PartCategory = createSelectSchema(PartCategories).omit({ team_id: true }).openapi("Part Category");
 const SearchParams = zod.object({
   material: zod.string().nullable(),
@@ -144,11 +145,12 @@ export const POST = routeFactory(async (req, authType, tx, team_id) => {
   await checkUserTeam(tx, authType, team_id);
 
   const data = await parseSchema(await req.json(), CreateSchema);
+  await validateCategoryMaterial(tx,team_id,data.material);
   const [id] = await tx.insert(PartCategories).values({ ...data, team_id }).returning({ id: PartCategories.id })
   return routeResponse(201, id);
 }, {
   user: { idPolicy: IDPolicy.Required },
-  apiKey: { scopes: [scopes.pc.read], idPolicy: IDPolicy.Forbidden }
+  apiKey: { scopes: [scopes.pc.write], idPolicy: IDPolicy.Forbidden }
 });
 
 export const PATCH = routeFactory(async (req, authType, tx, id) => {
@@ -156,6 +158,7 @@ export const PATCH = routeFactory(async (req, authType, tx, id) => {
   const pc = await tx.query.PartCategories.findFirst({ where: eq(PartCategories.id, id) });
   await checkUserTeam(tx, authType, pc?.team_id);
   const body = await parseSchema(await req.json(), UpdateSchema);
+  if (body.material !== undefined && pc) await validateCategoryMaterial(tx,pc.team_id,body.material);
   await tx.update(PartCategories).set(body).where(eq(PartCategories.id, id)).returning({ id: PartCategories.id })
 }, { user: { emailVerified: true }, apiKey: { scopes: [scopes.pc.write] } });
 

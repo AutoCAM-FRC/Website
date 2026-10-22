@@ -6,7 +6,7 @@ import db from '../db';
 import { user } from '../db/schema/auth';
 import { Teams, Materials } from '../db/schema/core';
 import { TeamKeys, TeamMembers } from '../db/schema/entities';
-import { Parts, Plates, PartCategories, PartCategoryAssignments, Jobs } from '../db/schema/cam';
+import { Parts, Plates, PartCategories, PartCategoryAssignments, Jobs, Drafts } from '../db/schema/cam';
 import { auth } from '../auth/server';
 import { createKeyDigest } from '../auth/keyDigest';
 import { checkUserTeam } from './common';
@@ -14,6 +14,9 @@ import { PUT as Assign } from './pc/assignments';
 import { POST as Queue } from './plates/jobs';
 import { Request, Complete, Heartbeat } from './jobs';
 import keyRouter from './teams/keys';
+import { POST as CreateCategory, PATCH as PatchCategory } from './pc';
+import { POST as CreatePlate, PATCH as PatchPlate } from './plates';
+import { POST as CreateDraft, PATCH as PatchDraft, FINALIZE as FinalizeDraft } from './drafts';
 import { scopeNames as scopes } from '../scopes';
 vi.spyOn(auth.api,'getSession').mockResolvedValue(null);
 let token:string,team:number,other:number,category:number,plate:number,part:number,second:number;
@@ -99,5 +102,77 @@ describe('Job claims',()=>{
   expect((await Heartbeat(req('/heartbeat',undefined,claim),params())).status).toBe(409);
   expect((await Request(req('/request'),params())).status).toBe(204);
   expect((await db.query.Jobs.findFirst({where:eq(Jobs.id,claim.id)}))?.response).toMatchObject({error:expect.stringContaining('stopped responding')});
+ });
+});
+
+
+describe('Category mistakes return actionable validation errors',()=>{
+ async function categoryScopes(names:string[]) {
+  await db.update(TeamKeys).set({scopes:names}).where(eq(TeamKeys.digest,createKeyDigest(token)));
+ }
+ test('a read-only category key cannot create a category',async()=>{
+  await categoryScopes([scopes.pc.read]);
+  expect((await CreateCategory(req('/api/pc',{material:'AL 6061',thickness:.25}),params())).status).toBe(403);
+ });
+ test('zero, negative and unreasonable thicknesses cannot be saved',async()=>{
+  await categoryScopes([scopes.pc.read,scopes.pc.write]);
+  for(const thickness of [0,-.125,101]) {
+   expect((await CreateCategory(req('/api/pc',{material:'AL 6061',thickness}),params())).status).toBe(422);
+  }
+ });
+ test('a mistyped material is rejected with a corrective message',async()=>{
+  await categoryScopes([scopes.pc.read,scopes.pc.write]);
+  const response=await CreateCategory(req('/api/pc',{material:'AL 606I',thickness:.25}),params());
+  expect(response.status).toBe(422);
+  expect(await response.json()).toMatchObject({message:expect.stringContaining('configured material')});
+ });
+ test('category edits cannot introduce invalid thickness or material',async()=>{
+  await categoryScopes([scopes.pc.write]);
+  expect((await PatchCategory(req('/api/pc/'+category,{thickness:0}),params(category))).status).toBe(422);
+  expect((await PatchCategory(req('/api/pc/'+category,{material:'typo'}),params(category))).status).toBe(422);
+  expect((await db.query.PartCategories.findFirst({where:eq(PartCategories.id,category)}))?.thickness).toBe(.125);
+ });
+});
+
+
+describe('Stock and draft mistake recovery',()=>{
+ async function authorize(names:string[]) {
+  await db.update(TeamKeys).set({scopes:names}).where(eq(TeamKeys.digest,createKeyDigest(token)));
+ }
+ test('valid category input trims whitespace and remains editable',async()=>{
+  await authorize([scopes.pc.write]);
+  const response=await CreateCategory(req('/api/pc',{material:'  AL 6061  ',thickness:.25}),params());
+  expect(response.status).toBe(201);
+  const {id}=await response.json();
+  expect((await db.query.PartCategories.findFirst({where:eq(PartCategories.id,id)}))?.material).toBe('AL 6061');
+  expect((await PatchCategory(req('/api/pc/'+id,{thickness:.375}),params(id))).status).toBe(204);
+ });
+ test('stock thinner than the part is rejected on both creation and edit',async()=>{
+  await authorize([scopes.plates.write]);
+  const response=await CreatePlate(req('/api/pc/plates',{name:'Too thin',width:24,length:48,true_depth:.1}),params(category));
+  expect(response.status).toBe(422);
+  expect(await response.json()).toMatchObject({message:expect.stringContaining('thinner')});
+  expect((await PatchPlate(req('/api/plates/'+plate,{true_depth:.1}),params(plate))).status).toBe(422);
+  expect((await db.query.Plates.findFirst({where:eq(Plates.id,plate)}))?.true_depth).toBe(.125);
+  expect((await PatchPlate(req('/api/plates/'+plate,{true_depth:.13}),params(plate))).status).toBe(204);
+  expect((await CreatePlate(req('/api/pc/plates',{name:'Valid',width:24,length:48,true_depth:.13}),params(category))).status).toBe(201);
+ });
+ test('inline draft categories cannot bypass material and thickness checks',async()=>{
+  await authorize([scopes.drafts.write]);
+  for(const pending_category of [{material:'AL 6061',thickness:0},{material:'AL 606I',thickness:.125}]) {
+   const form=new FormData();form.set('data',JSON.stringify({type:'part',pending_category}));
+   const request=new NextRequest('http://127.0.0.1/api/drafts',{method:'POST',headers:{authorization:`Bearer ${token}`},body:form});
+   expect((await CreateDraft(request,params())).status).toBe(422);
+  }
+  expect(await db.select().from(Drafts).where(eq(Drafts.team_id,team))).toHaveLength(0);
+ });
+ test('saved legacy draft errors remain correctable and cannot finalize invalid categories',async()=>{
+  await authorize([scopes.drafts.write]);
+  const owner=await db.query.Teams.findFirst({where:eq(Teams.id,team)});
+  const [draft]=await db.insert(Drafts).values({team_id:team,user_id:owner!.owner,type:'part',name:'Legacy',epic:'Test',ticket:'Test',quantity:1,has_file:true,pending_category:{material:'AL 6061',thickness:0}}).returning();
+  expect((await FinalizeDraft(req('/api/drafts/finalize'),params(draft.id))).status).toBe(422);
+  expect((await PatchDraft(req('/api/drafts/'+draft.id,{pending_category:{material:'AL 606I',thickness:.125}}),params(draft.id))).status).toBe(422);
+  expect((await PatchDraft(req('/api/drafts/'+draft.id,{pending_category:{material:'AL 6061',thickness:.125}}),params(draft.id))).status).toBe(204);
+  expect((await db.query.Drafts.findFirst({where:eq(Drafts.id,draft.id)}))?.pending_category).toEqual({material:'AL 6061',thickness:.125});
  });
 });

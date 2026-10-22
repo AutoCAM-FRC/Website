@@ -13,7 +13,7 @@ import { reserveAssignments } from "../pc/assignments";
 type PlateCategoryRef = { team_id: number };
 
 const CreateSchema = createInsertSchema(Plates, { width: zod.number().positive().max(1000), length: zod.number().positive().max(1000), true_depth: zod.number().positive().max(100) }).omit({ category_id: true });
-const UpdateSchema = createUpdateSchema(Plates, { width: zod.number().positive().max(1000), length: zod.number().positive().max(1000), true_depth: zod.number().positive().max(100) }).omit({ category_id: true });
+const UpdateSchema = createUpdateSchema(Plates, { width: zod.number().positive().max(1000), length: zod.number().positive().max(1000), true_depth: zod.number().positive().max(100) }).omit({ category_id: true }).partial();
 const Plate = createSelectSchema(Plates).omit({ category_id: true }).openapi("Plate");
 const PlateWithCategory = createSelectSchema(Plates).omit({ category_id: true }).extend({
   category: zod.object({
@@ -192,6 +192,7 @@ export const POST = routeFactory(async (req, authType, tx, category_id) => {
   const pc = await tx.query.PartCategories.findFirst({ where: eq(PartCategories.id, category_id) });
   await checkUserTeam(tx, authType, pc?.team_id);
   const data = await parseSchema(await req.json(), CreateSchema);
+  if (pc && data.true_depth < pc.thickness) return routeResponse(422,{message:"Stock is thinner than the nominal part thickness. Choose stock at least as thick as the modeled part."});
   const [id] = await tx.insert(Plates).values({ ...data, category_id }).returning({ id: Plates.id });
   return routeResponse(201, id);
 }, { user: { emailVerified: true }, apiKey: { scopes: [scopes.plates.write] } });
