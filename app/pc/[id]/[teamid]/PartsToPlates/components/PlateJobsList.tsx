@@ -137,7 +137,8 @@ export function PlateJobsList({
           camCompleted && cam ? getCamMachineLabel(cam as PlatesJobWithMeta) : null;
         const readyForCam = arrangeCompleted && !hasArrangeError && !cam;
         const readyForCamDownload = camCompleted && !camHasError;
-        const arrangeClickable = arrangeCompleted;
+        const recordedPreview = Boolean((arrange.payload as Record<string, unknown> | undefined)?._recorded_tutorial);
+        const arrangeClickable = readyForCam || hasArrangeError || (arrangeCompleted && recordedPreview);
 
         return (
           <div key={arrange.id} className={styles.jobCard}>
@@ -185,7 +186,7 @@ export function PlateJobsList({
                     );
                     return;
                   }
-                  if (!arrangeCompleted || currentPlateId == null) return;
+                  if (!arrangeClickable || currentPlateId == null) return;
                   onOpenCamModal(currentPlateId, arrange.id);
                 }}
                 onKeyDown={(e) => {
@@ -200,7 +201,7 @@ export function PlateJobsList({
                     );
                     return;
                   }
-                  if (!arrangeCompleted || currentPlateId == null) return;
+                  if (!arrangeClickable || currentPlateId == null) return;
                   onOpenCamModal(currentPlateId, arrange.id);
                 }}
               >

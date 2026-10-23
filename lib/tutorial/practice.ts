@@ -65,6 +65,8 @@ export async function recordedJob(tx: Transaction, practice: Practice, kind: 'pl
   const selected=Array.isArray(payload.tool_items)?payload.tool_items.map((t:{tool_guid:string})=>t.tool_guid).sort():[];
   if(JSON.stringify(selected)!==JSON.stringify(expected))throw new Error('This saved tutorial result uses the full preset library. Select all nine tools to view it.');
  }
+ const saved=(await tx.query.Jobs.findMany({where:and(eq(Jobs.team_id,practice.team_id),eq(Jobs.kind,kind))})).find(job=>(job.payload as Record<string,unknown>)._recorded_tutorial===true&&job.response!==null);
+ if(saved)return saved.id;
  const step = await asset('battery-plate.step');
  const arrangement = {...structuredClone(recorded.arrangement), inputs:{...recorded.arrangement.inputs,
   assignments:[{part_id:practice.part_id,quantity:1}], files:{[String(practice.part_id)]:createHash('sha256').update(step).digest('hex')}}};

@@ -74,6 +74,14 @@ describe('Recorded onboarding and live demo are isolated',()=>{
   const practice=await seedPractice(owner,'onboarding');
   await expect(db.transaction(tx=>recordedJob(tx,practice,'plate:cam',{tool_items:[]}))).rejects.toThrow('Select all nine tools');
  });
+ test('reopening saved tutorial output reuses the existing history row',async()=>{
+  const practice=await seedPractice(owner,'onboarding');
+  const jobs=await db.query.Jobs.findMany({where:eq(Jobs.team_id,practice.team_id)});
+  const cam=jobs.find(job=>job.kind==='plate:cam')!;
+  const replay=await db.transaction(tx=>recordedJob(tx,practice,'plate:cam',cam.payload as Record<string,unknown>));
+  expect(replay).toBe(cam.id);
+  expect(await db.query.Jobs.findMany({where:eq(Jobs.team_id,practice.team_id)})).toHaveLength(2);
+ });
  test('persistent demo survives tour completion',async()=>{
   const practice=await seedPractice(owner,'demo');
   await db.update(TutorialProgress).set({step:9}).where(eq(TutorialProgress.user_id,owner));
