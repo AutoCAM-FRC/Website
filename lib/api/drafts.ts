@@ -476,7 +476,8 @@ export const FINALIZE = routeFactory(async (req, authType, tx, id) => {
 
   // Validate required fields
   if (!draft.name || !draft.epic || !draft.ticket || !draft.quantity || !draft.has_file) {
-    return routeResponse(422, { message: "Draft is incomplete. Required: name, epic, ticket, quantity, and file." });
+    const missing = [!draft.name && 'name', !draft.epic && 'epic', !draft.ticket && 'ticket', !draft.quantity && 'quantity', !draft.has_file && 'STEP file'].filter(Boolean);
+    return routeResponse(422, { message: `Draft is incomplete. Add: ${missing.join(', ')}.` });
   }
 
   let resultId: number;
