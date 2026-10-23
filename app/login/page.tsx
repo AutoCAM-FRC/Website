@@ -24,7 +24,7 @@ function LoginContainer({
     const email = String(formData.get("email") ?? "");
     const password = String(formData.get("password") ?? "");
     const result = await authClient.signIn.email(
-      { email, password },
+      { email, password, callbackURL: `/verify-email?verified=1&next=${new URLSearchParams(window.location.search).get("demo") === "1" ? "demo" : "dashboard"}` },
       {
         onSuccess: () => router.push(new URLSearchParams(window.location.search).get("demo") === "1" ? "/demo" : "/dashboard"),
       }

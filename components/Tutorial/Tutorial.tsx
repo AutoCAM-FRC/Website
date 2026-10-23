@@ -55,6 +55,7 @@ export default function Tutorial() {
  },[visible]);
  async function next(back=false){setBusy(true);setError('');try{if(step===9&&!back){const result=await action({action:'finish'});setState({...state,required:false});router.replace(result.mode==='demo'?`/dashboard/upload?team=${practice!.team_id}`:'/welcome');}else{await action({action:'step',step:step+(back?-1:1)});await load();}}catch(e){setError(e instanceof Error?e.message:'Please retry.');}finally{setBusy(false);}}
  if(!activeRoute)return null;
+ if(!visible&&state?.required&&error)return <div className={styles.card} role="alert"><h2>Could not prepare your tutorial</h2><p>{error}</p><button onClick={()=>setError('')}>Try again</button></div>;
  if(!visible)return practice?.mode==='demo'?<div className={styles.badge}>Live demo workspace · real Fusion jobs <Link href="/demo">Restart tour</Link></div>:null;
  const allowed=(step!==2||state.uploaded)&&(step!==6||state.arranged)&&(step!==7||state.camReady);
  const body=practice.mode==='demo'&&step===6?'Click the completed Arrange tile to inspect the saved example. After the tour, new arrangements and custom-part jobs use real Fusion.':practice.mode==='demo'&&step===9?'Finish the tour to keep this demo workspace and upload your own STEP files. Custom parts run through the real Fusion server.':copy[step][1];

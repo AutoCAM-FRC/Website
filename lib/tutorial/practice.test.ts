@@ -12,7 +12,7 @@ import { auth } from '@/lib/auth/server';
 import { client } from '@/lib/aws';
 import { createKeyDigest } from '@/lib/auth/keyDigest';
 import { scopeNames as scopes } from '@/lib/scopes';
-import { seedPractice, finishTutorial } from './practice';
+import { seedPractice, finishTutorial, recordedJob } from './practice';
 import { practiceClaimRead } from './claims';
 import { Request as Claim } from '@/lib/api/jobs';
 vi.spyOn(auth.api,'getSession').mockResolvedValue(null);
@@ -69,6 +69,10 @@ describe('Recorded onboarding and live demo are isolated',()=>{
   expect(await db.query.Teams.findFirst({where:eq(Teams.id,team)})).toBeDefined();
   expect((await db.query.TutorialProgress.findFirst({where:eq(TutorialProgress.user_id,owner)}))?.completed_at).toBeTruthy();
   expect(await db.query.PracticeWorkspaces.findFirst({where:eq(PracticeWorkspaces.team_id,practice.team_id)})).toBeUndefined();
+ });
+ test('saved CAM refuses a changed tool selection instead of implying a new result',async()=>{
+  const practice=await seedPractice(owner,'onboarding');
+  await expect(db.transaction(tx=>recordedJob(tx,practice,'plate:cam',{tool_items:[]}))).rejects.toThrow('Select all nine tools');
  });
  test('persistent demo survives tour completion',async()=>{
   const practice=await seedPractice(owner,'demo');

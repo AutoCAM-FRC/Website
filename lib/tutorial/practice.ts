@@ -36,7 +36,10 @@ export async function seedPractice(owner: string, mode: 'onboarding' | 'demo') {
   const [tool] = await tx.insert(Tools).values({team_id:team.id,name:'AluminumIQ',default_selected:true}).returning();
   await tx.insert(ToolMaterials).values({tool_id:tool.id,material_id:material.id});
   await tx.insert(ToolMachines).values({tool_id:tool.id,machine_id:machine.id});
-  const step = await asset('battery-plate.step'), library = await asset('aluminum-iq-tools.json');
+  const step = await asset('battery-plate.step');
+  const sourceLibrary=JSON.parse((await asset('aluminum-iq-tools.json')).toString());
+  sourceLibrary.data=sourceLibrary.data.map((tool:Record<string,unknown>)=>({...tool,default_selected:true}));
+  const library=Buffer.from(JSON.stringify(sourceLibrary));
   for(const entry of [{key:`teams/${team.id}/pc/${category.id}/parts/${part.id}`,body:step,type:'application/step'},{key:`teams/${team.id}/tools/${tool.id}`,body:library,type:'application/json'}]) {
    written.push(entry.key);
    await client.send(new PutObjectCommand({Bucket:process.env.AUTOCAM_BUCKET,Key:entry.key,ACL:'private',Body:entry.body,ContentType:entry.type}));
@@ -56,6 +59,12 @@ export async function recordedJob(tx: Transaction, practice: Practice, kind: 'pl
  const assignment = await tx.query.PartCategoryAssignments.findMany({where:eq(PartCategoryAssignments.plate_id,practice.plate_id),columns:{part_id:true,quantity:true}});
  const plate = await tx.query.Plates.findFirst({where:eq(Plates.id,practice.plate_id)});
  if(!plate || assignment.length!==1 || assignment[0].part_id!==practice.part_id || assignment[0].quantity!==1 || plate.width!==24 || plate.length!==48 || plate.true_depth!==.125) throw new Error('Restore the tutorial plate preset to view its saved result.');
+ if(kind==='plate:cam') {
+  const library=JSON.parse((await asset('aluminum-iq-tools.json')).toString());
+  const expected=library.data.map((t:{guid:string})=>t.guid).sort();
+  const selected=Array.isArray(payload.tool_items)?payload.tool_items.map((t:{tool_guid:string})=>t.tool_guid).sort():[];
+  if(JSON.stringify(selected)!==JSON.stringify(expected))throw new Error('This saved tutorial result uses the full preset library. Select all nine tools to view it.');
+ }
  const step = await asset('battery-plate.step');
  const arrangement = {...structuredClone(recorded.arrangement), inputs:{...recorded.arrangement.inputs,
   assignments:[{part_id:practice.part_id,quantity:1}], files:{[String(practice.part_id)]:createHash('sha256').update(step).digest('hex')}}};

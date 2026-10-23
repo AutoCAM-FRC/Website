@@ -78,6 +78,8 @@ function ResetPasswordContainer({
           placeholder="Enter new password"
           className={styles.input}
           name="newPassword"
+          minLength={8}
+          autoComplete="new-password"
           required
         />
         <label className={styles.inputLabel}>Confirm Password</label>
@@ -87,6 +89,8 @@ function ResetPasswordContainer({
           placeholder="Re-enter new password"
           className={styles.input}
           name="confirmPassword"
+          minLength={8}
+          autoComplete="new-password"
           required
         />
         {message && (
