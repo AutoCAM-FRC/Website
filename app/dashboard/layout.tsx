@@ -55,7 +55,10 @@ function TeamDropdown() {
         const data = await trpcClient.teams.get.query();
         if (mounted) {
           setTeams(data);
-          if (!team) setTeam(data[0]);
+          if (!team) {
+            const requested = Number(new URLSearchParams(window.location.search).get("team"));
+            setTeam(data.find(t => t.id === requested) ?? data[0]);
+          }
         }
       } catch (err) {
         console.error("Failed to load teams:", err);

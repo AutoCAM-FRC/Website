@@ -26,7 +26,7 @@ function LoginContainer({
     const result = await authClient.signIn.email(
       { email, password },
       {
-        onSuccess: () => router.push("/dashboard"),
+        onSuccess: () => router.push(new URLSearchParams(window.location.search).get("demo") === "1" ? "/demo/setup" : "/dashboard"),
       }
     );
     if (result.error && result.error.message === "Invalid email or password") {
