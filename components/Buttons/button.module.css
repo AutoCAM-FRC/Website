@@ -45,9 +45,10 @@
   box-shadow: none;
 }
 
-/* Labels on filled gold buttons need a solid dark foreground, including
+/* Button labels follow the foreground paired with their surface, including
    callers that wrap their label in a gradient-text span. */
-.primaryButton span {
+.primaryButton span,
+.secondaryButton span {
   background-image: none;
   color: inherit;
   -webkit-text-fill-color: currentColor;
