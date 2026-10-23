@@ -9,7 +9,7 @@ const copy=[
  ['Your first part, inside AutoCAM','This is the real workspace. We loaded a temporary team, the robot battery plate, and the same material and tools used for the demo.'],
  ['Your machine, material, and tools','AL 6061, Laguna IQ, and AluminumIQ are already linked. In your own workspace, these settings describe your actual shop.'],
  ['Upload a STEP file','Choose “Load tutorial STEP” to fill this form, then click Upload. This saves a practice copy using the normal upload flow.'],
- ['Parts are grouped by stock','The AL 6061 category groups parts by nominal thickness. Open it to arrange this material.'],
+ ['Parts are grouped by stock','The AL 6061 category groups parts by nominal thickness. Click Next to open its plate workspace.'],
  ['Choose parts and quantities','Available Parts shows what is left to assign. We already placed one sample instance on the tutorial plate.'],
  ['Check the physical stock','Width, height, and true depth describe the stock you will load. The saved example uses a 24 × 48 × 0.125 in sheet.'],
  ['Open the saved arrangement','Click the completed Arrange tile on the tutorial plate. New-user onboarding loads its saved result immediately; it never sends work to Fusion.'],
@@ -27,7 +27,7 @@ export default function Tutorial() {
  useEffect(()=>{
   if(!activeRoute||!state)return;
   if(state.verify){router.replace('/verify-email');return;}
-  if(state.required&&!state.practice&&!starting.current&&!error){starting.current=true;action({action:'start',mode:'onboarding'}).then(result=>{router.replace(`/dashboard/plates?team=${result.practice.team_id}`);return load();}).catch(e=>setError(e.message)).finally(()=>{starting.current=false;});}
+  if(state.required&&!state.practice&&!starting.current&&!error){starting.current=true;action({action:'start',mode:'onboarding'}).then(result=>{window.location.replace(`/dashboard/plates?team=${result.practice.team_id}`);}).catch(e=>setError(e.message)).finally(()=>{starting.current=false;});}
  },[activeRoute,state,busy,error,router,load]);
  const practice=state?.practice;const step=state?.step??0;const visible=activeRoute&&state?.required&&practice;
  const destinations=useMemo(()=>practice?[`/dashboard/plates?team=${practice.team_id}`,`/dashboard/settings/teams/${practice.team_id}?team=${practice.team_id}`,`/dashboard/upload?team=${practice.team_id}`,`/dashboard/plates?team=${practice.team_id}`,...Array(5).fill(`/pc/${practice.category_id}/${practice.team_id}`),`/pc/${practice.category_id}/${practice.team_id}`]:[],[practice]);
@@ -61,7 +61,7 @@ export default function Tutorial() {
  return <>
   <div className={styles.badge}>{practice.mode==='onboarding'?'Tutorial · saved example · no Fusion jobs':'Live demo · saved sample + real custom-part jobs'}</div>
   {rect&&<><div className={styles.shade} style={{left:0,top:0,width:'100vw',height:rect.top}}/><div className={styles.shade} style={{left:0,top:rect.top,width:rect.left,height:rect.height}}/><div className={styles.shade} style={{left:rect.left+rect.width,top:rect.top,right:0,height:rect.height}}/><div className={styles.shade} style={{left:0,top:rect.top+rect.height,right:0,bottom:0}}/><div className={styles.spotlight} style={rect}/></>}
-  <div className={styles.card} role="dialog" aria-modal="false" aria-labelledby="tour-title" tabIndex={-1} ref={card}>
+  <div className={`${styles.card} ${step>=6||(rect&&rect.left>window.innerWidth/2-100)?styles.cardLeft:""}`} role="dialog" aria-modal="false" aria-labelledby="tour-title" tabIndex={-1} ref={card}>
    <p className={styles.progress}>STEP {step+1} OF 10</p><h2 id="tour-title">{copy[step][0]}</h2><p>{body}</p>{!allowed&&<p className={styles.wait}>Complete the highlighted action to continue.</p>}{error&&<p role="alert" className={styles.error}>{error}</p>}
    <div className={styles.controls}><button disabled={busy||step===0} onClick={()=>void next(true)}>Back</button><button disabled={busy||!allowed} onClick={()=>void next()}>{busy?'Saving…':step===9?'Finish tutorial':'Next →'}</button></div>
   </div>
