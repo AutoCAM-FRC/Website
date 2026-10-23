@@ -44,3 +44,11 @@
   opacity: 0.65;
   box-shadow: none;
 }
+
+/* Labels on filled gold buttons need a solid dark foreground, including
+   callers that wrap their label in a gradient-text span. */
+.primaryButton span {
+  background-image: none;
+  color: inherit;
+  -webkit-text-fill-color: currentColor;
+}
