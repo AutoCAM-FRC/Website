@@ -356,7 +356,7 @@
 }
 
 #logout {
-  color: #A50303;
+  color: #ff7b72;
 }
 
 .sidebarSelected {
@@ -631,7 +631,7 @@
 .warningLink {
   background: none;
   border: none;
-  color: #A81717;
+  color: #ff7b72;
   font-family: var(--font-roboto);
   font-size: 13px;
   font-weight: 500;
@@ -642,7 +642,7 @@
 }
 
 .warningLink:hover {
-  color: #c42020;
+  color: #ffa198;
 }
 
 @media (max-width: 500px) {

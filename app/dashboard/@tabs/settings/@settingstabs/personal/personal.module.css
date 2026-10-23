@@ -70,7 +70,7 @@
 .emailStatus {
   font-size: 12px;
   font-style: italic;
-  color: #636363;
+  color: #aeb6bf;
 }
 
 .resendButton {
@@ -90,7 +90,7 @@
 }
 
 .resendButton:disabled {
-  color: #636363;
+  color: #aeb6bf;
   cursor: not-allowed;
   text-decoration: none;
 }

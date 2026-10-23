@@ -173,7 +173,8 @@
   z-index: 5;
   bottom: 30px;
   right: 10px;
-  background:white;
+  background: #f0f6fc;
+  color: #17150b;
   width: 220px;
 }
 #usericoncontainer {

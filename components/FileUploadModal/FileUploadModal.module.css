@@ -96,7 +96,7 @@
 }
 
 .textInput::placeholder {
-  color: #666;
+  color: #aeb6bf;
 }
 
 .dropZone {
@@ -126,7 +126,7 @@
 }
 
 .dropZoneContent {
-  color: #666;
+  color: #aeb6bf;
 }
 
 .dropZoneContent p {

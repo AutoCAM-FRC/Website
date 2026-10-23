@@ -1,6 +1,7 @@
 .secondaryButton {
   border-radius: 11px;
   background-color: black;
+  color: #f0f6fc;
   border: none;
   height:45px;
   width:180px;
@@ -8,7 +9,7 @@
   font-size:20px;
   letter-spacing: 1px;
   box-shadow: rgba(255,255,255,.5) 0px 7px 20px -8px;
-  transition: all .2s;
+  transition: background-color .2s, box-shadow .2s;
 }
 
 .secondaryButton:hover {
@@ -21,6 +22,7 @@
 .primaryButton {
   border-radius: 11px;
   background-color: var(--yellow-2);
+  color: #17150b;
   border: none;
   height:45px;
   width:180px;
@@ -28,12 +30,17 @@
   font-size:20px;
   letter-spacing: 1px;
   box-shadow: rgba(255,255,255,.5) 0px 7px 20px -8px;
-  transition: all .2s;
+  transition: background-color .2s, box-shadow .2s;
 }
 
 .primaryButton:hover {
   background-color: var(--yellow-3);
 }
 .primaryButton:active {
+  box-shadow: none;
+}
+.primaryButton:disabled,
+.secondaryButton:disabled {
+  opacity: 0.65;
   box-shadow: none;
 }

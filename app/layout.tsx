@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import localFont from "next/font/local";
 import { Roboto } from "next/font/google";
@@ -14,6 +14,8 @@ const zalando = localFont({
   display: "swap",
 });
 
+export const viewport: Viewport = { themeColor: "#000000", colorScheme: "dark" };
+
 export const metadata: Metadata = {
   title: "AutoCAM",
   description: "AutoCAM",
@@ -25,7 +27,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en">
+    <html lang="en" data-bs-theme="dark">
       <head>
         <link
           rel="stylesheet"

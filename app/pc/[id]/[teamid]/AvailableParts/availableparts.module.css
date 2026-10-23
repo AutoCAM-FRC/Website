@@ -51,7 +51,7 @@
 }
 .epicTitle {
     font-size: 18px;
-    color:rgba(210, 200, 180, .55);
+    color:#b9b2a2;
     margin-bottom: 8px;
 
 }
@@ -68,7 +68,7 @@
     white-space:nowrap;
 }
 .recommendedQuantity {
-    color: rgba(190, 180, 160, .6);
+    color: #b9b2a2;
     font-size: 14px;
     margin-bottom: 5px;
 }

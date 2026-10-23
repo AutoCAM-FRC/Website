@@ -157,14 +157,14 @@
 }
 
 .toolListItemType {
-  color: #666;
+  color: #aeb6bf;
   font-family: var(--font-roboto);
   font-size: 12px;
   text-transform: capitalize;
 }
 
 .emptyList {
-  color: #666;
+  color: #aeb6bf;
   font-family: var(--font-roboto);
   font-size: 14px;
   text-align: center;
@@ -188,7 +188,7 @@
 
 .tab {
   padding: 16px 20px;
-  color: #666;
+  color: #aeb6bf;
   font-family: var(--font-roboto);
   font-size: 14px;
   font-weight: 500;
@@ -221,7 +221,7 @@
   align-items: center;
   justify-content: center;
   height: 100%;
-  color: #666;
+  color: #aeb6bf;
   font-family: var(--font-roboto);
   font-size: 14px;
 }
@@ -268,7 +268,7 @@
 
 .textInput::placeholder,
 .numberInput::placeholder {
-  color: #666;
+  color: #aeb6bf;
 }
 
 .selectInput {
@@ -377,7 +377,7 @@
   right: 16px;
   top: 50%;
   transform: translateY(-50%);
-  color: #666;
+  color: #aeb6bf;
   font-family: var(--font-roboto);
   font-size: 13px;
 }

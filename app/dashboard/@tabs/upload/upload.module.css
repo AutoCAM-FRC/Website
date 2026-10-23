@@ -40,12 +40,12 @@
 }
 
 .tab:hover {
-  border-color: rgba(255, 255, 255, 0.5);
+  border-color: #aeb6bf;
   color: white;
 }
 
 .tab.active {
-  background: linear-gradient(135deg, #D0C9B1, #6A675A);
+  background: linear-gradient(135deg, #D0C9B1, #AAA48D);
   border-color: transparent;
   color: black;
   font-weight: 500;
@@ -104,7 +104,7 @@
 }
 
 .inputGroup input::placeholder {
-  color: rgba(255, 255, 255, 0.4);
+  color: #aeb6bf;
 }
 
 .inputGroup select option {
@@ -268,7 +268,7 @@
 }
 
 .fileTypes {
-  color: rgba(255, 255, 255, 0.4);
+  color: #aeb6bf;
   font-family: var(--font-roboto);
   font-size: 12px;
 }
@@ -314,7 +314,7 @@
 }
 
 .saving {
-  color: rgba(255, 255, 255, 0.5);
+  color: #aeb6bf;
   font-family: var(--font-roboto);
   font-size: 12px;
 }
