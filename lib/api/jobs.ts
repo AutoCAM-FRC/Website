@@ -1,3 +1,4 @@
+import { hasDownloadableResult } from "../jobResult";
 import { randomUUID } from "node:crypto";
 import { Arrangement } from "./jobValidation";
 import { LEASE_MS, claimFrom, expired, ownsClaim } from "./jobClaims";
@@ -87,10 +88,10 @@ export const SingleGET = routeFactory(async (req, authType, tx, id) => {
   return routeResponse(200, {
     // FIXME: Move file into schema and move parseJsonBody up a level
     ...await parseSchema(job, Job),
-    file: await getSignedUrl(client, new GetObjectCommand({
+    ...(hasDownloadableResult(job) ? { file: await getSignedUrl(client, new GetObjectCommand({
       Bucket: process.env.AUTOCAM_BUCKET,
       Key: `teams/${job.team_id}/jobs/${id}`
-    }), { expiresIn: 120 })
+    }), { expiresIn: 120 }) } : {})
   })
 }, { user: { emailVerified: true }, apiKey: { scopes: [scopes.jobs.read] } });
 

@@ -10,15 +10,11 @@ import { PrimaryButton, SecondaryButton } from "@/components/Buttons/Buttons";
 import { ConditionalMarquee } from "./ConditionalMarquee";
 import Image from "next/image";
 import { BoxTubeCamModal } from "./BoxTubeCamModal";
+import { tubeJobStatus, hasDownloadableResult, resultError, type TubeJobStatus } from "@/lib/jobResult";
 
-type BoxTubeStatus = {
-  status: "pending" | "in progress" | "completed";
-  completedJobId?: number | null;
-  queuePosition?: number | null;
-  machiningTimeSeconds?: number | null;
-};
+type BoxTubeStatus = TubeJobStatus;
 
-type BoxTubeWithStatus = BoxTube & BoxTubeStatus;
+type BoxTubeWithStatus = Omit<BoxTube, "status"> & BoxTubeStatus;
 
 type CamToolItem = {
   id: string;
@@ -74,13 +70,6 @@ function getMaterialNameById(
   if (materialId == null) return null;
   const material = materials.find((item) => item.id === materialId);
   return material?.name ?? null;
-}
-
-function getMachiningTimeSeconds(response: unknown): number | null {
-  if (!response || typeof response !== "object") return null;
-  const value = (response as { total_machining_time?: unknown })
-    .total_machining_time;
-  return typeof value === "number" && value >= 0 ? value : null;
 }
 
 function BoxTubeCard({
@@ -244,6 +233,7 @@ export default function Boxtubes() {
   const [activeError, setActiveError] = useState<{
     message: string;
     boxTubeName?: string;
+    boxTubeId?: number;
   } | null>(null);
   const [downloading, setDownloading] = useState<Record<number, boolean>>({});
   const [camModalOpen, setCamModalOpen] = useState(false);
@@ -571,44 +561,7 @@ export default function Boxtubes() {
           queuePosition: null,
           machiningTimeSeconds: null,
         };
-      const queuePosition =
-        jobs
-          .map((j) =>
-            typeof j.queue_position === "number" ? j.queue_position : null
-          )
-          .filter((n): n is number => n !== null)
-          .sort((a, b) => a - b)[0] ?? null;
-      const completed = jobs
-        .filter(
-          (job) => job.status === "completed" && typeof job.id === "number"
-        )
-        .sort((a, b) => (b.id ?? 0) - (a.id ?? 0));
-      const inProgress = jobs.some((job) => job.status === "in progress");
-      if (completed.length > 0) {
-        const latestCompleted = completed[0];
-        const machiningTimeSeconds = getMachiningTimeSeconds(
-          latestCompleted.response
-        );
-        return {
-          status: "completed",
-          completedJobId: latestCompleted.id ?? null,
-          queuePosition: null,
-          machiningTimeSeconds,
-        };
-      }
-      if (inProgress)
-        return {
-          status: "in progress",
-          completedJobId: null,
-          queuePosition,
-          machiningTimeSeconds: null,
-        };
-      return {
-        status: "pending",
-        completedJobId: null,
-        queuePosition,
-        machiningTimeSeconds: null,
-      };
+      return tubeJobStatus(jobs);
     } catch (err) {
       console.error("Failed to fetch jobs for box tube", boxTubeId, err);
       return {
@@ -780,6 +733,7 @@ export default function Boxtubes() {
         throw new Error(message || "Failed to fetch CAM bundle.");
       }
       const data = await res.json();
+      if (!hasDownloadableResult(data)) throw new Error(resultError(data.response) ?? "This job has no verified CAM bundle. Generate CAM again.");
       const url = typeof data?.file === "string" ? data.file : null;
       if (!url) {
         throw new Error("No CAM bundle available for this job.");
@@ -828,12 +782,13 @@ export default function Boxtubes() {
                 delay={index * 0.2 + 0.3}
                 onRequestCam={openCamModal}
                 requesting={Boolean(requestingJob[boxtube.id])}
-                jobError={jobErrors[boxtube.id]}
+                jobError={boxtube.error ?? jobErrors[boxtube.id]}
                 onShowError={
-                  jobErrors[boxtube.id]
+                  (boxtube.error ?? jobErrors[boxtube.id])
                     ? () =>
                         setActiveError({
-                          message: jobErrors[boxtube.id],
+                          message: boxtube.error ?? jobErrors[boxtube.id],
+                          boxTubeId: boxtube.id,
                           boxTubeName: boxtube.name,
                         })
                     : undefined
@@ -885,13 +840,19 @@ export default function Boxtubes() {
                 aria-modal="true"
                 onClick={(e) => e.stopPropagation()}
               >
-                <h3>Error requesting CAM job</h3>
+                <h3>CAM needs attention</h3>
                 {activeError.boxTubeName ? (
                   <p className={styles.errorModalSubtitle}>
                     Box Tube: {activeError.boxTubeName}
                   </p>
                 ) : null}
                 <p className={styles.errorModalBody}>{activeError.message}</p>
+                {activeError.boxTubeId != null ? (
+                  <button type="button" onClick={() => {
+                    const tube = boxtubes.find(item => item.id === activeError.boxTubeId);
+                    if (tube) { setActiveError(null); openCamModal(tube); }
+                  }}>Retry CAM</button>
+                ) : null}
                 <button
                   type="button"
                   className={styles.errorModalClose}

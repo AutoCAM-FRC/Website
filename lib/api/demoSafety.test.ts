@@ -12,7 +12,7 @@ import { createKeyDigest } from '../auth/keyDigest';
 import { checkUserTeam } from './common';
 import { PUT as Assign } from './pc/assignments';
 import { POST as Queue } from './plates/jobs';
-import { Request, Complete, Heartbeat } from './jobs';
+import { Request, Complete, Heartbeat, SingleGET as GetJob } from './jobs';
 import keyRouter from './teams/keys';
 import { POST as CreateCategory, PATCH as PatchCategory } from './pc';
 import { POST as CreatePlate, PATCH as PatchPlate } from './plates';
@@ -31,7 +31,7 @@ beforeEach(async()=>{
  token=randomUUID();const uid=randomUUID();
  await db.insert(user).values({id:uid,email:uid+'@example.test',name:'Review'});
  [team,other]=(await db.insert(Teams).values([{name:uid,owner:uid},{name:uid+'other',owner:uid}]).returning()).map(t=>t.id);
- await db.insert(TeamKeys).values({team_id:team,name:uid,digest:createKeyDigest(token),scopes:[scopes.jobs.create,scopes.jobs.process,scopes.pc.assignments.write]});
+ await db.insert(TeamKeys).values({team_id:team,name:uid,digest:createKeyDigest(token),scopes:[scopes.jobs.create,scopes.jobs.process,scopes.jobs.read,scopes.pc.assignments.write]});
  await db.insert(Materials).values({team_id:team,name:'AL 6061'});
  [category]=(await db.insert(PartCategories).values({team_id:team,material:'AL 6061',thickness:.125}).returning()).map(p=>p.id);
  [plate]=(await db.insert(Plates).values({category_id:category,name:'Test',width:24,length:48,true_depth:.125}).returning()).map(p=>p.id);
@@ -80,6 +80,15 @@ describe('API key editing',()=>{
  });
 });
 describe('Job claims',()=>{
+ test('failed CAM jobs never receive a signed download URL',async()=>{
+  const [job]=await db.insert(Jobs).values({team_id:team,kind:'box_tube',payload:{box_tube_id:1},response:{error:'Tool too short'}}).returning();
+  const response=await GetJob(new NextRequest('http://localhost/api/jobs/'+job.id,{headers:{authorization:'Bearer '+token}}),params(job.id));
+  expect(response.status).toBe(200);
+  const result=await response.json();
+  expect(result.response.error).toBe('Tool too short');
+  expect(result).not.toHaveProperty('file');
+ });
+
  async function queued(){const [j]=await db.insert(Jobs).values({team_id:team,kind:'plate:arrange',payload:{}}).returning();return j;}
  test('one outstanding claim per key and job-specific completion',async()=>{
   await queued();await queued();
