@@ -739,7 +739,7 @@ export default function DashboardLayout({ tabs }: { tabs: React.ReactNode }) {
         <DashboardEventsProvider>
           <div className={styles.mainContent}>
             <Sidebar />
-            <main className={styles.main}>{tabs}</main>
+            <main className={styles.main} data-tour="main">{tabs}</main>
           </div>
           <EmailVerificationModal />
           <EmailVerificationWarning />

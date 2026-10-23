@@ -4,7 +4,10 @@ import * as coreSchemas from "./core";
 import * as entitiesSchemas from "./entities";
 import * as relationsSchemas from "./relations";
 
+import * as tutorialSchemas from "./tutorial";
+
 export default {
+  ...tutorialSchemas,
   ...camSchemas,
   ...authSchemas,
   ...coreSchemas,

@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
+import Tutorial from "@/components/Tutorial/Tutorial";
 import localFont from "next/font/local";
 import { Roboto } from "next/font/google";
 
@@ -40,6 +41,7 @@ export default function RootLayout({
         }
       >
         {children}
+        <Tutorial />
       </body>
     </html>
   );

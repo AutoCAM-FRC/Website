@@ -1,4 +1,6 @@
-import type { Metadata } from 'next';
-import Demo from './walkthrough';
-export const metadata: Metadata = { title: 'AutoCAM · Guided Demo', description: 'Try two real robot parts, explore setup checks, and inspect verified Fusion results.' };
-export default function DemoPage() { return <Demo />; }
+'use client';
+import { useEffect, useState } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import styles from './demo.module.css';
+export default function Demo(){const router=useRouter();const[error,setError]=useState('');useEffect(()=>{let active=true;async function start(){const response=await fetch('/api/tutorial',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'start',mode:'demo'})});if(!active)return;if(response.status===401){router.replace('/signup?demo=1');return;}if(response.status===403){router.replace('/verify-email?next=demo');return;}const result=await response.json();if(!response.ok)throw new Error(result.message??'Demo setup failed.');router.replace(`/dashboard/plates?team=${result.practice.team_id}`);}start().catch(e=>setError(e.message));return()=>{active=false;};},[router]);return <main className={`${styles.page} ${styles.setup}`}><h1>Open the AutoCAM demo</h1><p role="status">{error||'Preparing your own demo workspace…'}</p><p>Your sample part, material, and tools are preloaded. Custom parts use the real Fusion server.</p>{error&&<Link href="/demo">Try again</Link>}<Link href="/login?demo=1">Sign in to an existing account →</Link></main>}

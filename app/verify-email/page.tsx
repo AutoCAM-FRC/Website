@@ -1,0 +1,13 @@
+'use client';
+import { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import Link from 'next/link';
+import { authClient } from '@/lib/auth/client';
+import styles from '../demo/demo.module.css';
+export default function VerifyEmail(){
+ const router=useRouter();const[email,setEmail]=useState('');const[message,setMessage]=useState('Open the AutoCAM verification email to continue. If it has not arrived, request another link below.');const[busy,setBusy]=useState(false);const[cooldown,setCooldown]=useState(0);
+ useEffect(()=>{const q=new URLSearchParams(window.location.search);let initialized=false;async function check(){const {data}=await authClient.getSession();if(!initialized){setEmail(data?.user.email??q.get('email')??'');const code=q.get('error');if(code)setMessage(code.toLowerCase().includes('expired')?'This verification link expired. Request a fresh link below.':'This verification link is invalid or no longer usable. Request a fresh link below.');initialized=true;}if(data?.user.emailVerified)router.replace(q.get('next')==='demo'?'/demo':'/dashboard');}void check();const timer=setInterval(()=>void check(),5000);return()=>clearInterval(timer);},[router]);
+ useEffect(()=>{if(!cooldown)return;const timer=setTimeout(()=>setCooldown(v=>Math.max(0,v-1)),1000);return()=>clearTimeout(timer);},[cooldown]);
+ async function resend(e:React.FormEvent<HTMLFormElement>){e.preventDefault();setBusy(true);try{const q=new URLSearchParams(window.location.search);const r=await fetch('/api/email/verification',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email,next:q.get('next')})});const result=await r.json();setMessage(result.message);if(r.ok||r.status===429)setCooldown(60);}catch{setMessage('Could not reach AutoCAM. Check your connection and try again.');}finally{setBusy(false);}}
+ return <main className={`${styles.page} ${styles.setup}`}><Link href="/">AutoCAM</Link><section className={styles.panel}><p className={styles.eyebrow}>ONE STEP BEFORE YOUR FIRST PART</p><h1>Verify your email</h1><p role="status" aria-live="polite">{message}</p><form onSubmit={resend}><label>Account email<input type="email" autoComplete="email" name="email" value={email} onChange={e=>setEmail(e.target.value)} required/></label><button className={styles.primary} disabled={busy||cooldown>0}>{busy?'Requesting…':cooldown?`Try again in ${cooldown}s`:'Resend verification email'}</button></form><p className={styles.note}>Links expire after one hour. Once verified, AutoCAM opens your guided tutorial. If you verified in another browser, sign in here.</p><Link href="/login">Back to sign in →</Link></section></main>;
+}

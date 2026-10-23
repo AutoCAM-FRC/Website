@@ -1,3 +1,5 @@
+import { PracticeWorkspaces } from "../../db/schema/tutorial";
+import { recordedJob } from "../../tutorial/practice";
 import { Jobs, PartCategoryAssignments, PlateJobs, Plates, Parts } from "@/lib/db/schema/cam";
 import { and, eq, isNull } from "drizzle-orm";
 import zod from "zod";
@@ -133,12 +135,20 @@ export const POST = routeFactory(async (req, authType, tx, plate_id) => {
   if (body.type === 'cam') {
     materialId = await validateToolSelection(tx,(plate.category as PlateCategoryRef).team_id,body,stock.material);
     const link=await tx.query.PlateJobs.findFirst({where:and(eq(PlateJobs.plate_id,plate_id),eq(PlateJobs.job_id,body.arrange_job_id)),with:{job:true}});
+    const workspace=await tx.query.PracticeWorkspaces.findFirst({where:eq(PracticeWorkspaces.team_id,(plate.category as PlateCategoryRef).team_id)});
+    if(workspace?.mode==='demo' && (link?.job?.payload as Record<string,unknown>|undefined)?._recorded_tutorial) return routeResponse(409,{message:'This preview is a saved tutorial result. Click Arrange again for a fresh live arrangement before requesting new CAM.'});
     const response=link?.job?.response as {arrangement?:unknown}|undefined;
     const approved=Arrangement.safeParse(response?.arrangement);
     if (!approved.success || JSON.stringify(approved.data.inputs.stock)!==JSON.stringify(stock) || JSON.stringify(approved.data.inputs.assignments)!==JSON.stringify(assignments)) return routeResponse(409,{message:"Arrange this plate again: the preview is missing or the inputs changed"});
     arrangement=approved.data;
   }
   const payload={...selection,assignments,plate_id,stock,...(materialId?{material_id:materialId}:{}),...(arrangement?{arrangement}:{})};
+  const practice=await tx.query.PracticeWorkspaces.findFirst({where:eq(PracticeWorkspaces.team_id,(plate.category as PlateCategoryRef).team_id)});
+  if(practice?.mode==='onboarding') {
+    if(plate_id!==practice.plate_id) return routeResponse(422,{message:'The tutorial only replays its saved battery plate. Finish the tour to use your own workspace.'});
+    try { return routeResponse(201,{id:await recordedJob(tx,practice,`plate:${type}`,payload)}); }
+    catch(error){return routeResponse(422,{message:error instanceof Error?error.message:'Restore the tutorial preset.'});}
+  }
   const [id] = await tx.insert(Jobs).values({
     team_id: (plate.category as PlateCategoryRef).team_id,
     kind: `plate:${type}`,

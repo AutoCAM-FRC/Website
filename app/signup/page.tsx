@@ -107,10 +107,10 @@ function SignupContainer({
         email,
         password: passwordValue,
         name: parsedName,
-        callbackURL: "/dashboard",
+        callbackURL: `/verify-email?verified=1&next=${new URLSearchParams(window.location.search).get("demo") === "1" ? "demo" : "dashboard"}`,
       },
       {
-        onSuccess: () => router.push("/dashboard"),
+        onSuccess: () => router.push(`/verify-email?email=${encodeURIComponent(email)}&next=${new URLSearchParams(window.location.search).get("demo") === "1" ? "demo" : "dashboard"}`),
       }
     );
     if (error?.code === "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL") {
@@ -154,6 +154,8 @@ function SignupContainer({
             type="email"
             placeholder="Enter your email"
             name="email"
+            autoComplete="email"
+            required
             className={styles.input}
           />
           <Alert
@@ -167,6 +169,9 @@ function SignupContainer({
             type="password"
             placeholder="Enter your Password"
             name="password"
+            autoComplete="new-password"
+            minLength={8}
+            required
             className={styles.input}
             style={{ marginBottom: "5px" }}
             value={password}
@@ -208,6 +213,8 @@ function SignupContainer({
             type="password"
             placeholder="Enter your Password"
             name="confirmPassword"
+            autoComplete="new-password"
+            required
             className={styles.input}
           />
           <Alert message="Password's aren't matching!" open={mismatch} />

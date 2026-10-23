@@ -66,15 +66,14 @@ export default function PersonalSettingsPage() {
 
     setIsSendingVerification(true);
     try {
-      await authClient.sendVerificationEmail({
-        email: email,
-        callbackURL: "/dashboard/settings/personal",
-      });
-      setMessage({ type: "success", text: "Verification email sent! Check your inbox." });
+      const response = await fetch('/api/email/verification', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email})});
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.message);
+      setMessage({ type: "success", text: result.message });
       setResendCooldown(60);
     } catch (err) {
       console.error("Error sending verification email:", err);
-      setMessage({ type: "error", text: "Failed to send verification email" });
+      setMessage({ type: "error", text: err instanceof Error ? err.message : "Failed to send verification email" });
     } finally {
       setIsSendingVerification(false);
     }

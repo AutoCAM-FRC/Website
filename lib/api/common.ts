@@ -11,6 +11,8 @@ import { client } from "../aws";
 import db, { Transaction } from "../db";
 import { TeamMembers, TeamKeys } from "../db/schema/entities";
 import { Context } from "../trpc/server";
+import { PracticeWorkspaces } from "../db/schema/tutorial";
+import { practiceClaimRead } from "../tutorial/claims";
 import { TRPCError } from "@trpc/server";
 
 export const CommonAuthorization: Record<string, ResponseConfig> = {
@@ -111,6 +113,7 @@ export async function getUserId(req: NextRequest): Promise<string | undefined> {
 export async function getAuthType(req: NextRequest): Promise<AuthType> {
   return {
     userId: await getUserId(req),
+    ...(req.method === "GET" && req.headers.get("x-autocam-claim-token") ? {readClaim:{id:Number(req.headers.get("x-autocam-job-id")),token:req.headers.get("x-autocam-claim-token")!}} : {}),
     keyDigest: await getKeyDigest(req)
   };
 }
@@ -168,10 +171,11 @@ export function routeResponse(status = 200, data?: object) {
 
 export async function checkUserTeam(tx: Transaction, authType: AuthType, tid: number | undefined, admin: boolean = false) {
   if (!tid) throw routeResponse(404);
+  if(admin && await tx.query.PracticeWorkspaces.findFirst({where:eq(PracticeWorkspaces.team_id,tid)})) throw routeResponse(403,{message:"Practice machine and access settings are managed by the tutorial. Create a real workspace to configure your own."});
   if (!authType.userId) {
     if (!authType.keyDigest) throw routeResponse(401);
     const key = await tx.query.TeamKeys.findFirst({ where: eq(TeamKeys.digest, authType.keyDigest) });
-    if (!key || key.team_id !== tid) throw routeResponse(403, { message: "API key belongs to a different team" });
+    if (!key || (key.team_id !== tid && !(await practiceClaimRead(tx, authType, tid)))) throw routeResponse(403, { message: "API key belongs to a different team" });
     return;
   }
   const member = await tx.query.TeamMembers.findFirst({
@@ -185,6 +189,7 @@ export async function checkUserTeam(tx: Transaction, authType: AuthType, tid: nu
 }
 
 export async function checkUserTeamTRPC(ctx: Context, tid: number, admin: boolean = false) {
+  if(admin && await db.query.PracticeWorkspaces.findFirst({where:eq(PracticeWorkspaces.team_id,tid)})) throw new TRPCError({code:"FORBIDDEN",message:"Practice workspace access is managed by AutoCAM."});
   if (!ctx.session) {
     if (!ctx.apiKey) throw new TRPCError({code:'UNAUTHORIZED'});
     const key=await db.query.TeamKeys.findFirst({where:eq(TeamKeys.digest,ctx.apiKey)});

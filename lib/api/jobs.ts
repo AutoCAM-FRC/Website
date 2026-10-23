@@ -1,3 +1,4 @@
+import { PracticeWorkspaces } from "../db/schema/tutorial";
 import { hasDownloadableResult } from "../jobResult";
 import { randomUUID } from "node:crypto";
 import { Arrangement } from "./jobValidation";
@@ -88,7 +89,7 @@ export const SingleGET = routeFactory(async (req, authType, tx, id) => {
   return routeResponse(200, {
     // FIXME: Move file into schema and move parseJsonBody up a level
     ...await parseSchema(job, Job),
-    ...(hasDownloadableResult(job) ? { file: await getSignedUrl(client, new GetObjectCommand({
+    ...((job.payload as Record<string,unknown>)._recorded_tutorial ? {file:job.kind === "plate:arrange" ? "/demo-assets/battery-plate-arrangement.png" : "/demo-assets/battery-plate-review.zip"} : hasDownloadableResult(job) ? { file: await getSignedUrl(client, new GetObjectCommand({
       Bucket: process.env.AUTOCAM_BUCKET,
       Key: `teams/${job.team_id}/jobs/${id}`
     }), { expiresIn: 120 }) } : {})
@@ -105,10 +106,13 @@ export const Request = routeFactory(async (req, authType, tx) => {
   const teamId = await teamIdFromDigest(tx, authType);
   await tx.select().from(TeamKeys).where(eq(TeamKeys.digest,authType.keyDigest)).for('update');
   await sweepExpired(tx,teamId);
+  const runnerKey=await tx.query.TeamKeys.findFirst({where:eq(TeamKeys.digest,authType.keyDigest)});
+  const hosted=runnerKey?.id===Number(process.env.AUTOCAM_DEMO_RUNNER_KEY_ID);
+  if(hosted) for(const practice of await tx.query.PracticeWorkspaces.findMany({where:eq(PracticeWorkspaces.mode,"demo")})) await sweepExpired(tx,practice.team_id);
   await tx.update(TeamKeys).set({last_activity:new Date()}).where(eq(TeamKeys.digest,authType.keyDigest));
   const outstanding=await tx.query.Jobs.findFirst({where:and(eq(Jobs.claimed_by,authType.keyDigest),isNull(Jobs.response))});
   if(outstanding) return routeResponse(204);
-  const [next]=await tx.select().from(Jobs).where(and(eq(Jobs.team_id,teamId),isNull(Jobs.claimed_by),isNull(Jobs.response))).orderBy(asc(Jobs.created_at),asc(Jobs.id)).for('update',{skipLocked:true}).limit(1);
+  const [next]=await tx.select().from(Jobs).where(and(sql`(${Jobs.team_id} = ${teamId} OR (${hosted} AND EXISTS (SELECT 1 FROM ${PracticeWorkspaces} WHERE ${PracticeWorkspaces.team_id} = ${Jobs.team_id} AND ${PracticeWorkspaces.mode} = 'demo'))) AND NOT EXISTS (SELECT 1 FROM ${PracticeWorkspaces} WHERE ${PracticeWorkspaces.team_id} = ${Jobs.team_id} AND ${PracticeWorkspaces.mode} = 'onboarding')`,isNull(Jobs.claimed_by),isNull(Jobs.response))).orderBy(asc(Jobs.created_at),asc(Jobs.id)).for('update',{skipLocked:true}).limit(1);
   if(!next) return routeResponse(204);
   const token=randomUUID();
   const payload={...(next.payload as Record<string,unknown>),_claim:{token,expires_at:Date.now()+LEASE_MS}};

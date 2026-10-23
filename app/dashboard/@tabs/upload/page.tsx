@@ -73,6 +73,9 @@ function UploadPageContent() {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Form state
+  const [tutorialSample, setTutorialSample] = useState(false);
+  const draftIdRef = useRef<number | null>(null);
+  const draftSaveRef = useRef<Promise<number | null> | null>(null);
   const [name, setName] = useState("");
   const [epic, setEpic] = useState("");
   const [ticket, setTicket] = useState("");
@@ -88,6 +91,15 @@ function UploadPageContent() {
   const [newMaterial, setNewMaterial] = useState("");
   const [newThickness, setNewThickness] = useState<number | "">("");
   const [materials, setMaterials] = useState<Material[]>([]);
+
+  useEffect(() => { fetch('/api/tutorial', {cache:'no-store'}).then(r=>r.ok?r.json():null).then(s=>setTutorialSample(!!s?.required && s?.practice?.team_id === team?.id)).catch(()=>{}); }, [team?.id]);
+  async function loadTutorialSample() {
+    const response = await fetch('/demo-assets/battery-plate.step');
+    if(!response.ok) { setError('Could not load the tutorial STEP. Please retry.'); return; }
+    setFile(new File([await response.blob()], 'battery-plate.step', {type:'application/step'}));
+    setName('My tutorial upload'); setEpic('Tutorial'); setQuantity(1); setTicket('TUTORIAL');
+    setSelectedCategoryId(categories.find(c=>c.material==='AL 6061'&&c.thickness===.125)?.id ?? null);
+  }
 
   // Draft tracking
   const [currentDraftId, setCurrentDraftId] = useState<number | null>(null);
@@ -205,7 +217,8 @@ function UploadPageContent() {
         const res = await fetch(`/api/drafts/${draftId}`);
         if (res.ok) {
           const draft: Draft = await res.json();
-          setCurrentDraftId(draft.id);
+          draftIdRef.current = draft.id;
+        setCurrentDraftId(draft.id);
           setActiveTab(draft.type);
           setName(draft.name ?? "");
           setEpic(draft.epic ?? "");
@@ -271,8 +284,15 @@ function UploadPageContent() {
   }, [hasUnsavedChanges]);
 
   async function saveDraft(overrides: DraftOverrides = {}) {
-    if (!team) return;
+    if (draftSaveRef.current) await draftSaveRef.current;
+    const promise = saveDraftNow(overrides); draftSaveRef.current = promise;
+    try { return await promise; } finally { if(draftSaveRef.current === promise) draftSaveRef.current = null; }
+  }
+
+  async function saveDraftNow(overrides: DraftOverrides = {}): Promise<number | null> {
+    if (!team) return null;
     const teamId = team.id;
+    let savedId = draftIdRef.current ?? currentDraftId;
     setIsSaving(true);
     setError(null);
 
@@ -288,9 +308,9 @@ function UploadPageContent() {
         pending_category: draftState.pending_category ?? undefined
       };
 
-      if (currentDraftId) {
+      if (savedId) {
         // PATCH existing draft metadata
-        const res = await fetch(`/api/drafts/${currentDraftId}`, {
+        const res = await fetch(`/api/drafts/${savedId}`, {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(draftData)
@@ -305,11 +325,12 @@ function UploadPageContent() {
           const fileFormData = new FormData();
           fileFormData.append("file", file);
 
-          const fileRes = await fetch(`/api/drafts/${currentDraftId}/file`, {
+          const fileRes = await fetch(`/api/drafts/${savedId}/file`, {
             method: "PATCH",
             body: fileFormData
           });
 
+          if (!fileRes.ok) throw new Error("Failed to upload draft file");
           if (fileRes.ok) {
             setExistingFileName(file.name);
             setFile(null);
@@ -334,6 +355,8 @@ function UploadPageContent() {
         }
 
         const data = await res.json();
+        savedId = data.id;
+        draftIdRef.current = data.id;
         setCurrentDraftId(data.id);
         if (file) {
           setExistingFileName(file.name);
@@ -345,9 +368,11 @@ function UploadPageContent() {
 
       setLastSaved(new Date());
       setInitialState(JSON.stringify(draftState));
+      return savedId;
     } catch (err) {
       console.error("Failed to save draft:", err);
       setError("Failed to save draft");
+      return null;
     } finally {
       setIsSaving(false);
     }
@@ -383,16 +408,12 @@ function UploadPageContent() {
     setIsSubmitting(true);
 
     try {
-      // Save draft first if needed
-      if (!currentDraftId || hasUnsavedChanges()) {
-        await saveDraft({ ticket: ensuredTicket });
-      }
-
-      // Wait a moment for the draft to be saved
-      await new Promise(resolve => setTimeout(resolve, 100));
+      // Use the ID returned by the save, not the previous render’s state.
+      const savedId = await saveDraft({ ticket: ensuredTicket });
+      if (!savedId) throw new Error("The draft could not be saved. Please retry Upload.");
 
       // Finalize draft
-      const res = await fetch(`/api/drafts/${currentDraftId}/finalize`, {
+      const res = await fetch(`/api/drafts/${savedId}/finalize`, {
         method: "POST"
       });
 
@@ -421,6 +442,7 @@ function UploadPageContent() {
   }
 
   function resetForm() {
+    draftIdRef.current = null;
     setName("");
     setEpic("");
     setTicket("");
@@ -522,7 +544,9 @@ function UploadPageContent() {
           exit={{ opacity: 0, x: -20 }}
           transition={{ duration: 0.2 }}
           className={styles.formContainer}
+          data-tour="upload-form"
         >
+          {tutorialSample && <button type="button" onClick={()=>void loadTutorialSample()}>Load tutorial STEP</button>}
           {error && (
             <div className={styles.errorBanner}>{error}</div>
           )}

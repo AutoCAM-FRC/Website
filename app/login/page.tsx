@@ -26,10 +26,12 @@ function LoginContainer({
     const result = await authClient.signIn.email(
       { email, password },
       {
-        onSuccess: () => router.push(new URLSearchParams(window.location.search).get("demo") === "1" ? "/demo/setup" : "/dashboard"),
+        onSuccess: () => router.push(new URLSearchParams(window.location.search).get("demo") === "1" ? "/demo" : "/dashboard"),
       }
     );
-    if (result.error && result.error.message === "Invalid email or password") {
+    if (result.error?.code === "EMAIL_NOT_VERIFIED") {
+      router.push(`/verify-email?email=${encodeURIComponent(email)}&next=${new URLSearchParams(window.location.search).get("demo") === "1" ? "demo" : "dashboard"}`);
+    } else if (result.error && result.error.message === "Invalid email or password") {
       setPasswordAlertOpen(true);
       setTimeout(() => {
         setPasswordAlertOpen(false);

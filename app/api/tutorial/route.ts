@@ -1,0 +1,40 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { and, eq, desc } from 'drizzle-orm';
+import db from '@/lib/db';
+import { auth } from '@/lib/auth/server';
+import { TutorialProgress, PracticeWorkspaces } from '@/lib/db/schema/tutorial';
+import { Parts, Jobs } from '@/lib/db/schema/cam';
+import { seedPractice, finishTutorial, TOUR_LAST_STEP } from '@/lib/tutorial/practice';
+const reply=(data:object,status=200)=>NextResponse.json(data,{status,headers:{'Cache-Control':'no-store'}});
+export async function GET(req:NextRequest) {
+ const session=await auth.api.getSession({headers:req.headers});
+ if(!session) return reply({signedIn:false},401);
+ if(!session.user.emailVerified) return reply({verify:true,email:session.user.email});
+ const progress=await db.query.TutorialProgress.findFirst({where:eq(TutorialProgress.user_id,session.user.id)});
+ const practice=progress?.team_id?await db.query.PracticeWorkspaces.findFirst({where:and(eq(PracticeWorkspaces.team_id,progress.team_id),eq(PracticeWorkspaces.owner,session.user.id))}):null;
+ const jobs=practice?await db.query.Jobs.findMany({where:eq(Jobs.team_id,practice.team_id),orderBy:desc(Jobs.id),columns:{id:true,kind:true,response:true}}):[];
+ const parts=practice?await db.query.Parts.findMany({where:eq(Parts.category_id,practice.category_id),columns:{id:true}}):[];
+ return reply({required:!!progress&&!progress.completed_at,step:progress?.step??0,practice:practice??null,uploaded:parts.length>1,arranged:jobs.some(j=>j.kind==='plate:arrange'&&j.response),camReady:jobs.some(j=>j.kind==='plate:cam'&&j.response)});
+}
+export async function POST(req:NextRequest) {
+ if(req.headers.get('origin')!==new URL(process.env.BASE_URL??req.url).origin) return reply({message:'Open the tutorial on AutoCAM.'},403);
+ const session=await auth.api.getSession({headers:req.headers});
+ if(!session) return reply({message:'Sign in first.'},401);
+ if(!session.user.emailVerified) return reply({message:'Verify your email first.'},403);
+ let body:{action?:string;mode?:string;step?:number};try{body=await req.json();}catch{return reply({message:'Invalid tutorial request.'},422);}
+ const owner=session.user.id;
+ if(body.action==='start') {
+  const mode=body.mode==='demo'?'demo':'onboarding';
+  if(mode==='onboarding') {const prior=await db.query.TutorialProgress.findFirst({where:eq(TutorialProgress.user_id,owner)});if(prior?.completed_at)return reply({message:'Your onboarding is already complete.'},409);}
+  return reply({practice:await seedPractice(owner,mode)});
+ }
+ try {
+  if(body.action==='finish') return reply(await finishTutorial(owner));
+  if(body.action!=='step'||!Number.isInteger(body.step)||body.step!<0||body.step!>TOUR_LAST_STEP)return reply({message:'Invalid tutorial step.'},422);
+  const progress=await db.query.TutorialProgress.findFirst({where:eq(TutorialProgress.user_id,owner)});
+  if(!progress||progress.completed_at||!progress.team_id) return reply({message:'Start the tutorial first.'},409);
+  if(Math.abs(body.step!-progress.step)>1)return reply({message:'Continue through each tutorial step.'},409);
+  await db.update(TutorialProgress).set({step:body.step}).where(eq(TutorialProgress.user_id,owner));
+  return reply({step:body.step});
+ }catch(error){return reply({message:error instanceof Error?error.message:'Tutorial could not finish.'},409);}
+}
