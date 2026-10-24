@@ -76,6 +76,8 @@ function UploadPageContent() {
   const [tutorialSample, setTutorialSample] = useState(false);
   const draftIdRef = useRef<number | null>(null);
   const draftSaveRef = useRef<Promise<number | null> | null>(null);
+  const submittingRef = useRef(false);
+  const draftEpochRef = useRef(0);
   const [name, setName] = useState("");
   const [epic, setEpic] = useState("");
   const [ticket, setTicket] = useState("");
@@ -264,8 +266,9 @@ function UploadPageContent() {
   useEffect(() => {
     if (!team || !hasUnsavedChanges()) return;
 
+    const epoch=draftEpochRef.current;
     const timeout = setTimeout(() => {
-      saveDraft();
+      if(epoch===draftEpochRef.current&&!submittingRef.current)void saveDraft();
     }, 2000);
 
     return () => clearTimeout(timeout);
@@ -283,10 +286,16 @@ function UploadPageContent() {
     return () => window.removeEventListener("beforeunload", handleBeforeUnload);
   }, [hasUnsavedChanges]);
 
-  async function saveDraft(overrides: DraftOverrides = {}) {
-    if (draftSaveRef.current) await draftSaveRef.current;
-    const promise = saveDraftNow(overrides); draftSaveRef.current = promise;
-    try { return await promise; } finally { if(draftSaveRef.current === promise) draftSaveRef.current = null; }
+  async function saveDraft(overrides: DraftOverrides = {}, force = false) {
+    if(submittingRef.current&&!force)return draftIdRef.current;
+    const epoch=draftEpochRef.current;
+    const promise=(draftSaveRef.current??Promise.resolve(null)).catch(()=>null).then(()=>{
+      if(epoch!==draftEpochRef.current||(submittingRef.current&&!force))return draftIdRef.current;
+      return saveDraftNow(overrides);
+    });
+    draftSaveRef.current=promise;
+    try{return await promise;}catch(error){if(force)throw error;return null;}
+    finally{if(draftSaveRef.current===promise)draftSaveRef.current=null;}
   }
 
   async function saveDraftNow(overrides: DraftOverrides = {}): Promise<number | null> {
@@ -317,7 +326,8 @@ function UploadPageContent() {
         });
 
         if (!res.ok) {
-          throw new Error("Failed to save draft");
+          const problem=await res.json().catch(()=>null);
+          throw new Error(problem?.message??"Failed to save draft");
         }
 
         // If there's a new file, upload it separately
@@ -330,7 +340,7 @@ function UploadPageContent() {
             body: fileFormData
           });
 
-          if (!fileRes.ok) throw new Error("Failed to upload draft file");
+          if (!fileRes.ok) {const problem=await fileRes.json().catch(()=>null);throw new Error(problem?.message??"Failed to upload draft file");}
           if (fileRes.ok) {
             setExistingFileName(file.name);
             setFile(null);
@@ -351,7 +361,8 @@ function UploadPageContent() {
         });
 
         if (!res.ok) {
-          throw new Error("Failed to create draft");
+          const problem=await res.json().catch(()=>null);
+          throw new Error(problem?.message??"Failed to create draft");
         }
 
         const data = await res.json();
@@ -371,14 +382,15 @@ function UploadPageContent() {
       return savedId;
     } catch (err) {
       console.error("Failed to save draft:", err);
-      setError("Failed to save draft");
-      return null;
+      setError(err instanceof Error?err.message:"Failed to save draft");
+      throw err;
     } finally {
       setIsSaving(false);
     }
   }
 
   async function handleSubmit() {
+    if(submittingRef.current)return;
     setError(null);
     const ensuredTicket = ensureTicket();
 
@@ -405,11 +417,12 @@ function UploadPageContent() {
       return;
     }
 
+    submittingRef.current=true;
     setIsSubmitting(true);
 
     try {
       // Use the ID returned by the save, not the previous render’s state.
-      const savedId = await saveDraft({ ticket: ensuredTicket });
+      const savedId = await saveDraft({ ticket: ensuredTicket },true);
       if (!savedId) throw new Error("The draft could not be saved. Please retry Upload.");
 
       // Finalize draft
@@ -437,11 +450,13 @@ function UploadPageContent() {
       console.error("Failed to submit:", err);
       setError(err instanceof Error ? err.message : "Failed to upload");
     } finally {
+      submittingRef.current=false;
       setIsSubmitting(false);
     }
   }
 
   function resetForm() {
+    draftEpochRef.current++;
     draftIdRef.current = null;
     setName("");
     setEpic("");
