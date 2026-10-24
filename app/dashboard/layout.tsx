@@ -750,7 +750,7 @@ export default function DashboardLayout({ tabs }: { tabs: React.ReactNode }) {
 }
 
 function EmailVerificationModal() {
-  const { emailVerified, isLoadingAuth, userId, userEmail, sessionExpiresAt } =
+  const { emailVerified, guest, isLoadingAuth, userId, userEmail, sessionExpiresAt } =
     useDashboardEvents();
   const [dismissed, setDismissed] = useState(false);
   const pathname = usePathname();
@@ -769,6 +769,7 @@ function EmailVerificationModal() {
   const open =
     !isLoadingAuth &&
     !emailVerified &&
+    !guest &&
     !!userId &&
     !pathname.includes("/dashboard/settings/personal") &&
     !dismissed &&
@@ -838,10 +839,10 @@ function EmailVerificationModal() {
 }
 
 function EmailVerificationWarning() {
-  const { emailVerified, isLoadingAuth } = useDashboardEvents();
+  const { emailVerified, guest, isLoadingAuth } = useDashboardEvents();
   const router = useRouter();
 
-  if (isLoadingAuth || emailVerified) {
+  if (isLoadingAuth || emailVerified || guest) {
     return null;
   }
 

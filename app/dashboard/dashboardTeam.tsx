@@ -7,6 +7,7 @@ type TabEvents = {
   team: Team | null;
   setTeam: React.Dispatch<React.SetStateAction<Team | null>>;
   emailVerified: boolean;
+  guest: boolean;
   isLoadingAuth: boolean;
   userId: string | null;
   userEmail: string | null;
@@ -25,6 +26,7 @@ export function DashboardEventsProvider({
   children: React.ReactNode;
 }) {
   const [team, setTeam] = useState<Team | null>(null);
+  const [guest,setGuest]=useState(false);
   const [emailVerified, setEmailVerified] = useState(true); // Default to true to avoid flash
   const [isLoadingAuth, setIsLoadingAuth] = useState(true);
   const [userId, setUserId] = useState<string | null>(null);
@@ -39,6 +41,7 @@ export function DashboardEventsProvider({
       try {
         const { data } = await authClient.getSession();
         if (data?.user) {
+          setGuest((data as typeof data & {guest?:boolean}).guest===true);
           setEmailVerified(data.user.emailVerified ?? false);
           setUserId(data.user.id ?? null);
           setUserEmail(data.user.email ?? null);
@@ -99,6 +102,7 @@ export function DashboardEventsProvider({
       team,
       setTeam,
       emailVerified,
+      guest,
       isLoadingAuth,
       userId,
       userEmail,
@@ -108,7 +112,7 @@ export function DashboardEventsProvider({
       draftCount,
       notifyDraftCountChange: () => setDraftCountRefresh((c) => c + 1),
     }),
-    [team, emailVerified, isLoadingAuth, userId, userEmail, sessionExpiresAt, teamsRefreshCount, draftCount]
+    [team, emailVerified, guest, isLoadingAuth, userId, userEmail, sessionExpiresAt, teamsRefreshCount, draftCount]
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
