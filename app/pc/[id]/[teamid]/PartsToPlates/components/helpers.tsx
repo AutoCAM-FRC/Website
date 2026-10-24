@@ -13,27 +13,18 @@ export function classNames(
 }
 
 export function buildPlateJobRuns(jobs: PlatesJob[]): PlateJobRun[] {
-  const sorted = [...jobs].sort((a, b) => {
-    if (a.queue_position !== b.queue_position)
-      return a.queue_position - b.queue_position;
-    return a.id - b.id;
-  });
-
+  // Queue positions disappear after a claim; stable IDs preserve the history order.
+  const sorted = [...jobs].sort((a,b)=>a.id-b.id);
   const runs: PlateJobRun[] = [];
   for (const job of sorted) {
-    if (job.kind === "arrange") {
-      runs.push({ arrange: job });
-      continue;
-    }
-
-    if (job.kind === "cam") {
-      const target = runs.find((run) => !run.cam);
-      if (target) {
-        target.cam = job;
-      } else {
-        runs.push({ arrange: job });
-      }
-    }
+    if (job.kind === "arrange") {runs.push({arrange:job});continue;}
+    if (job.kind !== "cam") continue;
+    const reference=(job.payload as {arrange_job_id?:number}|undefined)?.arrange_job_id;
+    const target=reference!==undefined?runs.find(run=>run.arrange.id===reference&&!run.cam):runs.find(run=>!run.cam);
+    if(target){target.cam=job;continue;}
+    const arrangement=reference!==undefined?sorted.find(candidate=>candidate.kind==='arrange'&&candidate.id===reference):undefined;
+    if(arrangement)runs.push({arrange:arrangement,cam:job});
+    else runs.push({arrange:job}); // Preserve older orphaned records for review.
   }
 
   return runs;

@@ -141,7 +141,7 @@ export function PlateJobsList({
         const arrangeClickable = readyForCam || hasArrangeError || (arrangeCompleted && recordedPreview);
 
         return (
-          <div key={arrange.id} className={styles.jobCard}>
+          <div key={`${arrange.id}:${cam?.id??0}`} className={styles.jobCard}>
             <span className={styles.jobId}>Job {index + 1}</span>
             <div className={styles.jobStatus}>
               <span

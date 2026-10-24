@@ -1249,9 +1249,9 @@ export function PartsToPlatesCard({
 
   async function onDeleteRun(run: PlateJobRun) {
     if (!isValidPlateId(currentPlateId)) return;
-    const jobIds = [run.arrange.id, run.cam?.id].filter(
-      (id): id is number => typeof id === "number"
-    );
+    const related=jobs.filter(job=>job.kind==='cam'&&(job.payload as {arrange_job_id?:number}|undefined)?.arrange_job_id===run.arrange.id).map(job=>job.id);
+    // Delete CAM children first; an active child refuses deletion before its preview is removed.
+    const jobIds = [...new Set([...related, run.cam?.id, run.arrange.id].filter((id):id is number=>typeof id==='number'))];
     if (jobIds.length === 0) return;
 
     const ok = window.confirm(
