@@ -1,0 +1,27 @@
+# Guest demo operations
+
+Guest access uses a separate, opaque HttpOnly Secure host-only cookie; it does not turn off email verification for registered users. Guest users have no password, no Better Auth session, and unverified placeholder email addresses. Authorization accepts them only through an unexpired demo session, with existing membership checks and a restricted mutation allowlist.
+
+Runtime configuration:
+
+- `AUTOCAM_GUEST_DEMO_ENABLED=true` enables new guest sessions and guest Fusion jobs. Set it to `false` to close guest access later; registered users retain normal access.
+- `TURNSTILE_SITE_KEY`: the public widget key, returned by the demo access endpoint.
+- `TURNSTILE_SECRET_KEY`: server-only Siteverify secret, never committed or sent to visitors.
+- `BASE_URL`: canonical HTTPS origin. Turnstile tokens must match its exact hostname and the requested action (`demo-start` or `demo-live`). Verification fails closed on missing credentials, provider failure, mismatched action/hostname, or invalid/reused/expired tokens.
+- Existing `AUTOCAM_DEMO_RUNNER_KEY_ID`, `AUTOCAM_DEMO_SOURCE_TEAM_ID`, `AUTOCAM_DEMO_SOURCE_MACHINE_ID`, and `API_KEY_DIGEST_SECRET` remain required.
+
+Apply `drizzle/20261023_guests.sql` using the DB administrator role, then grant SELECT/INSERT/UPDATE/DELETE on demo_guests and demo_limits to the existing app role. This migration only adds tables/indexes.
+
+Current server-side limits:
+
+- Sessions expire after 24 hours; 3 new sessions per network per UTC day, 100 globally per day, at most 100 unexpired guest identities.
+- A second Turnstile check enables the guest's first live Fusion job.
+- One pending/running Fusion job per guest; 6 processing steps per guest/day, 12 per network/day, 60 globally/day. Arrangement and CAM each count as a step, including accepted runs that later report geometry errors.
+- New guest jobs are refused while the total application queue has 10 pending/running jobs. Existing registered-user jobs keep their normal behavior.
+- STEP uploads up to 20 MiB, 20 uploads per guest/day, 40 per network/day, 200 globally/day. The request stream is capped before multipart parsing; failed mutations also count toward a 40/guest/minute and 60/network/minute request limit.
+- Turnstile verification attempts are limited to 20/network/minute and 300 globally/minute.
+- Quotas live in PostgreSQL, count atomically, and survive restarts, job deletion, and changing guest cookies. Network addresses are HMAC-hashed, using the existing server secret. NPM must overwrite X-Real-IP; untrusted X-Forwarded-For is never used. The app's direct port must not be publicly exposed.
+
+Instrumentation runs cleanup after startup and every 15 minutes, in batches of 20 expired guests. Access ends at expiry even before the next cleanup batch. Cleanup removes the guest's team, files, jobs, drafts and identity. It waits while an existing runner claim has a live lease. Runner claims exclude expired guest workspaces. Daily/short-window counters are retained independently of guest identities until their own expiry, preventing cookie-reset bypasses.
+
+`/demo/keep` links the workspace to a signed-in, email-verified account only when that browser still holds the unexpired guest cookie. It preserves files and job IDs, transfers drafts, revokes the guest cookie, and removes the guest identity. Accounts that already have a demo workspace receive a clear conflict instead of losing either workspace.

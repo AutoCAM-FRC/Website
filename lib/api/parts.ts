@@ -1,3 +1,4 @@
+import { reserveGuestUpload } from '@/lib/demo/limits';
 import { validateStepFile } from "./inputValidation";
 import { PartCategories, Parts } from "@/lib/db/schema/cam";
 import { createInsertSchema, createSelectSchema, createUpdateSchema } from "drizzle-zod";
@@ -165,6 +166,7 @@ export const POST = routeFactory(async (req, authType, tx, category_id) => {
   const pc = await tx.query.PartCategories.findFirst({ where: eq(PartCategories.id, category_id) });
   await checkUserTeam(tx, authType, pc?.team_id);
   const { data, file } = await parseFormData(await req.formData(), CreateSchema);
+  await reserveGuestUpload(tx,authType.userId,file.size);
   await validateStepFile(file);
   const [id] = await tx
     .insert(Parts)

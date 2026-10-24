@@ -107,10 +107,10 @@ function SignupContainer({
         email,
         password: passwordValue,
         name: parsedName,
-        callbackURL: `/verify-email?verified=1&next=${new URLSearchParams(window.location.search).get("demo") === "1" ? "demo" : "dashboard"}`,
+        callbackURL: `/verify-email?verified=1&next=${new URLSearchParams(window.location.search).get("keepDemo") === "1" ? "keep-demo" : new URLSearchParams(window.location.search).get("demo") === "1" ? "demo" : "dashboard"}`,
       },
       {
-        onSuccess: () => router.push(`/verify-email?email=${encodeURIComponent(email)}&next=${new URLSearchParams(window.location.search).get("demo") === "1" ? "demo" : "dashboard"}`),
+        onSuccess: () => router.push(`/verify-email?email=${encodeURIComponent(email)}&next=${new URLSearchParams(window.location.search).get("keepDemo") === "1" ? "keep-demo" : new URLSearchParams(window.location.search).get("demo") === "1" ? "demo" : "dashboard"}`),
       }
     );
     if (error?.code === "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL") {

@@ -1,3 +1,4 @@
+import { reserveGuestJob } from '@/lib/demo/limits';
 import { PracticeWorkspaces } from "../../db/schema/tutorial";
 import { recordedJob } from "../../tutorial/practice";
 import { Jobs, PartCategoryAssignments, PlateJobs, Plates, Parts } from "@/lib/db/schema/cam";
@@ -149,6 +150,7 @@ export const POST = routeFactory(async (req, authType, tx, plate_id) => {
     try { return routeResponse(201,{id:await recordedJob(tx,practice,`plate:${type}`,payload)}); }
     catch(error){return routeResponse(422,{message:error instanceof Error?error.message:'Restore the tutorial preset.'});}
   }
+  await reserveGuestJob(tx,authType.userId);
   const [id] = await tx.insert(Jobs).values({
     team_id: (plate.category as PlateCategoryRef).team_id,
     kind: `plate:${type}`,

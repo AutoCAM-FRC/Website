@@ -1,3 +1,4 @@
+import { demoFetch } from '@/lib/demo/client';
 import styles from "../partstoplates.module.css";
 import { useMaterialEvents } from "../../materialEvents";
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
@@ -416,7 +417,7 @@ export function PartsToPlatesCard({
 
   async function detectFileType(url: string, signal?: AbortSignal) {
     try {
-      const head = await fetch(url, { method: "HEAD", signal });
+      const head = await demoFetch(url, { method: "HEAD", signal });
       if (!head.ok) return null;
       const ct = head.headers.get("content-type")?.toLowerCase() ?? null;
       if (!ct) return null;
@@ -504,7 +505,7 @@ export function PartsToPlatesCard({
             const current = plateAssignments.find((p) => p.partId === partId);
             if (!current) return null;
             const newQuantity = Math.max(0, current.quantity - quantity);
-            return fetch(`/api/pc/${categoryId}/assignments`, {
+            return demoFetch(`/api/pc/${categoryId}/assignments`, {
               method: "PUT",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({
@@ -537,7 +538,7 @@ export function PartsToPlatesCard({
     let mounted = true;
     async function loadMachinesForLabels() {
       try {
-        const res = await fetch(`/api/teams/${teamDbId}/machines`);
+        const res = await demoFetch(`/api/teams/${teamDbId}/machines`);
         if (!res.ok || !mounted) return;
         const data = (await res.json()) as Array<{ id: number; name: string }>;
         setMachineNames(Object.fromEntries(data.map((m) => [m.id, m.name])));
@@ -548,7 +549,7 @@ export function PartsToPlatesCard({
     loadMachinesForLabels();
     async function loadCategoryMaterial() {
       try {
-        const res = await fetch(`/api/teams/${teamDbId}/pc`);
+        const res = await demoFetch(`/api/teams/${teamDbId}/pc`);
         if (!res.ok || !mounted) return;
         const data = (await res.json()) as Array<{
           id: number;
@@ -578,7 +579,7 @@ export function PartsToPlatesCard({
       setAssignmentsLoaded(false);
 
       try {
-        const res = await fetch(`/api/pc/${categoryId}/assignments`);
+        const res = await demoFetch(`/api/pc/${categoryId}/assignments`);
         if (!res.ok) {
           console.error("Failed to fetch assigned parts:", await res.text());
           return;
@@ -602,7 +603,7 @@ export function PartsToPlatesCard({
           ...prev,
           [currentPlateId]: newAssignments,
         }));
-        const jobRes = await fetch(`/api/plates/${currentPlateId}/jobs`);
+        const jobRes = await demoFetch(`/api/plates/${currentPlateId}/jobs`);
         if (!jobRes.ok) {
           console.error("Failed to fetch plate jobs:", await jobRes.text());
           return;
@@ -673,7 +674,7 @@ export function PartsToPlatesCard({
     let mounted = true;
     const interval = setInterval(async () => {
       try {
-        const jobRes = await fetch(`/api/plates/${currentPlateId}/jobs`);
+        const jobRes = await demoFetch(`/api/plates/${currentPlateId}/jobs`);
         if (!jobRes.ok) return;
         const jobsData: PlatesJob[] = await jobRes.json();
         if (!mounted) return;
@@ -705,10 +706,10 @@ export function PartsToPlatesCard({
       try {
         const [jobRes, machinesRes, toolsRes, materialsRes] = await Promise.all(
           [
-            fetch(`/api/jobs/${camModalArrangeJobId}`),
-            fetch(`/api/teams/${teamDbId}/machines`),
-            fetch(`/api/teams/${teamDbId}/tools`),
-            fetch(`/api/teams/${teamDbId}/materials`),
+            demoFetch(`/api/jobs/${camModalArrangeJobId}`),
+            demoFetch(`/api/teams/${teamDbId}/machines`),
+            demoFetch(`/api/teams/${teamDbId}/tools`),
+            demoFetch(`/api/teams/${teamDbId}/materials`),
           ]
         );
 
@@ -769,7 +770,7 @@ export function PartsToPlatesCard({
           const libraryTools = await Promise.all(
             toolsData.map(async (toolLibrary) => {
               try {
-                const libraryRes = await fetch(
+                const libraryRes = await demoFetch(
                   `/api/tools/${toolLibrary.id}/library`
                 );
                 if (!libraryRes.ok) {
@@ -862,8 +863,8 @@ export function PartsToPlatesCard({
     async function load() {
       try {
         const [camRes, arrangeRes] = await Promise.all([
-          fetch(`/api/jobs/${camDownloadJobId}`),
-          fetch(`/api/jobs/${camDownloadArrangeJobId}`),
+          demoFetch(`/api/jobs/${camDownloadJobId}`),
+          demoFetch(`/api/jobs/${camDownloadArrangeJobId}`),
         ]);
 
         if (!mounted) return;
@@ -976,7 +977,7 @@ export function PartsToPlatesCard({
     setArrangeErrorRetryBusy(true);
     try {
       await deleteJobs([arrangeErrorArrangeJobId]);
-      const response = await fetch(
+      const response = await demoFetch(
         `/api/plates/${arrangeErrorPlateId}/jobs`,
         {
           method: "POST",
@@ -1002,7 +1003,7 @@ export function PartsToPlatesCard({
       setJobs([]);
       return [];
     }
-    const jobRes = await fetch(`/api/plates/${plateId}/jobs`);
+    const jobRes = await demoFetch(`/api/plates/${plateId}/jobs`);
     if (!jobRes.ok) return [];
     const jobsData: PlatesJob[] = await jobRes.json();
     setJobs(jobsData);
@@ -1011,7 +1012,7 @@ export function PartsToPlatesCard({
 
   async function deleteJobs(jobIds: number[]) {
     for (const jobId of jobIds) {
-      const res = await fetch(`/api/jobs/${jobId}`, { method: "DELETE" });
+      const res = await demoFetch(`/api/jobs/${jobId}`, { method: "DELETE" });
       if (!res.ok) throw new Error(await res.text());
     }
   }
@@ -1019,7 +1020,7 @@ export function PartsToPlatesCard({
   async function deletePlate(plateId: number) {
     setPlateDeleteBusy(true);
     try {
-      const jobsRes = await fetch(`/api/plates/${plateId}/jobs`);
+      const jobsRes = await demoFetch(`/api/plates/${plateId}/jobs`);
       if (!jobsRes.ok) throw new Error(await jobsRes.text());
       const jobsOnPlate: PlatesJob[] = await jobsRes.json();
       if (plateId === currentPlateId) {
@@ -1029,7 +1030,7 @@ export function PartsToPlatesCard({
         // Remove all jobs on the plate first so nothing is orphaned.
         await deleteJobs(jobsOnPlate.map((job) => job.id));
       }
-      const res = await fetch(`/api/plates/${plateId}`, { method: "DELETE" });
+      const res = await demoFetch(`/api/plates/${plateId}`, { method: "DELETE" });
       if (!res.ok) throw new Error(await res.text());
       setPlates((prev) => prev.filter((p) => p.id !== plateId));
       setPartsToPlates((prev) => {
@@ -1132,7 +1133,7 @@ export function PartsToPlatesCard({
     setTrueDepthStatus("saving");
     trueDepthSaveTimeout.current = window.setTimeout(async () => {
       try {
-        const res = await fetch(`/api/plates/${plateId}`, {
+        const res = await demoFetch(`/api/plates/${plateId}`, {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ true_depth: parsed }),
@@ -1152,7 +1153,7 @@ export function PartsToPlatesCard({
   }
 
   async function syncPlateAssignments(plateId:number, desiredAssignments:{partId:number;quantity:number}[]) {
-    const res=await fetch(`/api/pc/${categoryId}/assignments`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({plate_id:plateId,assignments:desiredAssignments.filter(p=>p.quantity>0).map(p=>({part_id:p.partId,quantity:p.quantity}))})});
+    const res=await demoFetch(`/api/pc/${categoryId}/assignments`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({plate_id:plateId,assignments:desiredAssignments.filter(p=>p.quantity>0).map(p=>({part_id:p.partId,quantity:p.quantity}))})});
     if(!res.ok) throw new Error((await res.text()) || 'Could not reserve parts');
     return true;
   }
@@ -1169,7 +1170,7 @@ export function PartsToPlatesCard({
       }
 
       setArrangeLoading(true);
-      const databasePlates = await fetch(`/api/pc/${categoryId}/plates`);
+      const databasePlates = await demoFetch(`/api/pc/${categoryId}/plates`);
       if (!databasePlates.ok) {
         console.error(
           "Failed to fetch database plates:",
@@ -1189,7 +1190,7 @@ export function PartsToPlatesCard({
 
       let realPlateId: number;
       if (!matchingPlate) {
-        const createPlateRes = await fetch(`/api/pc/${categoryId}/plates`, {
+        const createPlateRes = await demoFetch(`/api/pc/${categoryId}/plates`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -1224,7 +1225,7 @@ export function PartsToPlatesCard({
         if (!synced) return;
       }
 
-      const response = await fetch(`/api/plates/${realPlateId}/jobs`, {
+      const response = await demoFetch(`/api/plates/${realPlateId}/jobs`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -1321,7 +1322,7 @@ export function PartsToPlatesCard({
     setCamModalLoading(true);
     setCamModalError(null);
     try {
-      const response = await fetch(`/api/plates/${camModalPlateId}/jobs`, {
+      const response = await demoFetch(`/api/plates/${camModalPlateId}/jobs`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

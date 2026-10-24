@@ -24,13 +24,13 @@ function LoginContainer({
     const email = String(formData.get("email") ?? "");
     const password = String(formData.get("password") ?? "");
     const result = await authClient.signIn.email(
-      { email, password, callbackURL: `/verify-email?verified=1&next=${new URLSearchParams(window.location.search).get("demo") === "1" ? "demo" : "dashboard"}` },
+      { email, password, callbackURL: `/verify-email?verified=1&next=${new URLSearchParams(window.location.search).get("keepDemo") === "1" ? "keep-demo" : new URLSearchParams(window.location.search).get("demo") === "1" ? "demo" : "dashboard"}` },
       {
-        onSuccess: () => router.push(new URLSearchParams(window.location.search).get("demo") === "1" ? "/demo" : "/dashboard"),
+        onSuccess: () => router.push(new URLSearchParams(window.location.search).get("keepDemo") === "1" ? "/demo/keep" : new URLSearchParams(window.location.search).get("demo") === "1" ? "/demo" : "/dashboard"),
       }
     );
     if (result.error?.code === "EMAIL_NOT_VERIFIED") {
-      router.push(`/verify-email?email=${encodeURIComponent(email)}&next=${new URLSearchParams(window.location.search).get("demo") === "1" ? "demo" : "dashboard"}`);
+      router.push(`/verify-email?email=${encodeURIComponent(email)}&next=${new URLSearchParams(window.location.search).get("keepDemo") === "1" ? "keep-demo" : new URLSearchParams(window.location.search).get("demo") === "1" ? "demo" : "dashboard"}`);
     } else if (result.error && result.error.message === "Invalid email or password") {
       setPasswordAlertOpen(true);
       setTimeout(() => {

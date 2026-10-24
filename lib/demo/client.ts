@@ -1,0 +1,1 @@
+export const demoFetch=async(input:RequestInfo|URL,init?:RequestInit)=>{const response=await fetch(input,init);if(response.headers.get('x-autocam-demo-check')==='required')window.dispatchEvent(new Event('autocam:demo-check'));return response;};

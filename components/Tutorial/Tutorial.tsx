@@ -17,18 +17,19 @@ const copy=[
  ['You are ready to use AutoCAM','Finish to remove the temporary team. Next, create your own workspace—or cancel that step if a teammate is inviting you to theirs.'],
 ];
 export default function Tutorial() {
- const path=usePathname();const router=useRouter();const [state,setState]=useState<State|null>(null);const [error,setError]=useState('');const [busy,setBusy]=useState(false);
+ const path=usePathname();const router=useRouter();const [state,setState]=useState<State|null>(null);const [error,setError]=useState('');const[paused,setPaused]=useState(false);const [busy,setBusy]=useState(false);
  const [rect,setRect]=useState<{left:number;top:number;width:number;height:number}|null>(null);const card=useRef<HTMLDivElement>(null);const target=useRef<Element|null>(null);const starting=useRef(false);
+ useEffect(()=>{const gate=(event:Event)=>setPaused(!!(event as CustomEvent<boolean>).detail);window.addEventListener('autocam:demo-gate',gate);return()=>window.removeEventListener('autocam:demo-gate',gate);},[]);
  const activeRoute=path.startsWith('/dashboard')||path.startsWith('/pc/');
  const load=useCallback(async()=>{if(!activeRoute)return;const response=await fetch('/api/tutorial',{cache:'no-store'});if(response.ok)setState(await response.json());},[activeRoute]);
  async function action(body:object){const response=await fetch('/api/tutorial',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const result=await response.json();if(!response.ok)throw new Error(result.message??'Please try again.');return result;}
- useEffect(()=>{if(!activeRoute)return;const initial=setTimeout(()=>void load(),0);const timer=setInterval(()=>void load(),2000);return()=>{clearTimeout(initial);clearInterval(timer);};},[activeRoute,path,load]);
+ useEffect(()=>{if(!activeRoute)return;const initial=setTimeout(()=>void load(),0);const timer=state?.required?setInterval(()=>void load(),2000):null;return()=>{clearTimeout(initial);if(timer)clearInterval(timer);};},[activeRoute,path,load,state?.required]);
  useEffect(()=>{
   if(!activeRoute||!state)return;
   if(state.verify){router.replace('/verify-email');return;}
   if(state.required&&!state.practice&&!starting.current&&!error){starting.current=true;action({action:'start',mode:'onboarding'}).then(result=>{window.location.replace(`/dashboard/plates?team=${result.practice.team_id}`);}).catch(e=>setError(e.message)).finally(()=>{starting.current=false;});}
  },[activeRoute,state,busy,error,router,load]);
- const practice=state?.practice;const step=state?.step??0;const visible=activeRoute&&state?.required&&practice;
+ const practice=state?.practice;const step=state?.step??0;const visible=activeRoute&&state?.required&&practice&&!paused;
  const destinations=useMemo(()=>practice?[`/dashboard/plates?team=${practice.team_id}`,`/dashboard/settings/teams/${practice.team_id}?team=${practice.team_id}`,`/dashboard/upload?team=${practice.team_id}`,`/dashboard/plates?team=${practice.team_id}`,...Array(5).fill(`/pc/${practice.category_id}/${practice.team_id}`),`/pc/${practice.category_id}/${practice.team_id}`]:[],[practice]);
  useEffect(()=>{if(visible&&destinations[step]&&path!==destinations[step].split('?')[0])router.push(destinations[step]);},[visible,step,path,router,destinations]);
  useEffect(()=>{

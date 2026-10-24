@@ -463,7 +463,7 @@ function Sidebar() {
         }
 
         setUsername(data.user.name ?? "");
-        setEmail(data.user.email ?? "");
+        setEmail(data.user.email?.endsWith("@demo.invalid") ? "Guest session" : data.user.email ?? "");
       } catch (err) {
         if (!cancelled) console.error("Failed to fetch session:", err);
       }

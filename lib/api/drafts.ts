@@ -1,3 +1,4 @@
+import { reserveGuestUpload } from '@/lib/demo/limits';
 import { CategoryFields, validateCategoryMaterial, validateStepFile } from "./inputValidation";
 import { Drafts, PartCategories, Parts, BoxTubes } from "@/lib/db/schema/cam";
 import { Teams } from "@/lib/db/schema/core";
@@ -330,7 +331,7 @@ export const POST = routeFactory(async (req, authType, tx, team_id) => {
   const data = await parseSchema(raw, CreateSchema.shape.data);
 
   if(data.pending_category) await validateCategoryMaterial(tx,team_id,data.pending_category.material);
-  if(file) await validateStepFile(file);
+  if(file) { await reserveGuestUpload(tx,authType.userId,file.size); await validateStepFile(file); }
   const [draft] = await tx.insert(Drafts).values({
     team_id,
     user_id,
@@ -425,6 +426,7 @@ export const PATCHFile = routeFactory(async (req, authType, tx, id) => {
     return routeResponse(422, { message: "Missing file" });
   }
 
+  await reserveGuestUpload(tx,authType.userId,file.size);
   await validateStepFile(file);
   await client.send(new PutObjectCommand({
     Bucket: process.env.AUTOCAM_BUCKET,

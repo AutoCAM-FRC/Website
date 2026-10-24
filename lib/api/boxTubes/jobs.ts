@@ -1,3 +1,4 @@
+import { reserveGuestJob } from '@/lib/demo/limits';
 import { PracticeWorkspaces } from "../../db/schema/tutorial";
 import { BoxTubeJobs, BoxTubes, Jobs } from "@/lib/db/schema/cam";
 import { and, eq, isNull } from "drizzle-orm";
@@ -117,6 +118,7 @@ export const POST = routeFactory(async (req, authType, tx, box_tube_id) => {
   await validateToolSelection(tx,tube.team_id,selection.data,material.name,true);
   const payload={...requested,material:material.name,material_id:materialId};
 
+  await reserveGuestJob(tx,authType.userId);
   const [id] = await tx.insert(Jobs).values({
     team_id: tube.team_id,
     kind: "box_tube",

@@ -74,5 +74,6 @@ export async function teamIdFromDigest(tx: Transaction, authType: AuthType) {
 export interface AuthType {
   keyDigest?: string;
   userId?: string;
+  guest?: boolean;
   readClaim?: { id: number; token: string };
 };

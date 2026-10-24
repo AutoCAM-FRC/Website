@@ -1,3 +1,4 @@
+import { reserveGuestUpload } from '@/lib/demo/limits';
 import { validateStepFile } from "../inputValidation";
 import "./jobs";
 
@@ -157,6 +158,7 @@ export const POST = routeFactory(async (req, authType, tx, team_id) => {
   await checkUserTeam(tx, authType, team_id);
 
   const { data, file } = await parseFormData(await req.formData(), CreateSchema);
+  await reserveGuestUpload(tx,authType.userId,file.size);
   await validateStepFile(file);
   const [id] = await tx.insert(BoxTubes).values({ ...data, team_id }).returning({ id: BoxTubes.id });
   await client.send(new PutObjectCommand({

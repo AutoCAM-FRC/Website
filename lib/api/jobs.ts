@@ -1,3 +1,4 @@
+import { DemoGuests } from '@/lib/db/schema/guest';
 import { PracticeWorkspaces } from "../db/schema/tutorial";
 import { hasDownloadableResult } from "../jobResult";
 import { randomUUID } from "node:crypto";
@@ -112,7 +113,7 @@ export const Request = routeFactory(async (req, authType, tx) => {
   await tx.update(TeamKeys).set({last_activity:new Date()}).where(eq(TeamKeys.digest,authType.keyDigest));
   const outstanding=await tx.query.Jobs.findFirst({where:and(eq(Jobs.claimed_by,authType.keyDigest),isNull(Jobs.response))});
   if(outstanding) return routeResponse(204);
-  const [next]=await tx.select().from(Jobs).where(and(sql`(${Jobs.team_id} = ${teamId} OR (${hosted} AND EXISTS (SELECT 1 FROM ${PracticeWorkspaces} WHERE ${PracticeWorkspaces.team_id} = ${Jobs.team_id} AND ${PracticeWorkspaces.mode} = 'demo'))) AND NOT EXISTS (SELECT 1 FROM ${PracticeWorkspaces} WHERE ${PracticeWorkspaces.team_id} = ${Jobs.team_id} AND ${PracticeWorkspaces.mode} = 'onboarding')`,isNull(Jobs.claimed_by),isNull(Jobs.response))).orderBy(asc(Jobs.created_at),asc(Jobs.id)).for('update',{skipLocked:true}).limit(1);
+  const [next]=await tx.select().from(Jobs).where(and(sql`(${Jobs.team_id} = ${teamId} OR (${hosted} AND EXISTS (SELECT 1 FROM ${PracticeWorkspaces} WHERE ${PracticeWorkspaces.team_id} = ${Jobs.team_id} AND ${PracticeWorkspaces.mode} = 'demo'))) AND NOT EXISTS (SELECT 1 FROM ${PracticeWorkspaces} WHERE ${PracticeWorkspaces.team_id} = ${Jobs.team_id} AND ${PracticeWorkspaces.mode} = 'onboarding') AND NOT EXISTS (SELECT 1 FROM ${PracticeWorkspaces} JOIN ${DemoGuests} ON ${PracticeWorkspaces.owner} = ${DemoGuests.user_id} WHERE ${PracticeWorkspaces.team_id} = ${Jobs.team_id} AND ${DemoGuests.expires_at} <= now())`,isNull(Jobs.claimed_by),isNull(Jobs.response))).orderBy(asc(Jobs.created_at),asc(Jobs.id)).for('update',{skipLocked:true}).limit(1);
   if(!next) return routeResponse(204);
   const token=randomUUID();
   const payload={...(next.payload as Record<string,unknown>),_claim:{token,expires_at:Date.now()+LEASE_MS}};

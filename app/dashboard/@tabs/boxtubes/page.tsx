@@ -1,4 +1,5 @@
 "use client";
+import { demoFetch } from '@/lib/demo/client';
 
 import { motion } from "framer-motion";
 import styles from "./boxtubes.module.css";
@@ -298,7 +299,7 @@ export default function Boxtubes() {
         return;
       }
       setIsLoading(true);
-      const response = await fetch(`/api/teams/${team.id}/boxTubes`, {
+      const response = await demoFetch(`/api/teams/${team.id}/boxTubes`, {
         method: "GET",
         cache: "no-store",
         headers: {
@@ -335,9 +336,9 @@ export default function Boxtubes() {
       if (!team) return;
       try {
         const [mRes, tRes, materialsRes] = await Promise.all([
-          fetch(`/api/teams/${team.id}/machines`),
-          fetch(`/api/teams/${team.id}/tools`),
-          fetch(`/api/teams/${team.id}/materials`),
+          demoFetch(`/api/teams/${team.id}/machines`),
+          demoFetch(`/api/teams/${team.id}/tools`),
+          demoFetch(`/api/teams/${team.id}/materials`),
         ]);
         if (mRes.ok) {
           const machineData = (await mRes.json()) as CamMachine[];
@@ -385,7 +386,7 @@ export default function Boxtubes() {
         const libraryTools = await Promise.all(
           tools.map(async (toolLibrary) => {
             try {
-              const libraryRes = await fetch(
+              const libraryRes = await demoFetch(
                 `/api/tools/${toolLibrary.id}/library`
               );
               if (!libraryRes.ok) {
@@ -533,7 +534,7 @@ export default function Boxtubes() {
 
   async function fetchJobMeta(boxTubeId: number): Promise<BoxTubeStatus> {
     try {
-      const response = await fetch(`/api/boxTubes/${boxTubeId}/jobs`, {
+      const response = await demoFetch(`/api/boxTubes/${boxTubeId}/jobs`, {
         method: "GET",
         cache: "no-store",
         headers: {
@@ -679,7 +680,7 @@ export default function Boxtubes() {
         payload.material_id = materialIdToSend;
       }
 
-      const res = await fetch(`/api/boxTubes/${camModalTube.id}/jobs`, {
+      const res = await demoFetch(`/api/boxTubes/${camModalTube.id}/jobs`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
@@ -727,7 +728,7 @@ export default function Boxtubes() {
           "No CAM bundle available yet. Please try again once the job completes."
         );
       }
-      const res = await fetch(`/api/jobs/${completedJobId}`);
+      const res = await demoFetch(`/api/jobs/${completedJobId}`);
       if (!res.ok) {
         const message = await res.text();
         throw new Error(message || "Failed to fetch CAM bundle.");

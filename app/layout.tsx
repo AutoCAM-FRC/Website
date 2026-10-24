@@ -1,3 +1,4 @@
+import DemoAccess from '@/components/DemoAccess/DemoAccess';
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import Tutorial from "@/components/Tutorial/Tutorial";
@@ -42,6 +43,7 @@ export default function RootLayout({
       >
         {children}
         <Tutorial />
+        <DemoAccess />
       </body>
     </html>
   );

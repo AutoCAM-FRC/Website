@@ -1,15 +1,15 @@
+import { getAppSession } from '@/lib/auth/session';
 import { NextRequest, NextResponse } from 'next/server';
 import { and, eq, desc } from 'drizzle-orm';
 import db from '@/lib/db';
-import { auth } from '@/lib/auth/server';
 import { TutorialProgress, PracticeWorkspaces } from '@/lib/db/schema/tutorial';
 import { Parts, Jobs } from '@/lib/db/schema/cam';
 import { seedPractice, finishTutorial, TOUR_LAST_STEP } from '@/lib/tutorial/practice';
 const reply=(data:object,status=200)=>NextResponse.json(data,{status,headers:{'Cache-Control':'no-store'}});
 export async function GET(req:NextRequest) {
- const session=await auth.api.getSession({headers:req.headers});
+ const session=await getAppSession(req.headers);
  if(!session) return reply({signedIn:false},401);
- if(!session.user.emailVerified) return reply({verify:true,email:session.user.email});
+ if(!session.user.emailVerified&&!session.guest) return reply({verify:true,email:session.user.email});
  const progress=await db.query.TutorialProgress.findFirst({where:eq(TutorialProgress.user_id,session.user.id)});
  const practice=progress?.team_id?await db.query.PracticeWorkspaces.findFirst({where:and(eq(PracticeWorkspaces.team_id,progress.team_id),eq(PracticeWorkspaces.owner,session.user.id))}):null;
  const jobs=practice?await db.query.Jobs.findMany({where:eq(Jobs.team_id,practice.team_id),orderBy:desc(Jobs.id),columns:{id:true,kind:true,response:true}}):[];
@@ -18,13 +18,14 @@ export async function GET(req:NextRequest) {
 }
 export async function POST(req:NextRequest) {
  if(req.headers.get('origin')!==new URL(process.env.BASE_URL??req.url).origin) return reply({message:'Open the tutorial on AutoCAM.'},403);
- const session=await auth.api.getSession({headers:req.headers});
+ const session=await getAppSession(req.headers);
  if(!session) return reply({message:'Sign in first.'},401);
- if(!session.user.emailVerified) return reply({message:'Verify your email first.'},403);
+ if(!session.user.emailVerified&&!session.guest) return reply({message:'Verify your email first.'},403);
  let body:{action?:string;mode?:string;step?:number};try{body=await req.json();}catch{return reply({message:'Invalid tutorial request.'},422);}
  const owner=session.user.id;
  if(body.action==='start') {
   const mode=body.mode==='demo'?'demo':'onboarding';
+  if(session.guest&&mode!=='demo')return reply({message:'Guest access is available in the demo workspace.'},403);
   if(mode==='onboarding') {const prior=await db.query.TutorialProgress.findFirst({where:eq(TutorialProgress.user_id,owner)});if(prior?.completed_at)return reply({message:'Your onboarding is already complete.'},409);}
   return reply({practice:await seedPractice(owner,mode)});
  }
