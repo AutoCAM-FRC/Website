@@ -12,7 +12,8 @@ const reply=(body:unknown,status=200)=>NextResponse.json(body,{status,headers:{'
 export async function POST(req:NextRequest){
  if(req.headers.get('origin')!==new URL(process.env.BASE_URL!).origin)return reply({},403);
  const real=await auth.api.getSession({headers:req.headers});if(!real)return reply({message:'Sign in to keep this workspace.'},401);if(!real.user.emailVerified)return reply({message:'Verify your account email to keep this workspace.'},403);
- const candidate=await readGuest(req.headers);if(!candidate)return reply({message:'This guest session expired. Its workspace can no longer be claimed.'},410);
+ const keptResponse=async()=>{const kept=await db.query.PracticeWorkspaces.findFirst({where:and(eq(PracticeWorkspaces.owner,real.user.id),eq(PracticeWorkspaces.mode,'demo'))});if(!kept)return null;const response=reply({team_id:kept.team_id});response.cookies.set(GUEST_COOKIE,'',{httpOnly:true,secure:true,sameSite:'lax',path:'/',maxAge:0});return response;};
+ const candidate=await readGuest(req.headers);if(!candidate)return await keptResponse()??reply({message:'This guest session expired. Its workspace can no longer be claimed.'},410);
  try{
  const result=await db.transaction(async tx=>{
   const [guest]=await tx.select().from(DemoGuests).where(eq(DemoGuests.token_hash,candidate.token_hash)).for('update');if(!guest||guest.expires_at<=new Date())throw new DemoError(410,'This guest workspace expired.');
@@ -30,5 +31,5 @@ export async function POST(req:NextRequest){
   await tx.delete(user).where(eq(user.id,guest.user_id));return {team_id:workspace.team_id};
  });
  const response=reply(result);response.cookies.set(GUEST_COOKIE,'',{httpOnly:true,secure:true,sameSite:'lax',path:'/',maxAge:0});return response;
- }catch(error){return reply({message:error instanceof DemoError?error.message:'Could not keep this workspace. Please retry.'},error instanceof DemoError?error.status:503);}
+ }catch(error){if(error instanceof DemoError&&error.status===410){const kept=await keptResponse();if(kept)return kept;}return reply({message:error instanceof DemoError?error.message:'Could not keep this workspace. Please retry.'},error instanceof DemoError?error.status:503);}
 }
