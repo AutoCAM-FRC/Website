@@ -21,6 +21,7 @@ export const auth = betterAuth({
     enabled: true, requireEmailVerification: true, minPasswordLength: 8,
     revokeSessionsOnPasswordReset: true,
     sendResetPassword: async ({user,url}) => {
+      if(user.email.endsWith("@demo.invalid"))return;
       await transporter.sendMail({from:`"AutoCAM" <${process.env.SMTP_SENDER}>`,to:user.email,subject:'Reset your AutoCAM password',text:`Reset your password: ${url}\n\nIf you did not request this, ignore this email.`});
     },
   },
@@ -29,6 +30,7 @@ export const auth = betterAuth({
   } } } },
   emailVerification: {
     async sendVerificationEmail({ user, url }) {
+      if(user.email.endsWith("@demo.invalid"))return;
       // Skip if the user is used by test cases
       if (process.env.NODE_ENV === "test" && user.email === "test@test.test") return;
       try {
