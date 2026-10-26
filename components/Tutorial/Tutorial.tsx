@@ -22,6 +22,7 @@ export default function Tutorial() {
  useEffect(()=>{const gate=(event:Event)=>setPaused(!!(event as CustomEvent<boolean>).detail);window.addEventListener('autocam:demo-gate',gate);return()=>window.removeEventListener('autocam:demo-gate',gate);},[]);
  const activeRoute=path.startsWith('/dashboard')||path.startsWith('/pc/');
  const load=useCallback(async()=>{if(!activeRoute)return;const response=await fetch('/api/tutorial',{cache:'no-store'});if(response.ok)setState(await response.json());},[activeRoute]);
+ useEffect(()=>{const refresh=()=>void load();window.addEventListener('autocam:tutorial-update',refresh);return()=>window.removeEventListener('autocam:tutorial-update',refresh);},[load]);
  async function action(body:object){const response=await fetch('/api/tutorial',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const result=await response.json();if(!response.ok)throw new Error(result.message??'Please try again.');return result;}
  useEffect(()=>{if(!activeRoute)return;const initial=setTimeout(()=>void load(),0);const timer=state?.required?setInterval(()=>void load(),2000):null;return()=>{clearTimeout(initial);if(timer)clearInterval(timer);};},[activeRoute,path,load,state?.required]);
  useEffect(()=>{
@@ -58,11 +59,12 @@ export default function Tutorial() {
  if(!visible&&state?.required&&error)return <div className={styles.card} role="alert"><h2>Could not prepare your tutorial</h2><p>{error}</p><button onClick={()=>setError('')}>Try again</button></div>;
  if(!visible)return null;
  const allowed=(step!==2||state.uploaded)&&(step!==6||state.arranged)&&(step!==7||state.camReady);
- const body=practice.mode==='demo'&&step===7?'Inspect the preset tools, then close this window and click the completed CAM tile to review the result.':practice.mode==='demo'&&step===9?'Finish the tour to keep this workspace and upload your own STEP files.':copy[step][1];
+ const uploadComplete=step===2&&!!state.uploaded;
+ const body=uploadComplete?'Your practice part is saved. You don’t need to upload it again. Click Next to continue.':practice.mode==='demo'&&step===7?'Inspect the preset tools, then close this window and click the completed CAM tile to review the result.':practice.mode==='demo'&&step===9?'Finish the tour to keep this workspace and upload your own STEP files.':copy[step][1];
  return <>
   {rect&&<><div className={styles.shade} style={{left:0,top:0,width:'100vw',height:rect.top}}/><div className={styles.shade} style={{left:0,top:rect.top,width:rect.left,height:rect.height}}/><div className={styles.shade} style={{left:rect.left+rect.width,top:rect.top,right:0,height:rect.height}}/><div className={styles.shade} style={{left:0,top:rect.top+rect.height,right:0,bottom:0}}/><div className={styles.spotlight} style={rect}/></>}
   <div className={`${styles.card} ${step===1||step>=6||(rect&&rect.left>window.innerWidth/2-100)?styles.cardLeft:""}`} role="dialog" aria-modal="false" aria-labelledby="tour-title" tabIndex={-1} ref={card}>
-   <p className={styles.progress}>STEP {step+1} OF 10</p><h2 id="tour-title">{copy[step][0]}</h2><p>{body}</p>{!allowed&&<p className={styles.wait}>Complete the highlighted action to continue.</p>}{error&&<p role="alert" className={styles.error}>{error}</p>}
+   <p className={styles.progress}>STEP {step+1} OF 10</p><h2 id="tour-title">{uploadComplete?'Upload complete':copy[step][0]}</h2>{uploadComplete&&<p className={styles.complete} role="status">✓ STEP file uploaded</p>}<p>{body}</p>{!allowed&&<p className={styles.wait}>Complete the highlighted action to continue.</p>}{error&&<p role="alert" className={styles.error}>{error}</p>}
    <div className={styles.controls}><button disabled={busy||step===0} onClick={()=>void next(true)}>Back</button><button disabled={busy||!allowed} onClick={()=>void next()}>{busy?'Saving…':step===9?'Finish tutorial':'Next →'}</button></div>
   </div>
  </>;

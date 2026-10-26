@@ -74,6 +74,7 @@ function UploadPageContent() {
 
   // Form state
   const [tutorialSample, setTutorialSample] = useState(false);
+  const [tutorialUploadDone, setTutorialUploadDone] = useState(false);
   const draftIdRef = useRef<number | null>(null);
   const draftSaveRef = useRef<Promise<number | null> | null>(null);
   const submittingRef = useRef(false);
@@ -94,7 +95,7 @@ function UploadPageContent() {
   const [newThickness, setNewThickness] = useState<number | "">("");
   const [materials, setMaterials] = useState<Material[]>([]);
 
-  useEffect(() => { fetch('/api/tutorial', {cache:'no-store'}).then(r=>r.ok?r.json():null).then(s=>setTutorialSample(!!s?.required && s?.practice?.team_id === team?.id)).catch(()=>{}); }, [team?.id]);
+  useEffect(() => { fetch('/api/tutorial', {cache:'no-store'}).then(r=>r.ok?r.json():null).then(s=>{const active=!!s?.required && s?.practice?.team_id === team?.id;setTutorialSample(active);setTutorialUploadDone(active&&!!s.uploaded);}).catch(()=>{}); }, [team?.id]);
   async function loadTutorialSample() {
     const response = await fetch('/demo-assets/battery-plate.step');
     if(!response.ok) { setError('Could not load the tutorial STEP. Please retry.'); return; }
@@ -390,7 +391,7 @@ function UploadPageContent() {
   }
 
   async function handleSubmit() {
-    if(submittingRef.current)return;
+    if(submittingRef.current || (tutorialSample && tutorialUploadDone))return;
     setError(null);
     const ensuredTicket = ensureTicket();
 
@@ -440,6 +441,11 @@ function UploadPageContent() {
 
       // Reset form and redirect
       resetForm();
+      if (tutorialSample) {
+        setTutorialUploadDone(true);
+        window.dispatchEvent(new Event('autocam:tutorial-update'));
+        return;
+      }
 
       if (result.type === "part") {
         router.push("/dashboard/plates");
@@ -561,7 +567,7 @@ function UploadPageContent() {
           className={styles.formContainer}
           data-tour="upload-form"
         >
-          {tutorialSample && <button type="button" onClick={()=>void loadTutorialSample()}>Load tutorial STEP</button>}
+          {tutorialSample && (tutorialUploadDone ? <p role="status" className={styles.tutorialSuccess}>✓ Practice part uploaded. Click Next in the walkthrough to continue.</p> : <><button type="button" disabled={file?.name === 'battery-plate.step'} onClick={()=>void loadTutorialSample()}>{file?.name === 'battery-plate.step' ? '✓ Tutorial STEP loaded' : 'Load tutorial STEP'}</button>{file?.name === 'battery-plate.step' && <p role="status">File loaded. Click Upload to save it.</p>}</>)}
           {error && (
             <div className={styles.errorBanner}>{error}</div>
           )}
@@ -724,7 +730,7 @@ function UploadPageContent() {
             <SecondaryButton onClick={() => saveDraft()} disabled={isSaving}>
               <span className="textGradient">Save as Draft</span>
             </SecondaryButton>
-            <PrimaryButton onClick={handleSubmit} disabled={isSubmitting}>
+            <PrimaryButton onClick={handleSubmit} disabled={isSubmitting || (tutorialSample && tutorialUploadDone)}>
               <span className="textGradient">
                 {isSubmitting ? "Uploading..." : "Upload"}
               </span>
