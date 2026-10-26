@@ -61,6 +61,7 @@ export default function TeamSettingsPage() {
   const [isOwner, setIsOwner] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
   const [emailVerified, setEmailVerified] = useState(true);
+  const [isGuest, setIsGuest] = useState(false);
   const [adminCount, setAdminCount] = useState(0);
   const [otherMembers, setOtherMembers] = useState<
     { email: string; name: string; admin: boolean; isOwner: boolean }[]
@@ -79,6 +80,7 @@ export default function TeamSettingsPage() {
     async function loadSession() {
       const { data } = await authClient.getSession();
       if (data?.user?.id) {
+        setIsGuest((data as typeof data & { guest?: boolean }).guest === true);
         setCurrentUserEmail(data.user.email ?? null);
         setEmailVerified(data.user.emailVerified ?? false);
       }
@@ -336,10 +338,11 @@ export default function TeamSettingsPage() {
           />
         </motion.div>
         <br />
-        {isAdmin && emailVerified && (
+        {((isAdmin && emailVerified) || isGuest) && (
           <motion.div {...getNextSectionMotion()}>
             <FusionInputs
               teamId={teamDbId}
+              readOnly={isGuest}
             />
           </motion.div>
         )}

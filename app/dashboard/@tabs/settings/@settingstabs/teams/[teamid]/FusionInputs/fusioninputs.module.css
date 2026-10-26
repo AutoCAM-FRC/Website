@@ -503,3 +503,7 @@
   width: 100%;
   color: white;
 }
+
+.configFields { min-width:0; margin:0; padding:0; border:0; }
+.readOnly #addMachineContainer, .readOnly .trashIcon, .readOnly .editIcon { display:none; }
+.readOnly input:disabled, .readOnly select:disabled { opacity:1; color:#e8ece9; -webkit-text-fill-color:#e8ece9; }

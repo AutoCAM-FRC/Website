@@ -1158,7 +1158,7 @@ function Tools({ teamId }: { teamId: number }) {
   );
 }
 
-export default function FusionInputs({ teamId }: { teamId: number }) {
+export default function FusionInputs({ teamId, readOnly = false }: { teamId: number; readOnly?: boolean }) {
   const searchParams = useSearchParams();
   const tabParam = searchParams.get("tab")?.toLowerCase();
   const initialTab =
@@ -1174,7 +1174,7 @@ export default function FusionInputs({ teamId }: { teamId: number }) {
     setSelectedTab(initialTab);
   }, [initialTab]);
   return (
-    <form>
+    <form data-tour="fusion-inputs" className={readOnly ? styles.readOnly : undefined} onSubmit={(event) => event.preventDefault()}>
       <label className={styles.sectionLabel}>Machines, Tools & Materials</label>
       <div id={styles.container}>
         <div id={styles.sidebar}>
@@ -1218,11 +1218,11 @@ export default function FusionInputs({ teamId }: { teamId: number }) {
             <span>Tools</span>
           </div>
         </div>
-        <div id={styles.inputsContainer}>
+        <fieldset id={styles.inputsContainer} disabled={readOnly} className={styles.configFields}>
           {selectedTab === "Machines" && <Machines teamId={teamId} />}
           {selectedTab === "Materials" && <Materials teamId={teamId} />}
           {selectedTab === "Tools" && <Tools teamId={teamId} />}
-        </div>
+        </fieldset>
         <span id={styles.verticalrule} />
       </div>
     </form>
