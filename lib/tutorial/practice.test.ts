@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
+import library from '../../public/demo-assets/aluminum-iq-tools.json';
 import { randomUUID } from 'node:crypto';
 import { eq } from 'drizzle-orm';
 import { NextRequest } from 'next/server';
@@ -7,7 +8,7 @@ import { user } from '@/lib/db/schema/auth';
 import { Teams } from '@/lib/db/schema/core';
 import { TeamKeys } from '@/lib/db/schema/entities';
 import { PracticeWorkspaces, TutorialProgress } from '@/lib/db/schema/tutorial';
-import { Jobs } from '@/lib/db/schema/cam';
+import { Jobs,PartCategoryAssignments } from '@/lib/db/schema/cam';
 import { auth } from '@/lib/auth/server';
 import { client } from '@/lib/aws';
 import { createKeyDigest } from '@/lib/auth/keyDigest';
@@ -27,10 +28,10 @@ beforeEach(async()=>{
 const request=()=>new NextRequest('http://localhost:3000/api/jobs/request',{method:'POST',headers:{authorization:'Bearer '+token}});
 const params={params:Promise.resolve(undefined)};
 describe('Recorded onboarding and live demo are isolated',()=>{
- test('onboarding seeds recorded completed jobs without creating runner credentials',async()=>{
+ test('onboarding starts with an empty plate and no Fusion work or runner credentials',async()=>{
   const practice=await seedPractice(owner,'onboarding');
   const jobs=await db.query.Jobs.findMany({where:eq(Jobs.team_id,practice.team_id)});
-  expect(jobs).toHaveLength(2);expect(jobs.every(j=>j.response!==null&&j.claimed_by===null)).toBe(true);
+  expect(jobs).toHaveLength(0);expect(await db.query.PartCategoryAssignments.findMany({where:eq(PartCategoryAssignments.plate_id,practice.plate_id)})).toHaveLength(0);
   expect(await db.query.TeamKeys.findMany({where:eq(TeamKeys.team_id,practice.team_id)})).toHaveLength(0);
   expect((await seedPractice(owner,'onboarding')).team_id).toBe(practice.team_id);
  });
@@ -63,6 +64,7 @@ describe('Recorded onboarding and live demo are isolated',()=>{
  });
  test('finish deletes only temporary team and keeps onboarding completion',async()=>{
   const practice=await seedPractice(owner,'onboarding');
+  await db.insert(Jobs).values({team_id:practice.team_id,kind:'plate:cam',payload:{_recorded_tutorial:true},response:{program_count:3,review_required:true}});
   await db.update(TutorialProgress).set({step:9}).where(eq(TutorialProgress.user_id,owner));
   expect((await finishTutorial(owner)).finished).toBe(true);
   expect(await db.query.Teams.findFirst({where:eq(Teams.id,practice.team_id)})).toBeUndefined();
@@ -72,10 +74,14 @@ describe('Recorded onboarding and live demo are isolated',()=>{
  });
  test('saved CAM refuses a changed tool selection instead of implying a new result',async()=>{
   const practice=await seedPractice(owner,'onboarding');
+  await db.insert(PartCategoryAssignments).values({category_id:practice.category_id,plate_id:practice.plate_id,part_id:practice.part_id,quantity:1});
   await expect(db.transaction(tx=>recordedJob(tx,practice,'plate:cam',{tool_items:[]}))).rejects.toThrow('Select all nine tools');
  });
- test('reopening saved tutorial output reuses the existing history row',async()=>{
+ test('legacy saved tutorial output still reuses its existing history row',async()=>{
   const practice=await seedPractice(owner,'onboarding');
+  await db.insert(PartCategoryAssignments).values({category_id:practice.category_id,plate_id:practice.plate_id,part_id:practice.part_id,quantity:1});
+  await db.transaction(tx=>recordedJob(tx,practice,'plate:arrange',{}));
+  await db.transaction(tx=>recordedJob(tx,practice,'plate:cam',{tool_items:library.data.map(t=>({tool_guid:t.guid}))}));
   const jobs=await db.query.Jobs.findMany({where:eq(Jobs.team_id,practice.team_id)});
   const cam=jobs.find(job=>job.kind==='plate:cam')!;
   const replay=await db.transaction(tx=>recordedJob(tx,practice,'plate:cam',cam.payload as Record<string,unknown>));

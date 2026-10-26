@@ -23,7 +23,7 @@ export async function seedPractice(owner: string, mode: 'onboarding' | 'demo') {
    if(temporary){await deletePracticeFiles(temporary.team_id);await tx.delete(Jobs).where(eq(Jobs.team_id,temporary.team_id));await tx.delete(Teams).where(eq(Teams.id,temporary.team_id));}
   }
   const existing = await tx.query.PracticeWorkspaces.findFirst({where:and(eq(PracticeWorkspaces.owner,owner),eq(PracticeWorkspaces.mode,mode))});
-  if(existing){await tx.insert(TutorialProgress).values({user_id:owner,team_id:existing.team_id}).onConflictDoUpdate({target:TutorialProgress.user_id,set:{team_id:existing.team_id,step:0,completed_at:null}});return existing;}
+  if(existing){const prepared=await ensureDemoSamples(tx,existing,written);await tx.insert(TutorialProgress).values({user_id:owner,team_id:existing.team_id}).onConflictDoUpdate({target:TutorialProgress.user_id,set:{team_id:existing.team_id,step:0,completed_at:null}});return prepared;}
   const [team] = await tx.insert(Teams).values({name:mode==='demo'?'AutoCAM Demo Workspace':'AutoCAM Tutorial · Temporary',owner}).returning();
   await tx.insert(TeamMembers).values({team_id:team.id,user_id:owner,admin:true});
   const [material] = await tx.insert(Materials).values({team_id:team.id,name:'AL 6061'}).returning();
@@ -31,7 +31,7 @@ export async function seedPractice(owner: string, mode: 'onboarding' | 'demo') {
   const [category] = await tx.insert(PartCategories).values({team_id:team.id,material:'AL 6061',thickness:0.125}).returning();
   const [part] = await tx.insert(Parts).values({category_id:category.id,name:'Tutorial battery plate',epic:'Robot demo',ticket:'',quantity:0,original_quantity:1}).returning();
   const [plate] = await tx.insert(Plates).values({category_id:category.id,name:'Tutorial plate',width:24,length:48,true_depth:.125}).returning();
-  await tx.insert(PartCategoryAssignments).values({category_id:category.id,plate_id:plate.id,part_id:part.id,quantity:1});
+
   const [machine] = await tx.insert(Machines).values({team_id:team.id,name:'Laguna IQ · hosted demo',can_run_plates:true,can_run_box_tubes:true,box_tube_default_orientation:'vertical'}).returning();
   const [tool] = await tx.insert(Tools).values({team_id:team.id,name:'AluminumIQ',default_selected:true}).returning();
   await tx.insert(ToolMaterials).values({tool_id:tool.id,material_id:material.id});
@@ -45,15 +45,28 @@ export async function seedPractice(owner: string, mode: 'onboarding' | 'demo') {
    await client.send(new PutObjectCommand({Bucket:process.env.AUTOCAM_BUCKET,Key:entry.key,ACL:'private',Body:entry.body,ContentType:entry.type}));
   }
   const [practice] = await tx.insert(PracticeWorkspaces).values({team_id:team.id,owner,mode,category_id:category.id,part_id:part.id,plate_id:plate.id}).returning();
-  const selection={machine_id:machine.id,tool_ids:[tool.id],tool_items:JSON.parse(library.toString()).data.map((t:{guid:string})=>({tool_id:tool.id,tool_guid:t.guid})),plate_id:plate.id};
-  const arrangementId=await recordedJob(tx,practice,'plate:arrange',selection);
-  await recordedJob(tx,practice,'plate:cam',{...selection,arrange_job_id:arrangementId});
+  await ensureDemoSamples(tx,practice,written);
   await tx.insert(TutorialProgress).values({user_id:owner,team_id:team.id}).onConflictDoUpdate({target:TutorialProgress.user_id,set:{team_id:team.id,step:0,completed_at:null}});
   return practice;
  }); } catch(error) {
   if(written.length) await client.send(new DeleteObjectsCommand({Bucket:process.env.AUTOCAM_BUCKET,Delete:{Objects:written.map(Key=>({Key}))}})).catch(()=>{});
   throw error;
  }
+}
+export const DEMO_EXTRA_TICKET='TUTORIAL-EXTRA';
+async function ensureDemoSamples(tx:Transaction,practice:Practice,written:string[]) {
+ const samples=await tx.query.Parts.findMany({where:and(eq(Parts.category_id,practice.category_id),eq(Parts.ticket,DEMO_EXTRA_TICKET))});
+ if(samples.length)return practice;
+ const occupied=await tx.query.PartCategoryAssignments.findFirst({where:eq(PartCategoryAssignments.plate_id,practice.plate_id)});
+ let prepared=practice;
+ if(occupied){const [plate]=await tx.insert(Plates).values({category_id:practice.category_id,name:'Walkthrough plate',width:24,length:48,true_depth:.125}).returning();
+  const [updated]=await tx.update(PracticeWorkspaces).set({plate_id:plate.id}).where(eq(PracticeWorkspaces.team_id,practice.team_id)).returning();prepared=updated;}
+ for(const sample of [{name:'Robot gusset',file:'robot-gusset.step'},{name:'Robot mounting rail',file:'robot-mounting-rail.step'}]){
+  const [part]=await tx.insert(Parts).values({category_id:practice.category_id,name:sample.name,epic:'Robot demo',ticket:DEMO_EXTRA_TICKET,quantity:1,original_quantity:1}).returning();
+  const key=`teams/${practice.team_id}/pc/${practice.category_id}/parts/${part.id}`;written.push(key);
+  await client.send(new PutObjectCommand({Bucket:process.env.AUTOCAM_BUCKET,Key:key,ACL:'private',Body:await asset(sample.file),ContentType:'application/step'}));
+ }
+ return prepared;
 }
 export async function recordedJob(tx: Transaction, practice: Practice, kind: 'plate:arrange'|'plate:cam', payload: Record<string,unknown>) {
  const assignment = await tx.query.PartCategoryAssignments.findMany({where:eq(PartCategoryAssignments.plate_id,practice.plate_id),columns:{part_id:true,quantity:true}});

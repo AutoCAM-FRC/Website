@@ -1,3 +1,4 @@
+import { tutorialResultReady } from '@/lib/tutorial/cachedDemo';
 import { DemoGuests } from '@/lib/db/schema/guest';
 import { PracticeWorkspaces } from "../db/schema/tutorial";
 import { hasDownloadableResult } from "../jobResult";
@@ -23,7 +24,7 @@ export const Job = createSelectSchema(Jobs).extend({
 }).omit({ team_id: true }).transform(({ queue_position, ...x }) => {
   let status = "pending";
   if (x.claimed_by) status = "in progress";
-  if (x.response !== null) status = "completed";
+  if (x.response !== null) status = tutorialResultReady(x.payload) ? "completed" : "in progress";
   if (queue_position === null) return { ...x, status };
   return { ...x, status, queue_position };
 }).openapi("Job");
@@ -90,7 +91,7 @@ export const SingleGET = routeFactory(async (req, authType, tx, id) => {
   return routeResponse(200, {
     // FIXME: Move file into schema and move parseJsonBody up a level
     ...await parseSchema(job, Job),
-    ...((job.payload as Record<string,unknown>)._recorded_tutorial ? {file:job.kind === "plate:arrange" ? "/demo-assets/battery-plate-arrangement.png" : "/demo-assets/battery-plate-review.zip"} : hasDownloadableResult(job) ? { file: await getSignedUrl(client, new GetObjectCommand({
+    ...((job.payload as Record<string,unknown>)._recorded_tutorial ? {file:(job.payload as Record<string,unknown>)._tutorial_fixture==='multi-part' ? (job.kind === "plate:arrange" ? "/demo-assets/multi-part-arrangement.png" : "/demo-assets/multi-part-review.zip") : job.kind === "plate:arrange" ? "/demo-assets/battery-plate-arrangement.png" : "/demo-assets/battery-plate-review.zip"} : hasDownloadableResult(job) ? { file: await getSignedUrl(client, new GetObjectCommand({
       Bucket: process.env.AUTOCAM_BUCKET,
       Key: `teams/${job.team_id}/jobs/${id}`
     }), { expiresIn: 120 }) } : {})

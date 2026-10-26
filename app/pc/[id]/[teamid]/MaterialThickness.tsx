@@ -1,4 +1,5 @@
 "use client";
+import DemoPlacement from '@/components/Tutorial/DemoPlacement';
 import styles from "./materialthickness.module.css";
 import { Material, PartCategory, Part, Plate } from "@/app/types";
 import AvailableParts from "./AvailableParts/AvailableParts";
@@ -269,7 +270,8 @@ export default function MaterialThickness({
         />
       </div>
       {showPlateSection ? (
-        <div className={styles.contentSorting}>
+        <div className={styles.contentSorting} id="mt-placement">
+          <DemoPlacement categoryId={Number(pcid)}/>
           <Unassigned loading={unassignedLoading} sectionId="mt-unassigned" />
           <PartsToPlates
             categoryId={partcategory !== null ? partcategory.id : 0}

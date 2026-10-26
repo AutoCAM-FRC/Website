@@ -1,3 +1,5 @@
+import { cachedDemoJob } from '@/lib/tutorial/cachedDemo';
+import { TutorialProgress } from '@/lib/db/schema/tutorial';
 import { reserveGuestJob } from '@/lib/demo/limits';
 import { PracticeWorkspaces } from "../../db/schema/tutorial";
 import { recordedJob } from "../../tutorial/practice";
@@ -115,6 +117,17 @@ export const POST = routeFactory(async (req, authType, tx, plate_id) => {
   const body = await parseSchema(await req.json(), CreateSchema);
 
   const { type, ...selection } = body;
+  const tourWorkspace=await tx.query.PracticeWorkspaces.findFirst({where:eq(PracticeWorkspaces.team_id,(plate.category as PlateCategoryRef).team_id)});
+  const progress=tourWorkspace?await tx.query.TutorialProgress.findFirst({where:eq(TutorialProgress.user_id,tourWorkspace.owner)}):null;
+  const sampleMarker=tourWorkspace?await tx.query.Parts.findFirst({where:and(eq(Parts.category_id,tourWorkspace.category_id),eq(Parts.ticket,'TUTORIAL-EXTRA'))}):null;
+  const cachedTour=tourWorkspace&&(tourWorkspace.mode==='demo'||sampleMarker)&&progress&&!progress.completed_at;
+  if(cachedTour){
+   if(plate_id!==tourWorkspace.plate_id)return routeResponse(422,{message:'Use the highlighted walkthrough plate. Finish the tour to process other plates.'});
+   try {if(body.type==='cam')await validateToolSelection(tx,(plate.category as PlateCategoryRef).team_id,body,plateStock(plate).material);
+    return routeResponse(201,{id:await cachedDemoJob(tx,tourWorkspace,`plate:${type}`,{...selection,plate_id})});
+   }catch(error){return routeResponse(422,{message:error instanceof Error?error.message:'Use the walkthrough preset.'});}
+  }
+
   const active = await tx.select().from(PlateJobs).innerJoin(Jobs, eq(PlateJobs.job_id, Jobs.id))
     .where(and(eq(PlateJobs.plate_id, plate_id), isNull(Jobs.response)));
   if (active.length) return routeResponse(409, { message: "This plate already has an active job" });

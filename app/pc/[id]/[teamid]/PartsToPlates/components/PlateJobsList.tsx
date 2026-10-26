@@ -137,8 +137,8 @@ export function PlateJobsList({
           camCompleted && cam ? getCamMachineLabel(cam as PlatesJobWithMeta) : null;
         const readyForCam = arrangeCompleted && !hasArrangeError && !cam;
         const readyForCamDownload = camCompleted && !camHasError;
-        const recordedPreview = Boolean((arrange.payload as Record<string, unknown> | undefined)?._recorded_tutorial);
-        const arrangeClickable = readyForCam || hasArrangeError || (arrangeCompleted && recordedPreview);
+
+        const arrangeClickable = arrangeCompleted || hasArrangeError;
 
         return (
           <div key={`${arrange.id}:${cam?.id??0}`} className={styles.jobCard}>
@@ -175,6 +175,8 @@ export function PlateJobsList({
                   readyForCam && styles.stageAction,
                   arrangeClickable && styles.clickable
                 )}
+                data-tour={arrangeCompleted && !hasArrangeError ? "arrangement-result" : undefined}
+                data-plate-id={currentPlateId}
                 role={arrangeClickable ? "button" : undefined}
                 tabIndex={arrangeClickable ? 0 : undefined}
                 onClick={() => {
@@ -205,7 +207,7 @@ export function PlateJobsList({
                   onOpenCamModal(currentPlateId, arrange.id);
                 }}
               >
-                {arrangeInProgress ? "Arranging" : "Arrange"}
+                {arrangeInProgress ? ((arrange.payload as Record<string,unknown>)?._recorded_tutorial ? "Preparing layout" : "Arranging") : arrangeCompleted && !hasArrangeError ? "View arrangement" : "Arrange"}
                 {arrangeInProgress ? <MotionPath /> : null}
               </span>
               <span
@@ -242,6 +244,8 @@ export function PlateJobsList({
                   readyForCamDownload && styles.stageAction,
                   (readyForCamDownload || camHasError) && styles.clickable
                 )}
+                data-tour={readyForCamDownload ? "cam-result" : undefined}
+                data-plate-id={currentPlateId}
                 data-tooltip={
                   camHasError
                     ? camErrorText ?? "Job completed with an error."

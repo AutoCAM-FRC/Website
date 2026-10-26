@@ -235,6 +235,7 @@ export function PartsToPlatesCard({
   }, [currentPlate?.id]);
 
   function openCamModal(plateId: number, arrangeJobId: number) {
+    window.dispatchEvent(new CustomEvent("autocam:arrangement-opened",{detail:plateId}));
     setCamModalPlateId(plateId);
     setCamModalArrangeJobId(arrangeJobId);
     setCamModalOpen(true);
@@ -1235,13 +1236,13 @@ export function PartsToPlatesCard({
         }),
       });
       if (!response.ok) {
-        console.error("Failed to create arrange job:", await response.text());
-        return;
+        const problem=await response.json().catch(()=>null);throw new Error(problem?.message??'Could not prepare the arrangement.');
       }
       await response.json();
       await refreshJobs(realPlateId);
     } catch (err) {
       console.error("Error during arrange:", err);
+      window.dispatchEvent(new CustomEvent("autocam:tutorial-error",{detail:err instanceof Error?err.message:"Could not prepare the arrangement."}));
     } finally {
       setArrangeLoading(false);
     }

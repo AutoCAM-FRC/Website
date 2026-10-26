@@ -42,6 +42,7 @@ export function PlatePartsSection({
   return (
     <div
       className={styles.cardPlate}
+      data-tour="plate-drop" data-plate-id={plateId}
       onDragOver={(e) => {
         e.preventDefault();
         e.dataTransfer.dropEffect = "move";
@@ -125,6 +126,7 @@ export function PlatePartsSection({
       ) : null}
       <button
         className={styles.arrangeButton}
+        data-tour="arrange-action" data-plate-id={plateId}
         onClick={onArrange}
         disabled={Boolean(arrangeLoading)}
       >

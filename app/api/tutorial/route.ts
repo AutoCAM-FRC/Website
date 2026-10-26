@@ -1,10 +1,11 @@
+import { tutorialResultReady } from '@/lib/tutorial/cachedDemo';
 import { getAppSession } from '@/lib/auth/session';
 import { NextRequest, NextResponse } from 'next/server';
 import { and, eq, desc } from 'drizzle-orm';
 import db from '@/lib/db';
 import { TutorialProgress, PracticeWorkspaces } from '@/lib/db/schema/tutorial';
-import { Parts, Jobs } from '@/lib/db/schema/cam';
-import { seedPractice, finishTutorial, TOUR_LAST_STEP } from '@/lib/tutorial/practice';
+import { Parts, Jobs, PartCategoryAssignments, PlateJobs } from '@/lib/db/schema/cam';
+import { seedPractice, finishTutorial, TOUR_LAST_STEP, DEMO_EXTRA_TICKET } from '@/lib/tutorial/practice';
 const reply=(data:object,status=200)=>NextResponse.json(data,{status,headers:{'Cache-Control':'no-store'}});
 export async function GET(req:NextRequest) {
  const session=await getAppSession(req.headers);
@@ -12,9 +13,16 @@ export async function GET(req:NextRequest) {
  if(!session.user.emailVerified&&!session.guest) return reply({verify:true,email:session.user.email});
  const progress=await db.query.TutorialProgress.findFirst({where:eq(TutorialProgress.user_id,session.user.id)});
  const practice=progress?.team_id?await db.query.PracticeWorkspaces.findFirst({where:and(eq(PracticeWorkspaces.team_id,progress.team_id),eq(PracticeWorkspaces.owner,session.user.id))}):null;
- const jobs=practice?await db.query.Jobs.findMany({where:eq(Jobs.team_id,practice.team_id),orderBy:desc(Jobs.id),columns:{id:true,kind:true,response:true}}):[];
- const parts=practice?await db.query.Parts.findMany({where:eq(Parts.category_id,practice.category_id),columns:{id:true}}):[];
- return reply({required:!!progress&&!progress.completed_at,step:progress?.step??0,practice:practice??null,uploaded:parts.length>1,arranged:jobs.some(j=>j.kind==='plate:arrange'&&j.response),camReady:jobs.some(j=>j.kind==='plate:cam'&&j.response)});
+ const jobs=practice?await db.query.Jobs.findMany({where:eq(Jobs.team_id,practice.team_id),orderBy:desc(Jobs.id),columns:{id:true,kind:true,payload:true,response:true}}):[];
+ const parts=practice?await db.query.Parts.findMany({where:eq(Parts.category_id,practice.category_id),columns:{id:true,ticket:true}}):[];
+ const interactive=!!practice&&parts.some(part=>part.ticket===DEMO_EXTRA_TICKET);
+ const links=practice?await db.query.PlateJobs.findMany({where:eq(PlateJobs.plate_id,practice.plate_id),columns:{job_id:true}}):[];
+ const currentJobs=jobs.filter(job=>links.some(link=>link.job_id===job.id));
+ const assignments=practice?await db.query.PartCategoryAssignments.findMany({where:eq(PartCategoryAssignments.plate_id,practice.plate_id)}):[];
+ const uploadedParts=parts.filter(part=>part.id!==practice?.part_id&&part.ticket!==DEMO_EXTRA_TICKET);
+ const placed=uploadedParts.some(part=>assignments.some(row=>row.part_id===part.id&&row.quantity>0))&&parts.filter(part=>part.ticket===DEMO_EXTRA_TICKET).every(part=>assignments.some(row=>row.part_id===part.id&&row.quantity===1));
+ const succeeded=(response:unknown)=>!!response&&!(response as {error?:unknown}).error;
+ return reply({interactive,placed,required:!!progress&&!progress.completed_at,step:progress?.step??0,practice:practice??null,uploaded:uploadedParts.length>0,arranged:currentJobs.some(j=>j.kind==='plate:arrange'&&succeeded(j.response)&&tutorialResultReady(j.payload)),camReady:currentJobs.some(j=>j.kind==='plate:cam'&&succeeded(j.response)&&tutorialResultReady(j.payload))});
 }
 export async function POST(req:NextRequest) {
  if(req.headers.get('origin')!==new URL(process.env.BASE_URL??req.url).origin) return reply({message:'Open the tutorial on AutoCAM.'},403);

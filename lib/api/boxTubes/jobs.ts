@@ -1,5 +1,5 @@
 import { reserveGuestJob } from '@/lib/demo/limits';
-import { PracticeWorkspaces } from "../../db/schema/tutorial";
+import { PracticeWorkspaces,TutorialProgress } from "../../db/schema/tutorial";
 import { BoxTubeJobs, BoxTubes, Jobs } from "@/lib/db/schema/cam";
 import { and, eq, isNull } from "drizzle-orm";
 import zod from "zod";
@@ -107,6 +107,9 @@ export const POST = routeFactory(async (req, authType, tx, box_tube_id) => {
   const active=await tx.select().from(BoxTubeJobs).innerJoin(Jobs,eq(BoxTubeJobs.job_id,Jobs.id)).where(and(eq(BoxTubeJobs.box_tube_id,box_tube_id),isNull(Jobs.response)));
   if(active.length) return routeResponse(409,{message:'This tube already has an active job'});
   if(await tx.query.PracticeWorkspaces.findFirst({where:and(eq(PracticeWorkspaces.team_id,tube.team_id),eq(PracticeWorkspaces.mode,"onboarding"))})) return routeResponse(422,{message:"The tutorial uses the saved battery plate. Try the demo workspace for a real tube job."});
+  const workspace=await tx.query.PracticeWorkspaces.findFirst({where:eq(PracticeWorkspaces.team_id,tube.team_id)});
+  const tour=workspace?await tx.query.TutorialProgress.findFirst({where:eq(TutorialProgress.user_id,workspace.owner)}):null;
+  if(tour&&!tour.completed_at)return routeResponse(422,{message:'Finish the cached plate walkthrough before running your own tube parts.'});
   const requested = await parseSchema(await req.json(), CreateSchema);
   const team=await tx.query.Teams.findFirst({where:eq(Teams.id,tube.team_id)});
   const materialId=requested.material_id??team?.box_tube_material_id;
