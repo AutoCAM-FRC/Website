@@ -1,0 +1,9 @@
+.entry { min-height:100dvh; display:grid; place-items:center; padding:16px; background:#090b0a; color:#e8ece9; }
+.dialog { width:fit-content; max-width:100%; min-width: min(332px, 100%); min-height:100px; display:grid; place-items:center; padding:16px; border:1px solid #343b35; border-radius:12px; background:#111612; box-shadow:0 16px 64px #0006; }
+.error { max-width:300px; font:14px/1.5 var(--font-roboto),system-ui,sans-serif; }
+.error p { margin:0 0 12px; }
+.error button { padding:8px 12px; border:1px solid #657168; border-radius:6px; background:#151b16; color:inherit; cursor:pointer; }
+.error button:focus-visible { outline:2px solid #e6dd5e; outline-offset:3px; }
+.spinner { width:22px; height:22px; border:2px solid #343b35; border-top-color:#e6dd5e; border-radius:50%; animation:spin .8s linear infinite; }
+@keyframes spin { to { transform:rotate(360deg); } }
+@media(prefers-reduced-motion:reduce) { .spinner { animation:none; } }
