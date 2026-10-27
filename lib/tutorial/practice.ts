@@ -105,9 +105,11 @@ export async function finishTutorial(owner:string) {
   if(progress.completed_at) {const existing=progress.team_id?await tx.query.PracticeWorkspaces.findFirst({where:and(eq(PracticeWorkspaces.team_id,progress.team_id),eq(PracticeWorkspaces.owner,owner))}):null;return {mode:existing?.mode??'onboarding',finished:true};}
   const practice=progress.team_id?await tx.query.PracticeWorkspaces.findFirst({where:and(eq(PracticeWorkspaces.team_id,progress.team_id),eq(PracticeWorkspaces.owner,owner))}):null;
   if(progress.step<TOUR_LAST_STEP) throw new Error('Finish the tutorial steps first.');
+  if(practice){
+   const remaining=await tx.query.PlateJobs.findFirst({where:eq(PlateJobs.plate_id,practice.plate_id)});
+   if(remaining)throw new Error('Download the bundle and delete the tutorial job before finishing.');
+  }
   if(practice?.mode==='onboarding') {
-   const result=await tx.query.Jobs.findFirst({where:and(eq(Jobs.team_id,practice.team_id),eq(Jobs.kind,'plate:cam'))});
-   if(!result?.response) throw new Error('Open the saved CAM result before finishing.');
    await deletePracticeFiles(practice.team_id);
    await tx.delete(Jobs).where(eq(Jobs.team_id,practice.team_id));
    await tx.delete(Teams).where(eq(Teams.id,practice.team_id));

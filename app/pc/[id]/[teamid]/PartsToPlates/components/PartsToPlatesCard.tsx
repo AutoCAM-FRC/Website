@@ -241,6 +241,18 @@ export function PartsToPlatesCard({
     setCamModalOpen(true);
   }
 
+  const tutorialOpened=useRef<number|null>(null);
+  useEffect(()=>{
+    const show=(event:Event)=>{
+      if((event as CustomEvent<number>).detail!==currentPlateId)return;
+      const arrange=jobs.filter(job=>job.kind==='arrange'&&job.status==='completed'&&!getJobError(job)).sort((a,b)=>b.id-a.id)[0];
+      if(!arrange||tutorialOpened.current===arrange.id||jobs.some(job=>job.kind==='cam'&&(job.payload as {arrange_job_id?:number})?.arrange_job_id===arrange.id))return;
+      tutorialOpened.current=arrange.id;openCamModal(currentPlateId!,arrange.id);
+    };
+    window.addEventListener('autocam:tutorial-open-arrangement',show);
+    return()=>window.removeEventListener('autocam:tutorial-open-arrangement',show);
+  },[jobs,currentPlateId]);
+
   function closeCamModal() {
     setCamModalOpen(false);
     setCamModalPlateId(null);
@@ -279,8 +291,19 @@ export function PartsToPlatesCard({
     setCamDownloadModalOpen(true);
   }
 
-  function openCamDeleteConfirm() {
-    setCamDeleteConfirmOpen(true);
+  async function openCamDeleteConfirm() {
+    // Persist the download action before offering deletion, so a quick confirmation cannot race it.
+    try {
+      const response=await fetch('/api/tutorial',{cache:'no-store'});
+      if(response.ok){const tour=await response.json();
+        if(tour.required&&tour.step===8&&tour.practice?.plate_id===camDownloadPlateId){
+          const saved=await fetch('/api/tutorial',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'step',step:9,download:true})});
+          if(!saved.ok)throw new Error('Your bundle downloaded. Click Download CAM again to continue the tutorial.');
+          window.dispatchEvent(new Event('autocam:tutorial-update'));
+        }
+      }
+      setCamDeleteConfirmOpen(true);
+    }catch(error){setCamDownloadError(error instanceof Error?error.message:'Could not save tutorial progress. Please retry the download.');}
   }
 
   function closeCamDeleteConfirm() {
@@ -933,18 +956,15 @@ export function PartsToPlatesCard({
     if (camDownloadJobId == null) return;
     const plateId = camDownloadPlateId ?? currentPlateId;
     if (!isValidPlateId(plateId)) return;
-    const jobIds = [camDownloadJobId, camDownloadArrangeJobId].filter(
-      (id): id is number => typeof id === "number"
-    );
+    const related=jobs.filter(job=>job.kind==='cam'&&(job.payload as {arrange_job_id?:number}|undefined)?.arrange_job_id===camDownloadArrangeJobId).map(job=>job.id);
+    const jobIds = [...new Set([...related,camDownloadJobId,camDownloadArrangeJobId].filter((id):id is number=>typeof id==='number'))];
     if (jobIds.length === 0) return;
     setCamDeleteBusy(true);
     setCamDownloadError(null);
     try {
       await deleteJobs(jobIds);
-      const updated = await refreshJobs(plateId);
-      if (updated.length === 0) {
-        openPlateDeleteConfirm(plateId);
-      }
+      await refreshJobs(plateId);
+      window.dispatchEvent(new Event("autocam:tutorial-update"));
       closeCamDeleteConfirm();
       closeCamDownloadModal();
     } catch (err) {
@@ -1292,7 +1312,7 @@ export function PartsToPlatesCard({
   }
 
   async function submitCam() {
-    if (camModalPlateId == null) return;
+    if (camModalPlateId == null || camModalLoading) return;
     if (selectedMachineId == null) {
       setCamModalError("Select a machine to continue.");
       return;
@@ -1339,6 +1359,7 @@ export function PartsToPlatesCard({
         return;
       }
       await refreshJobs(camModalPlateId);
+      window.dispatchEvent(new Event("autocam:tutorial-update"));
       closeCamModal();
     } catch (err) {
       console.error("Error creating CAM job:", err);

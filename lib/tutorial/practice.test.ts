@@ -8,7 +8,7 @@ import { user } from '@/lib/db/schema/auth';
 import { Teams } from '@/lib/db/schema/core';
 import { TeamKeys } from '@/lib/db/schema/entities';
 import { PracticeWorkspaces, TutorialProgress } from '@/lib/db/schema/tutorial';
-import { Jobs,PartCategoryAssignments } from '@/lib/db/schema/cam';
+import { Jobs,PlateJobs,PartCategoryAssignments } from '@/lib/db/schema/cam';
 import { auth } from '@/lib/auth/server';
 import { client } from '@/lib/aws';
 import { createKeyDigest } from '@/lib/auth/keyDigest';
@@ -64,8 +64,11 @@ describe('Recorded onboarding and live demo are isolated',()=>{
  });
  test('finish deletes only temporary team and keeps onboarding completion',async()=>{
   const practice=await seedPractice(owner,'onboarding');
-  await db.insert(Jobs).values({team_id:practice.team_id,kind:'plate:cam',payload:{_recorded_tutorial:true},response:{program_count:3,review_required:true}});
+  const [job]=await db.insert(Jobs).values({team_id:practice.team_id,kind:'plate:cam',payload:{_recorded_tutorial:true},response:{program_count:3,review_required:true}}).returning();
+  await db.insert(PlateJobs).values({plate_id:practice.plate_id,job_id:job.id});
   await db.update(TutorialProgress).set({step:9}).where(eq(TutorialProgress.user_id,owner));
+  await expect(finishTutorial(owner)).rejects.toThrow('delete the tutorial job');
+  await db.delete(Jobs).where(eq(Jobs.id,job.id));
   expect((await finishTutorial(owner)).finished).toBe(true);
   expect(await db.query.Teams.findFirst({where:eq(Teams.id,practice.team_id)})).toBeUndefined();
   expect(await db.query.Teams.findFirst({where:eq(Teams.id,team)})).toBeDefined();

@@ -112,6 +112,16 @@ function UnassignedCard({ partId }: { partId: number }) {
       <div
         className={styles.cardHeader}
         draggable
+        data-tour-part={partId}
+        tabIndex={0}
+        role="button"
+        aria-label={`${part?.name}. Drag onto a plate, or press Enter to place on the first plate.`}
+        onKeyDown={(event) => {
+          if(event.key!=="Enter"||quantity<=0||!plates[0]?.id)return;
+          event.preventDefault();const plateId=plates[0].id;
+          setPartsToPlates(previous=>{const rows=previous[plateId]??[];return {...previous,[plateId]:rows.some(row=>row.partId===partId)?rows.map(row=>row.partId===partId?{...row,quantity:row.quantity+quantity}:row):[...rows,{partId,quantity}]};});
+          setUnassignedParts(previous=>({...previous,[partId]:0}));
+        }}
         onDragStart={(e) => handleDragStart(e, quantity)}
       >
         <span>{part?.name}</span>
@@ -125,31 +135,6 @@ function UnassignedCard({ partId }: { partId: number }) {
           onClick={() => setExpanded(!expanded)}
         />
       </div>
-      <select
-        aria-label={`Move ${part?.name ?? "part"} to plate`}
-        value=""
-        onChange={(event) => {
-          const plateId = Number(event.target.value);
-          if (!plates.some((plate) => plate.id === plateId) || quantity <= 0) return;
-          setPartsToPlates((previous) => {
-            const assignments = previous[plateId] ?? [];
-            const existing = assignments.find((entry) => entry.partId === partId);
-            return {
-              ...previous,
-              [plateId]: existing
-                ? assignments.map((entry) => entry.partId === partId
-                  ? { ...entry, quantity: entry.quantity + quantity } : entry)
-                : [...assignments, { partId, quantity }],
-            };
-          });
-          setUnassignedParts((previous) => ({ ...previous, [partId]: 0 }));
-        }}
-      >
-        <option value="" disabled>Move to plate…</option>
-        {plates.map((plate, index) => plate.id && (
-          <option key={plate.id} value={plate.id}>Plate {index + 1}</option>
-        ))}
-      </select>
       <AnimatePresence>
         {expanded ? (
           <motion.div

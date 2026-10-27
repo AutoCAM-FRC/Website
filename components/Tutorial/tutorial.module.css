@@ -3,3 +3,8 @@
 .cardLeft{left:24px;right:auto;}@media(max-width:700px){.cardLeft{left:12px;right:12px;}}
 
 .card .complete { color:#b6e7bf; font-weight:600; }
+
+.dragGhost {position:fixed;z-index:2147483000;pointer-events:none;width:160px;padding:13px 16px;border:1px solid #8c9689;border-radius:8px;background:#30372ee0;color:#f2f5ed;box-shadow:0 10px 24px #0005;font:13px/1.4 var(--font-roboto),sans-serif;animation:dragLesson 3.6s ease-in-out infinite;}
+.dragCursor {position:absolute;right:5px;bottom:-15px;font-size:27px;color:#f5e66d;text-shadow:0 2px 4px #000;}
+@keyframes dragLesson {0%,12%{transform:translate(0,0) scale(1);opacity:0;}18%{opacity:.75;}28%{transform:translate(0,-8px) scale(1.03);opacity:.75;}62%,72%{transform:translate(var(--drag-x),var(--drag-y)) scale(1);opacity:.65;}80%,100%{transform:translate(var(--drag-x),var(--drag-y));opacity:0;}}
+@media(prefers-reduced-motion:reduce){.dragGhost{animation:none;opacity:.8;transform:translate(0,45px);}.dragCursor{display:none;}.dragGhost::after{content:' → Drag onto the plate';color:#f5e66d;}}

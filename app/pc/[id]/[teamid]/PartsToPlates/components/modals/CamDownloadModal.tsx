@@ -137,6 +137,7 @@ export function CamDownloadModal({
                       download
                       className={styles.camModalConfirm}
                       style={{ textAlign: "center" }}
+                      data-tour="download-cam"
                       onClick={onOpenDeleteConfirm}
                     >
                       Download CAM

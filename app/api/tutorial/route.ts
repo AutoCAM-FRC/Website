@@ -22,14 +22,14 @@ export async function GET(req:NextRequest) {
  const uploadedParts=parts.filter(part=>part.id!==practice?.part_id&&part.ticket!==DEMO_EXTRA_TICKET);
  const placed=uploadedParts.some(part=>assignments.some(row=>row.part_id===part.id&&row.quantity>0))&&parts.filter(part=>part.ticket===DEMO_EXTRA_TICKET).every(part=>assignments.some(row=>row.part_id===part.id&&row.quantity===1));
  const succeeded=(response:unknown)=>!!response&&!(response as {error?:unknown}).error;
- return reply({interactive,placed,required:!!progress&&!progress.completed_at,step:progress?.step??0,practice:practice??null,uploaded:uploadedParts.length>0,arranged:currentJobs.some(j=>j.kind==='plate:arrange'&&succeeded(j.response)&&tutorialResultReady(j.payload)),camReady:currentJobs.some(j=>j.kind==='plate:cam'&&succeeded(j.response)&&tutorialResultReady(j.payload))});
+ return reply({interactive,placed,required:!!progress&&!progress.completed_at,step:progress?.step??0,practice:practice??null,uploaded:uploadedParts.length>0,arranged:currentJobs.some(j=>j.kind==='plate:arrange'&&succeeded(j.response)&&tutorialResultReady(j.payload)),jobsDeleted:currentJobs.length===0,camReady:currentJobs.some(j=>j.kind==='plate:cam'&&succeeded(j.response)&&tutorialResultReady(j.payload))});
 }
 export async function POST(req:NextRequest) {
  if(req.headers.get('origin')!==new URL(process.env.BASE_URL??req.url).origin) return reply({message:'Open the tutorial on AutoCAM.'},403);
  const session=await getAppSession(req.headers);
  if(!session) return reply({message:'Sign in first.'},401);
  if(!session.user.emailVerified&&!session.guest) return reply({message:'Verify your email first.'},403);
- let body:{action?:string;mode?:string;step?:number};try{body=await req.json();}catch{return reply({message:'Invalid tutorial request.'},422);}
+ let body:{action?:string;mode?:string;step?:number;download?:boolean};try{body=await req.json();}catch{return reply({message:'Invalid tutorial request.'},422);}
  const owner=session.user.id;
  if(body.action==='start') {
   const mode=body.mode==='demo'?'demo':'onboarding';
@@ -43,7 +43,14 @@ export async function POST(req:NextRequest) {
   const progress=await db.query.TutorialProgress.findFirst({where:eq(TutorialProgress.user_id,owner)});
   if(!progress||progress.completed_at||!progress.team_id) return reply({message:'Start the tutorial first.'},409);
   if(Math.abs(body.step!-progress.step)>1)return reply({message:'Continue through each tutorial step.'},409);
-  await db.update(TutorialProgress).set({step:body.step}).where(eq(TutorialProgress.user_id,owner));
+  // Gate forward moves on the persisted workflow, not the browser's polling state.
+  if(body.step!>progress.step){
+   const snapshot=await GET(req);const status=await snapshot.json();
+   const valid=(progress.step!==2||status.uploaded)&&(progress.step!==4||!status.interactive||status.placed)&&(progress.step!==6||status.arranged)&&(progress.step!==7||status.camReady)&&(progress.step!==8||(status.camReady&&body.download===true));
+   if(!valid)return reply({message:'Complete the highlighted action to continue.'},409);
+  }
+  const changed=await db.update(TutorialProgress).set({step:body.step}).where(and(eq(TutorialProgress.user_id,owner),eq(TutorialProgress.step,progress.step))).returning();
+  if(!changed.length)return reply({message:'The tutorial moved forward. Please try again.'},409);
   return reply({step:body.step});
  }catch(error){return reply({message:error instanceof Error?error.message:'Tutorial could not finish.'},409);}
 }

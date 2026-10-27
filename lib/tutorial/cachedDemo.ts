@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import { and,eq } from 'drizzle-orm';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -11,7 +12,7 @@ import cached from './multi-part.json';
 export const TUTORIAL_PREPARATION_MS=2200;
 export function tutorialResultReady(payload:unknown){const ready=(payload as {_tutorial_ready_at?:number}|null)?._tutorial_ready_at;return !ready||Date.now()>=ready;}
 export async function cachedDemoJob(tx:Transaction,practice:Practice,kind:'plate:arrange'|'plate:cam',payload:Record<string,unknown>){
- const plate=await tx.query.Plates.findFirst({where:eq(Plates.id,practice.plate_id)});
+ const [plate]=await tx.select().from(Plates).where(eq(Plates.id,practice.plate_id)).for("update");
  if(!plate||plate.width!==24||plate.length!==48||plate.true_depth!==.125)throw new Error('Use the walkthrough’s 24 × 48 × 0.125 in plate to continue.');
  const category=await tx.query.PartCategories.findFirst({where:eq(PartCategories.id,practice.category_id)});
  if(category?.material!=='AL 6061'||category.thickness!==.125)throw new Error('Use the walkthrough’s AL 6061, 0.125 in stock category.');
@@ -48,6 +49,9 @@ export async function cachedDemoJob(tx:Transaction,practice:Practice,kind:'plate
   const source=link?.job;const sourceInputs=(source?.response as {arrangement?:{inputs?:unknown}}|null)?.arrangement?.inputs;
   if(!source||source.kind!=='plate:arrange'||(source.payload as Record<string,unknown>)._tutorial_fixture!=='multi-part'||!tutorialResultReady(source.payload)||JSON.stringify(sourceInputs)!==JSON.stringify(inputs))throw new Error('Open the completed arrangement for this sample plate before starting CAM.');
  }
+ const links=await tx.query.PlateJobs.findMany({where:eq(PlateJobs.plate_id,practice.plate_id),with:{job:true}});
+ const existing=links.find(({job})=>job.kind===kind&&(job.payload as Record<string,unknown>)._tutorial_fixture==='multi-part'&&(kind==='plate:arrange'?isDeepStrictEqual((job.response as {arrangement?:{inputs?:unknown}})?.arrangement?.inputs,JSON.parse(JSON.stringify(inputs))):isDeepStrictEqual(Object.fromEntries(Object.entries(job.payload as Record<string,unknown>).filter(([key])=>!key.startsWith('_'))),JSON.parse(JSON.stringify(payload)))));
+ if(existing)return existing.job.id;
  const [job]=await tx.insert(Jobs).values({team_id:practice.team_id,kind,payload:{...payload,_recorded_tutorial:true,_tutorial_fixture:'multi-part',_tutorial_ready_at:Date.now()+TUTORIAL_PREPARATION_MS},response:kind==='plate:arrange'?{arrangement,recorded_tutorial:true}:{program_count:cached.program_count,review_required:true,recorded_tutorial:true}}).returning();
  await tx.insert(PlateJobs).values({job_id:job.id,plate_id:practice.plate_id});return job.id;
 }
