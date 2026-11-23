@@ -61,7 +61,7 @@ export default function Tutorial() {
  useEffect(()=>{if(!visible||step!==7||state?.camReady)return;const open=()=>window.dispatchEvent(new CustomEvent('autocam:tutorial-open-arrangement',{detail:practice!.plate_id}));open();const timer=setInterval(open,500);return()=>clearInterval(timer);},[visible,step,state?.camReady,practice]);
 
  if(!activeRoute)return null;
- if(!visible&&state?.required&&error)return <div className={styles.card} role="alert"><h2>Could not prepare your tutorial</h2><p>{error}</p><button onClick={()=>setError('')}>Try again</button></div>;
+ if(!visible&&state?.required&&error)return <div className={styles.card} role="alert"><h2>Could not prepare your tutorial</h2><p>{error}</p><button className={styles.dismiss} onClick={()=>setError('')}>Try again</button></div>;
  if(!visible)return null;
  const allowed=(step!==2||state.uploaded)&&(step!==4||!state.interactive||state.placed)&&(step!==6||state.arranged)&&(step!==7||state.camReady)&&step!==8&&(step!==9||state.jobsDeleted);
  const uploadComplete=step===2&&!!state.uploaded;
@@ -82,7 +82,7 @@ export default function Tutorial() {
  return <>
   {rect&&<><div className={styles.shade} style={{left:0,top:0,width:'100vw',height:rect.top}}/><div className={styles.shade} style={{left:0,top:rect.top,width:rect.left,height:rect.height}}/><div className={styles.shade} style={{left:rect.left+rect.width,top:rect.top,right:0,height:rect.height}}/><div className={styles.shade} style={{left:0,top:rect.top+rect.height,right:0,bottom:0}}/><div className={styles.spotlight} style={rect}/></>}
   <div className={`${styles.card} ${step===1||step>=6||(rect&&rect.left>window.innerWidth/2-100)?styles.cardLeft:""}`} role="dialog" aria-modal="false" aria-labelledby="tour-title" tabIndex={-1} ref={card}>
-   <p className={styles.progress}>STEP {step+1} OF 10</p><h2 id="tour-title">{interactiveCopy?.[0]??(uploadComplete?'Upload complete':copy[step][0])}</h2>{uploadComplete&&<p className={styles.complete} role="status">✓ STEP file uploaded</p>}<p>{body}</p><p className={styles.nextAction}><strong>Your next step</strong>{nextAction}</p>{!allowed&&<p className={styles.wait}>Complete the highlighted action to continue.</p>}{step===9&&state.jobsDeleted&&<p role="status" className={styles.complete}>✓ Practice job deleted</p>}{step===4&&state.interactive&&state.placed&&<p role="status" className={styles.complete}>✓ All three parts placed</p>}{error&&<p role="alert" className={styles.error}>{error}</p>}
+   <div className={styles.progress} role="img" aria-label={`Step ${step+1} of 10`}>{Array.from({length:10},(_,i)=><span key={i} data-done={i<=step}/>)}</div><h2 id="tour-title">{interactiveCopy?.[0]??(uploadComplete?'Upload complete':copy[step][0])}</h2>{uploadComplete&&<p className={styles.complete} role="status">✓ STEP file uploaded</p>}<p>{body}</p><p className={styles.nextAction}><strong>Next</strong>{nextAction}</p>{step===9&&state.jobsDeleted&&<p role="status" className={styles.complete}>✓ Practice job deleted</p>}{step===4&&state.interactive&&state.placed&&<p role="status" className={styles.complete}>✓ All three parts placed</p>}{error&&<p role="alert" className={styles.error}>{error}</p>}
    <div className={styles.controls}><button disabled={busy||step===0} onClick={()=>void next(true)}>Back</button><button disabled={busy||!allowed} onClick={()=>void next()}>{busy?'Saving…':step===9?'Finish tutorial':'Next →'}</button></div>
   </div>
  </>;
