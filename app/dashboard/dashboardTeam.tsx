@@ -5,6 +5,8 @@ import { authClient } from "@/lib/auth/client";
 
 type TabEvents = {
   team: Team | null;
+  teamsLoaded: boolean;
+  markTeamsLoaded: () => void;
   setTeam: React.Dispatch<React.SetStateAction<Team | null>>;
   emailVerified: boolean;
   guest: boolean;
@@ -26,6 +28,7 @@ export function DashboardEventsProvider({
   children: React.ReactNode;
 }) {
   const [team, setTeam] = useState<Team | null>(null);
+  const [teamsLoaded, setTeamsLoaded] = useState(false);
   const [guest,setGuest]=useState(false);
   const [emailVerified, setEmailVerified] = useState(true); // Default to true to avoid flash
   const [isLoadingAuth, setIsLoadingAuth] = useState(true);
@@ -100,6 +103,8 @@ export function DashboardEventsProvider({
   const value = useMemo(
     () => ({
       team,
+      teamsLoaded,
+      markTeamsLoaded: () => setTeamsLoaded(true),
       setTeam,
       emailVerified,
       guest,
@@ -112,7 +117,7 @@ export function DashboardEventsProvider({
       draftCount,
       notifyDraftCountChange: () => setDraftCountRefresh((c) => c + 1),
     }),
-    [team, emailVerified, guest, isLoadingAuth, userId, userEmail, sessionExpiresAt, teamsRefreshCount, draftCount]
+    [team, teamsLoaded, emailVerified, guest, isLoadingAuth, userId, userEmail, sessionExpiresAt, teamsRefreshCount, draftCount]
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

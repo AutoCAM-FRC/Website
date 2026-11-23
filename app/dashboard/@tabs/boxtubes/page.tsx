@@ -1,4 +1,5 @@
 "use client";
+import PageSkeleton from "@/components/PageSkeleton/PageSkeleton";
 import { demoFetch } from '@/lib/demo/client';
 
 import { motion } from "framer-motion";
@@ -97,9 +98,9 @@ function BoxTubeCard({
     boxtube.status === "pending" && boxtube.queuePosition != null;
   return (
     <motion.div
-      initial={{ opacity: 0, scale: 0.9 }}
-      animate={{ opacity: 1, scale: 1 }}
-      transition={{ delay: delay, duration: 0.3 }}
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ delay, duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
       className={styles.boxtubecard}
     >
       <div id={styles.boxtubecardheader}>
@@ -189,8 +190,8 @@ function NoTeamCard() {
   return (
     <div className={styles.noTeamContainer}>
       <motion.div
-        initial={{ opacity: 0, scale: 0.9 }}
-        animate={{ opacity: 1, scale: 1 }}
+        initial={{ opacity: 0, y: 8 }}
+        animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.3 }}
         className={styles.noTeamCard}
       >
@@ -214,7 +215,7 @@ function NoTeamCard() {
 }
 
 export default function Boxtubes() {
-  const { team } = useDashboardEvents();
+  const { team, teamsLoaded } = useDashboardEvents();
   const [boxtubes, setBoxTubes] = useState<BoxTubeWithStatus[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [machines, setMachines] = useState<CamMachine[]>([]);
@@ -761,9 +762,10 @@ export default function Boxtubes() {
   }
 
   // Show no team card if user has no team
-  if (!team && !isLoading) {
+  if (!team && teamsLoaded) {
     return <NoTeamCard />;
   }
+  if (!team) return <PageSkeleton />;
 
   return (
     <>
@@ -772,7 +774,7 @@ export default function Boxtubes() {
           <span id={styles.loadingSpinner} />
         </div>
       ) : boxtubes.length === 0 ? (
-        <p id={styles.noboxes}>No Box Tubes available.</p>
+        <p id={styles.noboxes}>No box tubes yet</p>
       ) : (
         <>
           <div className={styles.boxtubeslist}>
@@ -780,7 +782,7 @@ export default function Boxtubes() {
               <BoxTubeCard
                 key={boxtube.id}
                 boxtube={boxtube}
-                delay={index * 0.2 + 0.3}
+                delay={Math.min(index, 8) * 0.04}
                 onRequestCam={openCamModal}
                 requesting={Boolean(requestingJob[boxtube.id])}
                 jobError={boxtube.error ?? jobErrors[boxtube.id]}

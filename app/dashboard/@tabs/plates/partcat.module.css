@@ -18,28 +18,35 @@
   position: absolute;
   left: var(--sidebar-width, 300px);
   width: calc(100vw - var(--sidebar-width, 300px));
-  height: calc(100vh - 100px);
-  padding: 20px;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 15px;
-  transition: left 0.3s ease, width 0.3s ease;
+  padding: 24px;
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 16px;
+  align-content: start;
+  transition: left 0.3s var(--ease-out), width 0.3s var(--ease-out);
 }
 
 .platecard {
-  /* max-width: 500px; */
-  flex: 1 0 21%;
-  min-width: 320px;
-  background-color: black;
-  height:300px;
+  min-height: 260px;
+  background-color: var(--surface-2);
   position: relative;
-  border-radius: 10px;
-  border: 1px solid rgba(255,255,255,.31);
-  transition: all .1s;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  padding: 16px 0 12px;
+  cursor: pointer;
+  transition: border-color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-base) var(--ease-out);
 }
 
 .platecard:hover {
-  box-shadow:rgba(255,255,255,.2) 0px 0px 3px 3px;
+  border-color: var(--border-strong);
+  background-color: var(--surface-3);
+  box-shadow: 0 8px 24px -12px rgba(0, 0, 0, 0.8);
+}
+
+.platecard:focus-visible {
+  outline: 2px solid var(--yellow-1);
+  outline-offset: 2px;
 }
 
 #platecardheader {
@@ -47,8 +54,8 @@
   width: 100%;
   justify-content: space-between;
   gap:10px;
-  padding:0px 18%;
-  margin-top:10px;
+  padding:0px 10%;
+  margin-top:0;
   font-family: var(--font-roboto);
   color:white;
   font-size:25px;
@@ -58,10 +65,10 @@
 
 #platecardinfo {
   display: flex;
-  padding: 0px 18%;
+  padding: 0px 10%;
   justify-content: space-between;
   font-family: var(--font-zalando);
-  color:#949393;
+  color:#a3a3a3;
 }
 
 #platecardunique {
@@ -78,7 +85,7 @@
   opacity: 1;
   border-width: 1px;
   border-image-slice: 1;
-  border-image-source: linear-gradient(90deg, #D0C9B1, #6A675A);
+  border-image-source: linear-gradient(90deg, var(--border-strong), var(--border-strong));
   z-index: 10;
   margin-left: 10%;
   margin-right:10%;

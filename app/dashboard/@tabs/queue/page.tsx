@@ -1,5 +1,6 @@
 "use client";
 
+import PageSkeleton from "@/components/PageSkeleton/PageSkeleton";
 import { Reorder } from "framer-motion";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -85,7 +86,7 @@ function NoTeamCard() {
 }
 
 export default function QueueTab() {
-  const { team } = useDashboardEvents();
+  const { team, teamsLoaded } = useDashboardEvents();
   const teamId = team?.id;
 
   const [isLoading, setIsLoading] = useState(true);
@@ -340,16 +341,14 @@ export default function QueueTab() {
     setNotice("CAM queue reset to its previous state.");
   }
 
-  if (!teamId && !isLoading) return <NoTeamCard />;
+  if (!teamId && teamsLoaded) return <NoTeamCard />;
+  if (!teamId) return <PageSkeleton />;
 
   return (
     <div className={styles.container}>
       <div className={styles.header}>
         <div>
-          <div className={styles.title}>Queue Manager</div>
-          <div className={styles.subtitle}>
-            Reorder pending plate jobs for Arrange and CAM.
-          </div>
+          <div className={styles.title}>Queue</div>
         </div>
       </div>
 
@@ -376,7 +375,7 @@ export default function QueueTab() {
                   disabled={!teamId || Boolean(isApplying) || !arrangeDirty}
                 >
                   <span className="textGradient">
-                    {isApplying === "arrange" ? "Applying…" : "Apply Order"}
+                    {isApplying === "arrange" ? "Applying…" : "Apply order"}
                   </span>
                 </PrimaryButton>
               </div>
@@ -436,7 +435,7 @@ export default function QueueTab() {
                   disabled={!teamId || Boolean(isApplying) || !camDirty}
                 >
                   <span className="textGradient">
-                    {isApplying === "cam" ? "Applying…" : "Apply Order"}
+                    {isApplying === "cam" ? "Applying…" : "Apply order"}
                   </span>
                 </PrimaryButton>
               </div>
@@ -490,11 +489,6 @@ export default function QueueTab() {
                 </Reorder.Group>
               )}
             </section>
-          </div>
-
-          <div className={styles.footerHint}>
-            Applying an order requeues jobs using existing endpoints (delete +
-            recreate) and only affects pending jobs.
           </div>
         </>
       )}

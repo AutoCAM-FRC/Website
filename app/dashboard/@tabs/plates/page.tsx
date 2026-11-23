@@ -1,5 +1,6 @@
 "use client";
 
+import PageSkeleton from "@/components/PageSkeleton/PageSkeleton";
 import { motion } from "framer-motion";
 import styles from "./partcat.module.css";
 import { PartCategory, Team } from "@/app/types";
@@ -29,11 +30,20 @@ function PartCatCard({
   const router = useRouter();
   return (
     <motion.div
-      initial={{ opacity: 0, scale: 0.9 }}
-      animate={{ opacity: 1, scale: 1 }}
-      transition={{ delay: delay, duration: 0.3 }}
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ delay, duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
       className={styles.platecard}
+      role="link"
+      tabIndex={0}
+      aria-label={`${partcat.material} ${partcat.thickness}`}
       onClick={() => router.push(`/pc/${partcat.id}/${teamid}`)}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          router.push(`/pc/${partcat.id}/${teamid}`);
+        }
+      }}
     >
       <div id={styles.platecardheader}>
         <span>{partcat.material}</span>{" "}
@@ -41,8 +51,7 @@ function PartCatCard({
       </div>
       <div id={styles.platecardinfo}>
         <p id={styles.platecardquantity}>
-          Quantity:
-          {partcat.parts!.reduce((sum, { quantity }) => sum + quantity, 0)}
+          Quantity: {partcat.parts!.reduce((sum, { quantity }) => sum + quantity, 0)}
         </p>
         <p id={styles.platecardunique}>Unique: {partcat.parts!.length}</p>
       </div>
@@ -115,8 +124,8 @@ function NoTeamCard() {
   return (
     <div className={styles.noTeamContainer}>
       <motion.div
-        initial={{ opacity: 0, scale: 0.9 }}
-        animate={{ opacity: 1, scale: 1 }}
+        initial={{ opacity: 0, y: 8 }}
+        animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.3 }}
         className={styles.noTeamCard}
       >
@@ -136,7 +145,7 @@ function NoTeamCard() {
 }
 
 export default function Plates() {
-  const { team } = useDashboardEvents();
+  const { team, teamsLoaded } = useDashboardEvents();
   const [partcats, setCategories] = useState<PartCategory[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   
@@ -163,9 +172,10 @@ export default function Plates() {
   }, [team]);
 
   // Show no team card if user has no team
-  if (!team && !isLoading) {
+  if (!team && teamsLoaded) {
     return <NoTeamCard />;
   }
+  if (!team) return <PageSkeleton />;
 
   return (
     <>
@@ -174,14 +184,14 @@ export default function Plates() {
           <span id={styles.loadingSpinner} />
         </div>
       ) : partcats.length === 0 ? (
-        <p id={styles.nopartcats}>No Categories available.</p>
+        <p id={styles.nopartcats}>No categories yet</p>
       ) : (
         <div className={styles.plateslist}>
           {partcats.map((partcat, index) => (
             <PartCatCard
               key={index}
               partcat={partcat}
-              delay={index * 0.2 + 0.3}
+              delay={Math.min(index, 8) * 0.04}
               teamid={team ? team.id : 0}
             />
           ))}

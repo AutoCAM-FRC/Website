@@ -1,5 +1,6 @@
 "use client";
 
+import PageSkeleton from "@/components/PageSkeleton/PageSkeleton";
 import { motion, AnimatePresence } from "framer-motion";
 import styles from "./drafts.module.css";
 import { useState, useEffect } from "react";
@@ -71,10 +72,10 @@ function DraftCard({
 
   return (
     <motion.div
-      initial={{ opacity: 0, scale: 0.9 }}
-      animate={{ opacity: 1, scale: 1 }}
-      exit={{ opacity: 0, scale: 0.9 }}
-      transition={{ delay, duration: 0.3 }}
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, y: 8 }}
+      transition={{ delay, duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
       className={styles.draftCard}
     >
       <div className={styles.cardHeader}>
@@ -140,8 +141,8 @@ function NoTeamCard() {
   return (
     <div className={styles.noTeamContainer}>
       <motion.div
-        initial={{ opacity: 0, scale: 0.9 }}
-        animate={{ opacity: 1, scale: 1 }}
+        initial={{ opacity: 0, y: 8 }}
+        animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.3 }}
         className={styles.noTeamCard}
       >
@@ -165,7 +166,7 @@ function NoTeamCard() {
 }
 
 export default function DraftsPage() {
-  const { team, notifyDraftCountChange } = useDashboardEvents();
+  const { team, teamsLoaded, notifyDraftCountChange } = useDashboardEvents();
   const router = useRouter();
   const [drafts, setDrafts] = useState<Draft[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -222,9 +223,10 @@ export default function DraftsPage() {
     router.push(`/dashboard/upload?draft=${draft.id}`);
   }
 
-  if (!team && !isLoading) {
+  if (!team && teamsLoaded) {
     return <NoTeamCard />;
   }
+  if (!team) return <PageSkeleton />;
 
   return (
     <div className={styles.container}>
@@ -243,7 +245,7 @@ export default function DraftsPage() {
         <div className={styles.emptyState}>
           <p>No drafts yet</p>
           <PrimaryButton onClick={() => router.push("/dashboard/upload")}>
-            <span className="textGradient">Start New Upload</span>
+            New upload
           </PrimaryButton>
         </div>
       ) : (
@@ -253,7 +255,7 @@ export default function DraftsPage() {
               <DraftCard
                 key={draft.id}
                 draft={draft}
-                delay={index * 0.1}
+                delay={Math.min(index, 8) * 0.04}
                 onResume={() => handleResume(draft)}
                 onDelete={() => handleDelete(draft.id)}
                 isDeleting={deletingIds.has(draft.id)}

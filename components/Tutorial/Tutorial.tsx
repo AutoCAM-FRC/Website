@@ -24,7 +24,7 @@ export default function Tutorial() {
  const activeRoute=path.startsWith('/dashboard')||path.startsWith('/pc/');
  const load=useCallback(async()=>{if(!activeRoute)return;const version=++revision.current;const response=await fetch('/api/tutorial',{cache:'no-store'});const result=response.ok?await response.json():null;if(result&&version===revision.current&&!transitioning.current)setState(result);},[activeRoute]);
  useEffect(()=>{const refresh=()=>void load();window.addEventListener('autocam:tutorial-update',refresh);return()=>window.removeEventListener('autocam:tutorial-update',refresh);},[load]);
- const action=useCallback(async(body:object)=>{const response=await fetch('/api/tutorial',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const result=await response.json();if(!response.ok)throw new Error(result.message??'Please try again.');return result;},[]);
+ const action=useCallback(async(body:object)=>{const response=await fetch('/api/tutorial',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const result=await response.json().catch(()=>null);if(!response.ok)throw new Error(result?.message??'Something went wrong. Please try again.');return result;},[]);
  useEffect(()=>{if(!activeRoute)return;const initial=setTimeout(()=>void load(),0);const timer=state?.required?setInterval(()=>void load(),2000):null;return()=>{clearTimeout(initial);if(timer)clearInterval(timer);};},[activeRoute,path,load,state?.required]);
  useEffect(()=>{
   if(!activeRoute||!state)return;

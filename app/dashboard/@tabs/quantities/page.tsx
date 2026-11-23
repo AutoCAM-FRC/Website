@@ -1,5 +1,6 @@
 "use client";
 
+import PageSkeleton from "@/components/PageSkeleton/PageSkeleton";
 import { motion } from "framer-motion";
 import styles from "./quantities.module.css";
 import { Part, PartCategory } from "@/app/types";
@@ -22,9 +23,9 @@ function QuantitiesCard({ part, delay }: { part: Part; delay: number }) {
   }, [part.id, quantity]);
   return (
     <motion.div
-      initial={{ opacity: 0, scale: 0.9 }}
-      animate={{ opacity: 1, scale: 1 }}
-      transition={{ delay: delay, duration: 0.3 }}
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ delay, duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
       className={styles.quantitycard}
     >
       <div id={styles.quantitycardheader}>
@@ -73,8 +74,8 @@ function NoTeamCard() {
   return (
     <div className={styles.noTeamContainer}>
       <motion.div
-        initial={{ opacity: 0, scale: 0.9 }}
-        animate={{ opacity: 1, scale: 1 }}
+        initial={{ opacity: 0, y: 8 }}
+        animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.3 }}
         className={styles.noTeamCard}
       >
@@ -94,7 +95,7 @@ function NoTeamCard() {
 }
 
 export default function Quantitys() {
-  const { team } = useDashboardEvents();
+  const { team, teamsLoaded } = useDashboardEvents();
   const [parts, setParts] = useState<Part[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
@@ -139,9 +140,10 @@ export default function Quantitys() {
   }, [team]);
 
   // Show no team card if user has no team
-  if (!team && !isLoading) {
+  if (!team && teamsLoaded) {
     return <NoTeamCard />;
   }
+  if (!team) return <PageSkeleton />;
 
   return (
     <>
@@ -158,7 +160,7 @@ export default function Quantitys() {
               <QuantitiesCard
                 key={index}
                 part={part}
-                delay={index * 0.2 + 0.3}
+                delay={Math.min(index, 8) * 0.04}
               />
             );
           })}

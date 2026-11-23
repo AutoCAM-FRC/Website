@@ -1,5 +1,6 @@
 "use client";
 
+import PageSkeleton from "@/components/PageSkeleton/PageSkeleton";
 import { motion, AnimatePresence } from "framer-motion";
 import styles from "./upload.module.css";
 import { useState, useRef, useCallback, useEffect, Suspense } from "react";
@@ -63,7 +64,7 @@ function generateTicketId(): string {
 }
 
 function UploadPageContent() {
-  const { team, notifyDraftCountChange } = useDashboardEvents();
+  const { team, teamsLoaded, notifyDraftCountChange } = useDashboardEvents();
   const router = useRouter();
   const searchParams = useSearchParams();
   const draftIdParam = searchParams.get("draft");
@@ -523,9 +524,10 @@ function UploadPageContent() {
     }
   }
 
-  if (!team && !isLoading) {
+  if (!team && teamsLoaded) {
     return <NoTeamCard />;
   }
+  if (!team) return <PageSkeleton />;
 
   if (isLoading) {
     return (

@@ -43,7 +43,7 @@ function useCurrentTab() {
 
 function TeamDropdown() {
   const [teamDropdownOpen, setTeamDropdownOpen] = useState(false);
-  const { team, setTeam, teamsRefreshCount } = useDashboardEvents();
+  const { team, teamsLoaded, markTeamsLoaded, setTeam, teamsRefreshCount } = useDashboardEvents();
   const [teams, setTeams] = useState<TeamList>([]);
   const dropdownTeamRef = useRef<HTMLDivElement>(null);
   const { isCollapsed } = useSidebar();
@@ -62,13 +62,15 @@ function TeamDropdown() {
         }
       } catch (err) {
         console.error("Failed to load teams:", err);
+      } finally {
+        if (mounted) markTeamsLoaded();
       }
     }
     loadTeams();
     return () => {
       mounted = false;
     };
-  }, [setTeam, teamsRefreshCount, team]);
+  }, [setTeam, markTeamsLoaded, teamsRefreshCount, team]);
 
   useEffect(() => {
     function handleClickOutside(e: MouseEvent) {
@@ -100,9 +102,10 @@ function TeamDropdown() {
         onClick={() => setTeamDropdownOpen(!teamDropdownOpen)}
       >
         <span id={styles.dropdownSelectedText}>
-          {team?.name || "No Teams Found"}
+          {team?.name || (teamsLoaded ? "No Teams Found" : "Loading…")}
         </span>
         <Image
+          loading="eager"
           src="/dashboard/dropdownTeam.svg"
           width={2000}
           height={2000}
@@ -283,6 +286,7 @@ function SidebarSearch() {
     <div className={styles.sidebarSearchContainer} ref={containerRef}>
       <div className={styles.sidebarSearchInput}>
         <Image
+          loading="eager"
           src="/settings/teams/search.svg"
           width={14}
           height={14}
@@ -429,23 +433,37 @@ function Sidebar() {
   const { isCollapsed, toggleSidebar } = useSidebar();
   const { draftCount } = useDashboardEvents();
 
+  const placedOnce = useRef(false);
+
+  // Keep the active-item marker aligned with its row, including after the
+  // sidebar reflows (fonts, badges, team name, window size).
   useEffect(() => {
-    for (const key in itemsRef.current) {
-      if (key === tab) {
-        const element = itemsRef.current[key];
-        if (element) {
-          const rect = element.getBoundingClientRect();
-          animate(
-            scope.current,
-            {
-              top: rect.top,
-              height: rect.height,
-            },
-            { duration: 0.3, ease: "easeInOut" }
-          );
-        }
-      }
-    }
+    const element = itemsRef.current[tab];
+    if (!element || !scope.current) return;
+
+    const place = (animated: boolean) => {
+      const rect = element.getBoundingClientRect();
+      animate(
+        scope.current,
+        { top: rect.top, height: rect.height },
+        { duration: animated ? 0.28 : 0, ease: [0.22, 1, 0.36, 1] }
+      );
+    };
+
+    place(placedOnce.current);
+    placedOnce.current = true;
+
+    const observer = new ResizeObserver(() => place(false));
+    observer.observe(element);
+    if (element.parentElement) observer.observe(element.parentElement);
+    const onResize = () => place(false);
+    window.addEventListener("resize", onResize);
+    document.fonts?.ready.then(onResize);
+
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", onResize);
+    };
   }, [tab, animate, scope, isCollapsed]);
 
   useEffect(() => {
@@ -487,6 +505,7 @@ function Sidebar() {
       </div>
       <div className={styles.topSidebar}>
         <Image
+          loading="eager"
           src="/dashboard/Sidebar/Hamburger.svg"
           width={2000}
           height={2000}
@@ -497,6 +516,7 @@ function Sidebar() {
         {!isCollapsed && (
           <>
             <Image
+          loading="eager"
               src="/index/Document.svg"
               width={2000}
               height={2000}
@@ -532,6 +552,7 @@ function Sidebar() {
             title="Plates"
           >
             <Image
+          loading="eager"
               src="/dashboard/Sidebar/Plates.svg"
               width={2000}
               height={2000}
@@ -551,6 +572,7 @@ function Sidebar() {
             title="Box Tubes"
           >
             <Image
+          loading="eager"
               src="/dashboard/Sidebar/boxtubes.svg"
               width={2000}
               height={2000}
@@ -570,6 +592,7 @@ function Sidebar() {
             title="Jobs"
           >
             <Image
+          loading="eager"
               src="/dashboard/Sidebar/Jobs.svg"
               width={2000}
               height={2000}
@@ -589,6 +612,7 @@ function Sidebar() {
             title="Queue Manager"
           >
             <Image
+          loading="eager"
               src="/dashboard/Sidebar/Queue.svg"
               width={2000}
               height={2000}
@@ -608,6 +632,7 @@ function Sidebar() {
             title="Upload"
           >
             <Image
+          loading="eager"
               src="/dashboard/Sidebar/Upload.svg"
               width={2000}
               height={2000}
@@ -627,6 +652,7 @@ function Sidebar() {
             title="Drafts"
           >
             <Image
+          loading="eager"
               src="/dashboard/Sidebar/Drafts.svg"
               width={2000}
               height={2000}
@@ -658,6 +684,7 @@ function Sidebar() {
             title="Adjust Quantities"
           >
             <Image
+          loading="eager"
               src="/dashboard/Sidebar/quantities.svg"
               width={2000}
               height={2000}
@@ -677,6 +704,7 @@ function Sidebar() {
             title="Settings"
           >
             <Image
+          loading="eager"
               src="/dashboard/Sidebar/settings.svg"
               width={2000}
               height={2000}
@@ -694,6 +722,7 @@ function Sidebar() {
             title="Logout"
           >
             <Image
+          loading="eager"
               src="/dashboard/Sidebar/logout.svg"
               width={2000}
               height={2000}
@@ -710,6 +739,7 @@ function Sidebar() {
           className={isCollapsed ? styles.profileCollapsed : ""}
         >
           <Image
+          loading="eager"
             src="/dashboard/UserIcon.svg"
             width={2000}
             height={2000}
@@ -729,10 +759,6 @@ function Sidebar() {
 }
 
 export default function DashboardLayout({ tabs }: { tabs: React.ReactNode }) {
-  useEffect(() => {
-    document.documentElement.style.setProperty("--sidebar-width", "220px");
-  }, []);
-
   return (
     <div className={styles.container}>
       <SidebarProvider>
@@ -849,6 +875,7 @@ function EmailVerificationWarning() {
   return (
     <div className={styles.verificationWarning}>
       <Image
+          loading="eager"
         src="/auth/Warning.svg"
         alt="Warning"
         width={20}

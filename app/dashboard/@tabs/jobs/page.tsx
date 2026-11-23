@@ -1,5 +1,6 @@
 "use client";
 
+import PageSkeleton from "@/components/PageSkeleton/PageSkeleton";
 import { motion } from "framer-motion";
 import styles from "./jobs.module.css";
 import type { PartCategory, Plate, PlatesJob, Team } from "@/app/types";
@@ -21,16 +22,15 @@ function PartCatCard({
   const router = useRouter();
   return (
     <motion.div
-      initial={{ opacity: 0, y: 20 }}
+      initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: -10 }}
       transition={{
-        delay: delay,
-        duration: 0.4,
-        ease: [0.25, 0.46, 0.45, 0.94],
+        delay,
+        duration: 0.24,
+        ease: [0.22, 1, 0.36, 1],
       }}
-      whileHover={{ scale: 1.02, transition: { duration: 0.2 } }}
-      whileTap={{ scale: 0.98 }}
+      whileTap={{ scale: 0.99 }}
       className={styles.platecard}
       onClick={() => router.push(`/pc/${partcat.id}/${teamid}`)}
     >
@@ -121,10 +121,10 @@ function NoTeamCard() {
   return (
     <div className={styles.noTeamContainer}>
       <motion.div
-        initial={{ opacity: 0, y: 30, scale: 0.95 }}
-        animate={{ opacity: 1, y: 0, scale: 1 }}
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
         transition={{
-          duration: 0.5,
+          duration: 0.28,
           ease: [0.25, 0.46, 0.45, 0.94],
         }}
         className={styles.noTeamCard}
@@ -132,14 +132,14 @@ function NoTeamCard() {
         <motion.h2
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
-          transition={{ delay: 0.2, duration: 0.3 }}
+          transition={{ duration: 0.2 }}
         >
           No Team Found
         </motion.h2>
         <motion.p
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
-          transition={{ delay: 0.3, duration: 0.3 }}
+          transition={{ duration: 0.2 }}
         >
           You need to be part of a team to view plates and part categories.
         </motion.p>
@@ -147,7 +147,7 @@ function NoTeamCard() {
           className={styles.noTeamButtons}
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.4, duration: 0.3 }}
+          transition={{ duration: 0.2 }}
         >
           <PrimaryButton
             onClick={() => router.push("/dashboard/settings/newteam")}
@@ -166,7 +166,7 @@ function NoTeamCard() {
 }
 
 export default function Jobs() {
-  const { team } = useDashboardEvents();
+  const { team, teamsLoaded } = useDashboardEvents();
   const [partcats, setCategories] = useState<PartCategoryWithJobs[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
@@ -197,9 +197,10 @@ export default function Jobs() {
   }, [team]);
 
   // Show no team card if user has no team
-  if (!team && !isLoading) {
+  if (!team && teamsLoaded) {
     return <NoTeamCard />;
   }
+  if (!team) return <PageSkeleton />;
 
   return (
     <>
@@ -215,7 +216,7 @@ export default function Jobs() {
             <PartCatCard
               key={index}
               partcat={partcat}
-              delay={index * 0.2 + 0.3}
+              delay={Math.min(index, 8) * 0.04}
               teamid={team ? team.id : 0}
             />
           ))}
