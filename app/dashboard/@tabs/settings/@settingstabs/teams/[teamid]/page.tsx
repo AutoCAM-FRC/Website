@@ -12,8 +12,8 @@ import ApiKeys from "./ApiKeys/ApiKeys";
 import FusionServer from "./FusionServer/FusionServer";
 import { authClient } from "@/lib/auth/client";
 
-const sectionDelayStep = 0.15;
-const sectionEase = [0.25, 0.46, 0.45, 0.94] as const;
+const sectionDelayStep = 0.04;
+const sectionEase = [0.22, 1, 0.36, 1] as const;
 
 function TeamName({
   oldTeamName,
@@ -282,12 +282,12 @@ export default function TeamSettingsPage() {
   const getNextSectionMotion = () => {
     const transition = {
       delay: sectionIndex * sectionDelayStep,
-      duration: 0.5,
+      duration: 0.26,
       ease: sectionEase,
     };
     sectionIndex += 1;
     return {
-      initial: { opacity: 0, y: 20 },
+      initial: { opacity: 0, y: 8 },
       animate: { opacity: 1, y: 0 },
       transition,
     };
@@ -296,12 +296,9 @@ export default function TeamSettingsPage() {
   return (
     <motion.div
       className={styles.teamPage}
-      initial={{ opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{
-        duration: 0.5,
-        ease: [0.25, 0.46, 0.45, 0.94]
-      }}
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      transition={{ duration: 0.18 }}
     >
       <div className={styles.teamContainer}>
         <motion.div {...getNextSectionMotion()}>

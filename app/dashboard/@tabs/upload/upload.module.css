@@ -4,7 +4,7 @@
   width: calc(100vw - var(--sidebar-width, 300px));
   min-height: calc(100vh - 100px);
   padding: 30px 40px;
-  transition: left 0.3s ease, width 0.3s ease;
+  transition: left 0.3s var(--ease-out), width 0.3s var(--ease-out);
 }
 
 .header {
@@ -24,31 +24,34 @@
 
 .tabs {
   display: flex;
-  gap: 10px;
+  gap: 2px;
+  padding: 3px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
 }
 
 .tab {
-  padding: 10px 24px;
-  border-radius: 20px;
-  border: 1px solid rgba(255, 255, 255, 0.3);
+  padding: 8px 20px;
+  border-radius: 8px;
+  border: 1px solid transparent;
   background: transparent;
-  color: rgba(255, 255, 255, 0.7);
+  color: #a3a3a3;
   font-family: var(--font-roboto);
   font-size: 14px;
+  font-weight: 500;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
 }
 
 .tab:hover {
-  border-color: #aeb6bf;
   color: white;
 }
 
 .tab.active {
-  background: linear-gradient(135deg, #D0C9B1, #AAA48D);
-  border-color: transparent;
-  color: black;
-  font-weight: 500;
+  background: var(--surface-3);
+  border-color: var(--border-strong);
+  color: white;
 }
 
 .formContainer {

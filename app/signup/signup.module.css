@@ -37,19 +37,19 @@
 }
 
 .secondarytextGradient {
-  background-image: linear-gradient(90deg,#F5F5F5, #E6DD5E);
-	color: transparent;
-	background-clip: text;
+  color: var(--text-strong);
 }
 .insecure {
   margin-bottom: 10px;
 }
 #signupcontainer {
-  background-color: black;
+  
   width: 400px;
   border-radius: 20px;
   position: absolute;
-  box-shadow: rgba(255,255,255,.2) 0px 4px 21px 5px;
+  background-color: var(--surface-2);
+  border: 1px solid var(--border);
+  box-shadow: 0 24px 60px -24px rgba(0, 0, 0, 0.9);
   right: calc(25vw - 200px);
   height: auto;
   top: 50%;
@@ -65,7 +65,7 @@
 }
 .alert {
   color: #FF0000;
-  font-family: var(--font-zalando);
+  font-family: var(--font-roboto);
   font-size: 13px;
   display: flex;
   align-items: center;
@@ -100,7 +100,7 @@
   width: 100%;
 }
 .passwordCriteria {
-  font-family: var(--font-zalando);
+  font-family: var(--font-roboto);
   font-size: 12px;
   color: #949393;
   margin-top: 5px;
@@ -124,9 +124,10 @@
 #signupheader {
   font-family: var(--font-zalando);
     font-weight: 200;
+    word-spacing: -0.2em;
 }
 #welcomeText {
-    font-family: var(--font-zalando);
+    font-family: var(--font-roboto);
     line-height: 2px;
     color:#949393;
 }
@@ -138,7 +139,7 @@
     z-index: 10;
 }
 .inputLabel {
-    font-family: var(--font-zalando);
+    font-family: var(--font-roboto);
     font-weight: 200;
     font-size: 15px;
     margin-bottom:5px;
@@ -147,7 +148,7 @@
 }
 
 .input {
-    font-family: var(--font-zalando);
+    font-family: var(--font-roboto);
     background-color: black;
     padding:10px;
     border: 1px solid #949393;
@@ -157,7 +158,7 @@
     color:#949393;
     padding-left:15px;
     margin-bottom: 10px;
-    letter-spacing: .2px;
+    
 }
 
 .input:focus {
@@ -171,21 +172,19 @@
 }
 
 .textGradient {
-	background-image: linear-gradient(135deg, #E6DD5E, #D0C9B1);
-	color: transparent;
-	background-clip: text;
+  color: var(--yellow-1);
 }
 
 .signupbuttontext {
-    font-family: var(--font-zalando);
+    font-family: var(--font-roboto);
     letter-spacing: 2px;
-    font-weight: 200;
+    font-weight: 600;
     width:100%;
 }
 
 #alreadyHaveAccount {
     color:#949393;
-    font-family: var(--font-zalando);
+    font-family: var(--font-roboto);
     margin-right: 10px;
     font-weight: 100;
     font-size:15px;
@@ -193,7 +192,7 @@
 #login {
     text-decoration: none;
     color:white;
-    font-family: var(--font-zalando);
+    font-family: var(--font-roboto);
 }
 
 .alertmodal {
@@ -213,7 +212,9 @@
   color: white;
   padding: 30px 40px;
   border-radius: 20px;
-  box-shadow: rgba(255,255,255,.2) 0px 4px 21px 5px;
+  background-color: var(--surface-2);
+  border: 1px solid var(--border);
+  box-shadow: 0 24px 60px -24px rgba(0, 0, 0, 0.9);
   width: 400px;
   height: 200px;
 }

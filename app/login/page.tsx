@@ -49,15 +49,14 @@ function LoginContainer({
 
   return (
     <motion.div
-      initial={{ x: 100, opacity: 0 }}
-      animate={{ x: 0, opacity: 1 }}
-      transition={{ type: "spring", stiffness: 50, delay: 0.2, duration: 1 }}
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
       id={styles.logincontainer}
     >
       <h1 id={styles.loginheader}>
         <span className={styles.secondarytextGradient}>Log In</span>
       </h1>
-      <p id={styles.welcomeText}>Welcome back</p>
       <hr id={styles.horizontalrule} />
       <form onSubmit={login}>
         <label className={styles.inputLabel}>Email</label>
@@ -105,7 +104,7 @@ export default function LoginPage() {
   const [errorModalOpen, setErrorModalOpen] = useState(false);
   return (
     <div>
-      <Header delay={0.5} duration={0.5} />
+      <Header delay={0} duration={0.25} />
       <RobotPic />
       <LoginContainer setErrorModalOpen={setErrorModalOpen} />
       <ErrorModal open={errorModalOpen} setOpen={setErrorModalOpen} />

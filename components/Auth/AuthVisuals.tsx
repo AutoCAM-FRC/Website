@@ -55,16 +55,17 @@ export function Alert({
 export function RobotPic() {
   return (
     <motion.div
-      initial={{ x: -100, opacity: 0 }}
-      animate={{ x: 0, opacity: 1 }}
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
       id={styles.robotpic}
-      transition={{ type: "spring", stiffness: 50, delay: 0.2, duration: 1 }}
+      transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
     >
       <Image
         src="/auth/Robot2025.png"
         alt="robot pic"
         width={2000}
         height={2000}
+        priority
         id={styles.robotimage}
       />
       <span id={styles.label}>Flatline &apos;25</span>

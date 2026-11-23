@@ -60,9 +60,9 @@ function ResetPasswordContainer({
 
   return (
     <motion.div
-      initial={{ x: 100, opacity: 0 }}
-      animate={{ x: 0, opacity: 1 }}
-      transition={{ type: "spring", stiffness: 50, delay: 0.2, duration: 1 }}
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
       id={styles.resetcontainer}
     >
       <h1 id={styles.resetheader}>
@@ -123,7 +123,7 @@ export default function ResetPasswordPage() {
   const [errorModalOpen, setErrorModalOpen] = useState(false);
   return (
     <div>
-      <Header delay={0.5} duration={0.5} />
+      <Header delay={0} duration={0.25} />
       <RobotPic />
       <Suspense fallback={null}>
         <ResetPasswordContainer setErrorModalOpen={setErrorModalOpen} />
