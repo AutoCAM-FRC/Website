@@ -1,12 +1,13 @@
 "use client";
 
+import { NoTeam } from "@/components/ui/NoTeam";
 import PageSkeleton from "@/components/PageSkeleton/PageSkeleton";
 import { motion, AnimatePresence } from "framer-motion";
 import styles from "./drafts.module.css";
 import { useState, useEffect } from "react";
 import { useDashboardEvents } from "@/app/dashboard/dashboardTeam";
-import { PrimaryButton, SecondaryButton } from "@/components/Buttons/Buttons";
-import Image from "next/image";
+import { GhostButton, PrimaryButton, SecondaryButton } from "@/components/Buttons/Buttons";
+import { Badge, Card, CardGrid, EmptyState, Page } from "@/components/ui/ui";
 import { useRouter } from "next/navigation";
 import { Draft, PendingCategory } from "@/app/types";
 
@@ -72,96 +73,56 @@ function DraftCard({
 
   return (
     <motion.div
+      layout
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: 8 }}
       transition={{ delay, duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
-      className={styles.draftCard}
     >
-      <div className={styles.cardHeader}>
-        <span className={`${styles.draftType} ${draft.type === "part" ? styles.typePart : styles.typeBoxTube}`}>
-          {draft.type === "part" ? "Part" : "Box Tube"}
-        </span>
-        <span className={styles.draftDate}>
-          {formatRelativeTime(new Date(draft.updated_at))}
-        </span>
-      </div>
+      <Card className={styles.draftCard}>
+        <div className={styles.cardHeader}>
+          <Badge accent={draft.type === "part"}>
+            {draft.type === "part" ? "Part" : "Box tube"}
+          </Badge>
+          <span className={styles.draftDate}>
+            {formatRelativeTime(new Date(draft.updated_at))}
+          </span>
+        </div>
 
-      <h3 className={styles.draftName}>
-        {draft.name || "Untitled Draft"}
-      </h3>
+        <h3 className={styles.draftName}>{draft.name || "Untitled draft"}</h3>
 
-      <div className={styles.draftMeta}>
-        {draft.epic && <span>Epic: {draft.epic}</span>}
-        {draft.ticket && <span>Ticket: {draft.ticket}</span>}
-        {draft.quantity && <span>Qty: {draft.quantity}</span>}
-      </div>
+        <div className={`${styles.draftMeta} num`}>
+          {draft.epic && <span>{draft.epic}</span>}
+          {draft.ticket && <span>{draft.ticket}</span>}
+          {draft.quantity ? <span>&times;{draft.quantity}</span> : null}
+        </div>
 
-      <div className={styles.progressContainer}>
         <div
-          className={styles.progressBar}
-          style={{ width: `${completeness}%` }}
-        />
-      </div>
-      <span className={styles.progressText}>{completeness}% complete</span>
-
-      {missingFields.length > 0 && (
-        <div className={styles.missingFields}>
-          <span className={styles.missingLabel}>Missing:</span>
-          {missingFields.map((field) => (
-            <span key={field} className={styles.missingTag}>{field}</span>
-          ))}
-        </div>
-      )}
-
-      <div className={styles.cardActions}>
-        <SecondaryButton onClick={onResume} disabled={isDeleting}>
-          <span className="textGradient">Resume</span>
-        </SecondaryButton>
-        <button
-          type="button"
-          className={styles.deleteButton}
-          onClick={onDelete}
-          disabled={isDeleting}
+          className={styles.progressContainer}
+          role="progressbar"
+          aria-valuenow={completeness}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-label="Draft completeness"
         >
-          <Image
-            src="/dashboard/remove.svg"
-            alt="Delete"
-            width={16}
-            height={16}
-          />
-        </button>
-      </div>
-    </motion.div>
-  );
-}
-
-function NoTeamCard() {
-  const router = useRouter();
-  return (
-    <div className={styles.noTeamContainer}>
-      <motion.div
-        initial={{ opacity: 0, y: 8 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.3 }}
-        className={styles.noTeamCard}
-      >
-        <h2>No Team Found</h2>
-        <p>You need to be part of a team to view drafts.</p>
-        <div className={styles.noTeamButtons}>
-          <PrimaryButton
-            onClick={() => router.push("/dashboard/settings/newteam")}
-          >
-            <span className="textGradient">Create a Team</span>
-          </PrimaryButton>
-          <SecondaryButton
-            onClick={() => router.push("/dashboard/settings/jointeam")}
-          >
-            <span className="textGradient">Join a Team</span>
-          </SecondaryButton>
+          <div className={styles.progressBar} style={{ width: `${completeness}%` }} />
         </div>
-      </motion.div>
-    </div>
+        <p className={styles.progressText}>
+          {missingFields.length > 0
+            ? `Missing ${missingFields.join(", ").toLowerCase()}`
+            : "Ready to upload"}
+        </p>
+
+        <div className={styles.cardActions}>
+          <SecondaryButton onClick={onResume} disabled={isDeleting}>
+            Resume
+          </SecondaryButton>
+          <GhostButton onClick={onDelete} disabled={isDeleting}>
+            Delete
+          </GhostButton>
+        </div>
+      </Card>
+    </motion.div>
   );
 }
 
@@ -224,33 +185,30 @@ export default function DraftsPage() {
   }
 
   if (!team && teamsLoaded) {
-    return <NoTeamCard />;
+    return <NoTeam />;
   }
-  if (!team) return <PageSkeleton />;
+  if (!team || isLoading) return <PageSkeleton />;
 
   return (
-    <div className={styles.container}>
-      <div className={styles.header}>
-        <h1>Drafts</h1>
-        {drafts.length > 0 && (
-          <span className={styles.count}>{drafts.length} draft{drafts.length !== 1 ? "s" : ""}</span>
-        )}
-      </div>
-
-      {isLoading ? (
-        <div className={styles.loadingContainer}>
-          <span className={styles.loadingSpinner} />
-        </div>
-      ) : drafts.length === 0 ? (
-        <div className={styles.emptyState}>
-          <p>No drafts yet</p>
+    <Page
+      title="Drafts"
+      actions={
+        drafts.length > 0 ? (
           <PrimaryButton onClick={() => router.push("/dashboard/upload")}>
             New upload
           </PrimaryButton>
-        </div>
+        ) : undefined
+      }
+    >
+      {drafts.length === 0 ? (
+        <EmptyState title="No drafts yet">
+          <PrimaryButton onClick={() => router.push("/dashboard/upload")}>
+            New upload
+          </PrimaryButton>
+        </EmptyState>
       ) : (
-        <AnimatePresence mode="popLayout">
-          <div className={styles.draftsList}>
+        <CardGrid>
+          <AnimatePresence mode="popLayout">
             {drafts.map((draft, index) => (
               <DraftCard
                 key={draft.id}
@@ -261,9 +219,9 @@ export default function DraftsPage() {
                 isDeleting={deletingIds.has(draft.id)}
               />
             ))}
-          </div>
-        </AnimatePresence>
+          </AnimatePresence>
+        </CardGrid>
       )}
-    </div>
+    </Page>
   );
 }

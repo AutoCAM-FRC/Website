@@ -6,18 +6,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { Users, Wrench, Zap } from "lucide-react";
 import HeroBackground from "@/components/HeroBackground/HeroBackground";
-import localFont from "next/font/local";
-import { Roboto } from "next/font/google";
 
-const zalando = localFont({
-  src: "../public/index/ZalandoSansExpanded-VariableFont_wght.ttf",
-  variable: "--font-zalando",
-});
-const roboto = Roboto({
-  subsets: ["latin"],
-  variable: "--font-roboto",
-  display: "swap",
-});
 
 function DashboardPreview() {
   return (
@@ -36,10 +25,7 @@ function DashboardPreview() {
 
 export default function Home() {
   return (
-    <div
-      className={zalando.variable + " " + roboto.variable}
-      id={styles.container}
-    >
+    <div id={styles.container}>
       <HeroBackground />
 
       <Header />

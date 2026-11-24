@@ -1,9 +1,9 @@
 #container {
   width: 100%;
   height: auto;
-  background-color: rgba(217,217,217, .19);
-  border: 1px solid #9A9A9A;
-  border-radius: 10px;
+  background-color: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
   position: relative;
   display: flex;
 }
@@ -13,7 +13,7 @@
   position: absolute;
   top: 0;
   left: 130px;
-  background-color: #636363;
+  background-color: var(--border-strong);
 }
 .sidebarLogo {
   width: 20px;
@@ -22,10 +22,11 @@
   margin-left: 11px;
 }
 #container > div > div {
-  height : 50px;
-  color: white;
-  font-family: var(--font-roboto);
-  font-size: 18px;
+  height : 44px;
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: var(--fs-body);
+  font-weight: 500;
   display: flex;
   align-items: center;
   width: 130px;
@@ -42,7 +43,7 @@
   width: 1px;
   height: 100%;
   margin-right: 10px;
-  background-color: #636363;
+  background-color: var(--border-strong);
 }
 .machineContainer, .toolsContainer {
   width: 100%;
@@ -52,8 +53,8 @@
   border-radius: 10px;
   height: 50px;
   margin: 10px 5px;
-  border: 1px solid #9A9A9A;
-  transition: all .3s;
+  border: 1px solid var(--border-strong);
+  transition: border-color var(--dur-fast) var(--ease-out);
 }
 .machineContainer > input, .toolsContainer > input {
   background-color: rgba(0,0,0,0);
@@ -66,7 +67,7 @@
   border-radius: 10px 0px 0px 10px;
 }
 #toolInput {
-  outline: 1px solid #9A9A9A;
+  outline: 1px solid var(--muted);
   transition: all .2s;
 }
 
@@ -81,6 +82,8 @@
   z-index: 10;
 }
 #inputsContainer {
+  padding-top: 40px;
+  box-sizing: border-box;
   width: calc(100% - 141px);
   height: 100%;
   top: 0;
@@ -96,11 +99,13 @@
   z-index: 10;
   justify-content: center;
   align-items: center;
-  background-color: var(--yellow-1);
+  background-color: var(--surface-3);
+  border: 1px solid var(--border-strong);
   border-radius: 5px;
   cursor: pointer;
 }
 .addIcon {
+  filter: invert(1);
   width: 14px;
   height: 14px;
 }
@@ -131,7 +136,7 @@
   border-radius: 999px;
   border: 1px solid rgba(255, 255, 255, 0.2);
   background: rgba(0, 0, 0, 0.35);
-  font-family: var(--font-roboto);
+  font-family: var(--font-ui);
   font-size: 12px;
   color: rgba(255, 255, 255, 0.7);
   white-space: nowrap;
@@ -170,7 +175,7 @@
 
 .boxTubeMaterialTitle {
   font-size: 13px;
-  font-family: var(--font-roboto);
+  font-family: var(--font-ui);
   color: rgba(255, 255, 255, 0.9);
   font-weight: 600;
 }
@@ -178,7 +183,7 @@
 .boxTubeMaterialSubtitle {
   font-size: 12px;
   color: rgba(255, 255, 255, 0.55);
-  font-family: var(--font-roboto);
+  font-family: var(--font-ui);
 }
 
 .boxTubeMaterialSelect {
@@ -188,7 +193,7 @@
   border: 1px solid rgba(255, 255, 255, 0.16);
   background: #0b0f14;
   color: white;
-  font-family: var(--font-roboto);
+  font-family: var(--font-ui);
   font-size: 13px;
 }
 
@@ -210,7 +215,7 @@
   letter-spacing: 0.6px;
   text-transform: uppercase;
   color: rgba(255, 255, 255, 0.5);
-  font-family: var(--font-roboto);
+  font-family: var(--font-ui);
   white-space: nowrap;
 }
 
@@ -228,7 +233,7 @@
   border: none;
   background: transparent;
   color: rgba(255, 255, 255, 0.7);
-  font-family: var(--font-roboto);
+  font-family: var(--font-ui);
   font-size: 11px;
   padding: 4px 8px;
   border-radius: 999px;
@@ -254,7 +259,7 @@
   align-items: center;
   justify-items:space-between;
   position: relative;
-  box-shadow: 1px 0px 0 #9A9A9A;
+  box-shadow: 1px 0px 0 var(--muted);
 
 }
 .materialDropdownSelected, .machineDropdownSelected { 
@@ -282,8 +287,8 @@
   justify-content: space-between;
   flex-direction: column;
   gap: -1px;
-  background-color: #292929;
-  border: 1px solid #9A9A9A;
+  background-color: var(--surface-3);
+  border: 1px solid var(--muted);
   z-index: 10;
   min-width: 100%;
   left: 50%;
@@ -322,7 +327,7 @@
   width: 16px;
   height: 16px;
   border-radius: 4px;
-  border: 1px solid #9A9A9A; /* unchecked color */
+  border: 1px solid var(--muted); /* unchecked color */
   background: var(--yellow-1);
   transition: all 0.15s ease;
   display: flex;
@@ -332,14 +337,14 @@
 .sectionLabel {
   display: inline-block;
   margin-bottom: 5px;
-  font-family: var(--font-roboto);
-  font-size: 18px;
-  font-weight: 400;
+  font-family: var(--font-ui);
+  font-size: var(--fs-section);
+  font-weight: 600;
   color: white;
 }
 
 .checkbox input:checked + .checkboxBox {
-  background-color: #9A9A9A;
+  background-color: var(--muted);
 }
 .checkbox input:checked + .checkboxBox > img {
   opacity: 1;
@@ -357,9 +362,9 @@
   position: relative;
   z-index: 5;
   color: white;
-  font-family: var(--font-roboto);
+  font-family: var(--font-ui);
   font-size: 15px;
-  font-weight: 300;
+  font-weight: 400;
   padding-left: 10px;
   overflow: hidden;
 }
@@ -371,7 +376,7 @@
   justify-content: center;
   gap: 6px;
   color: rgba(255,255,255,.8);
-  font-family: var(--font-roboto);
+  font-family: var(--font-ui);
   font-size: 12px;
 }
 .toolDefaultLabel {
@@ -389,7 +394,7 @@
   right: 10px;
   cursor: pointer;
   transition: all .2s;
-  background-color: #292929;
+  background-color: var(--surface-3);
 }
 .editIcon {
   width: 20px;
@@ -399,7 +404,7 @@
   right: 38px;
   cursor: pointer;
   transition: all .2s;
-  background-color: #292929;
+  background-color: var(--surface-3);
   opacity: 0.7;
 }
 .editIcon:hover {
@@ -412,10 +417,10 @@
   display: flex;
   align-items: center;
   height: 35px;
-  box-shadow: 0 -1px 0 #9A9A9A;
+  box-shadow: 0 -1px 0 var(--muted);
   width: 100%;
   padding-right: 5px;
-  font-family: var(--font-roboto);
+  font-family: var(--font-ui);
   font-size: 15px;
   font-weight: 500;
   transition: all .2s;
@@ -438,7 +443,7 @@
   font-weight: 400;
   font-size: 12px;
   padding: 5px; 
-  border: 1px solid #9A9A9A;
+  border: 1px solid var(--muted);
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -470,7 +475,7 @@
 .loadingSpinner {
   width: 20px;
   height: 20px;
-  border: 2px solid #4F4F4F;
+  border: 2px solid var(--border-strong);
   border-top-color: var(--yellow-1);
   border-radius: 50%;
   animation: spin 0.8s linear infinite;
@@ -482,7 +487,7 @@
   align-items: center;
   justify-content: center;
   color: rgba(255,255,255,.6);
-  font-family: var(--font-roboto);
+  font-family: var(--font-ui);
   font-size: 15px;
   font-weight: 400;
   text-align: center;

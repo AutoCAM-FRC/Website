@@ -1,26 +1,10 @@
-.wrap {
-  position: absolute;
-  top: 0;
-  left: var(--sidebar-width, 300px);
-  width: calc(100vw - var(--sidebar-width, 300px));
-  padding: 24px;
-  box-sizing: border-box;
-  transition: left 0.3s var(--ease-out), width 0.3s var(--ease-out);
-}
-
 .title {
   width: 160px;
-  height: 28px;
-  margin-bottom: 22px;
-}
-
-.grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
-  gap: 15px;
+  height: 32px;
+  margin-bottom: var(--space-5);
 }
 
 .card {
-  height: 220px;
-  border-radius: 10px;
+  height: 200px;
+  border-radius: var(--radius-card);
 }

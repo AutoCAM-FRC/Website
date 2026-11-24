@@ -1,10 +1,6 @@
 .container {
-  position: absolute;
-  left: var(--sidebar-width, 300px);
-  width: calc(100vw - var(--sidebar-width, 300px));
   min-height: calc(100vh - 100px);
   padding: 30px 40px;
-  transition: left 0.3s var(--ease-out), width 0.3s var(--ease-out);
 }
 
 .header {
@@ -16,7 +12,7 @@
 
 .header h1 {
   color: white;
-  font-family: var(--font-roboto);
+  font-family: var(--font-ui);
   font-size: 28px;
   font-weight: 500;
   margin: 0;
@@ -37,7 +33,7 @@
   border: 1px solid transparent;
   background: transparent;
   color: #a3a3a3;
-  font-family: var(--font-roboto);
+  font-family: var(--font-ui);
   font-size: 14px;
   font-weight: 500;
   cursor: pointer;
@@ -55,7 +51,7 @@
 }
 
 .formContainer {
-  max-width: 600px;
+  max-width: 560px;
   display: flex;
   flex-direction: column;
   gap: 20px;
@@ -67,7 +63,7 @@
   border-radius: 8px;
   padding: 12px 16px;
   color: #ff6b6b;
-  font-family: var(--font-roboto);
+  font-family: var(--font-ui);
   font-size: 14px;
 }
 
@@ -78,32 +74,34 @@
 }
 
 .inputGroup label {
-  color: white;
-  font-family: var(--font-roboto);
+  color: var(--text-strong);
+  font-family: var(--font-ui);
   font-size: 14px;
   font-weight: 500;
 }
 
 .required {
-  color: #ff6b6b;
+  color: var(--danger);
 }
 
 .inputGroup input,
 .inputGroup select {
-  padding: 12px 16px;
-  border-radius: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  background: rgba(255, 255, 255, 0.05);
-  color: white;
-  font-family: var(--font-roboto);
-  font-size: 14px;
+  height: var(--control-h);
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-control);
+  border: 1px solid var(--border-strong);
+  background: var(--surface-1);
+  color: var(--text-strong);
+  font-family: var(--font-ui);
+  font-size: var(--fs-body);
   outline: none;
-  transition: border-color 0.2s ease;
+  transition: border-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
 }
 
 .inputGroup input:focus,
 .inputGroup select:focus {
-  border-color: rgba(208, 201, 177, 0.6);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(219, 200, 38, 0.18);
 }
 
 .inputGroup input::placeholder {
@@ -132,7 +130,7 @@
 
 .categorySection > label {
   color: white;
-  font-family: var(--font-roboto);
+  font-family: var(--font-ui);
   font-size: 14px;
   font-weight: 500;
 }
@@ -144,13 +142,14 @@
 
 .categorySelector select {
   flex: 1;
-  padding: 12px 16px;
-  border-radius: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  background: rgba(255, 255, 255, 0.05);
-  color: white;
-  font-family: var(--font-roboto);
-  font-size: 14px;
+  height: var(--control-h);
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-control);
+  border: 1px solid var(--border-strong);
+  background: var(--surface-1);
+  color: var(--text-strong);
+  font-family: var(--font-ui);
+  font-size: var(--fs-body);
   outline: none;
 }
 
@@ -159,20 +158,22 @@
 }
 
 .newCategoryButton {
-  padding: 12px 20px;
-  border-radius: 8px;
-  border: 1px solid rgba(208, 201, 177, 0.4);
-  background: transparent;
-  color: #D0C9B1;
-  font-family: var(--font-roboto);
-  font-size: 14px;
+  height: var(--control-h);
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-control);
+  border: 1px solid var(--border-strong);
+  background: var(--surface-3);
+  color: var(--text-strong);
+  font-family: var(--font-ui);
+  font-size: var(--fs-body);
+  font-weight: 500;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: background-color var(--dur-fast) var(--ease-out);
   white-space: nowrap;
 }
 
 .newCategoryButton:hover {
-  background: rgba(208, 201, 177, 0.1);
+  background: #262626;
 }
 
 .newCategoryForm {
@@ -183,13 +184,14 @@
 .newCategoryForm select,
 .newCategoryForm input {
   flex: 1;
-  padding: 12px 16px;
-  border-radius: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  background: rgba(255, 255, 255, 0.05);
-  color: white;
-  font-family: var(--font-roboto);
-  font-size: 14px;
+  height: var(--control-h);
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-control);
+  border: 1px solid var(--border-strong);
+  background: var(--surface-1);
+  color: var(--text-strong);
+  font-family: var(--font-ui);
+  font-size: var(--fs-body);
   outline: none;
 }
 
@@ -198,19 +200,20 @@
 }
 
 .cancelButton {
-  padding: 12px 20px;
-  border-radius: 8px;
-  border: 1px solid rgba(255, 80, 80, 0.4);
+  height: var(--control-h);
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-control);
+  border: 1px solid rgba(240, 96, 90, 0.4);
   background: transparent;
-  color: #ff6b6b;
-  font-family: var(--font-roboto);
-  font-size: 14px;
+  color: var(--danger);
+  font-family: var(--font-ui);
+  font-size: var(--fs-body);
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: background-color var(--dur-fast) var(--ease-out);
 }
 
 .cancelButton:hover {
-  background: rgba(255, 80, 80, 0.1);
+  background: rgba(240, 96, 90, 0.1);
 }
 
 .fileSection {
@@ -221,7 +224,7 @@
 
 .fileSection > label {
   color: white;
-  font-family: var(--font-roboto);
+  font-family: var(--font-ui);
   font-size: 14px;
   font-weight: 500;
 }
@@ -265,20 +268,20 @@
 
 .dropZoneContent p {
   color: rgba(255, 255, 255, 0.7);
-  font-family: var(--font-roboto);
+  font-family: var(--font-ui);
   font-size: 14px;
   margin: 0;
 }
 
 .fileTypes {
   color: #aeb6bf;
-  font-family: var(--font-roboto);
+  font-family: var(--font-ui);
   font-size: 12px;
 }
 
 .fileError {
   color: #ff6b6b;
-  font-family: var(--font-roboto);
+  font-family: var(--font-ui);
   font-size: 12px;
   margin-top: 4px;
 }
@@ -291,7 +294,7 @@
 
 .fileName {
   color: #D0C9B1;
-  font-family: var(--font-roboto);
+  font-family: var(--font-ui);
   font-size: 14px;
   word-break: break-all;
 }
@@ -302,7 +305,7 @@
   border: 1px solid rgba(255, 80, 80, 0.4);
   background: transparent;
   color: #ff6b6b;
-  font-family: var(--font-roboto);
+  font-family: var(--font-ui);
   font-size: 12px;
   cursor: pointer;
   transition: all 0.2s ease;
@@ -318,13 +321,13 @@
 
 .saving {
   color: #aeb6bf;
-  font-family: var(--font-roboto);
+  font-family: var(--font-ui);
   font-size: 12px;
 }
 
 .saved {
   color: rgba(208, 201, 177, 0.7);
-  font-family: var(--font-roboto);
+  font-family: var(--font-ui);
   font-size: 12px;
 }
 
@@ -340,15 +343,11 @@
 
 /* Loading */
 .loadingContainer {
-  position: absolute;
-  left: var(--sidebar-width, 300px);
-  width: calc(100vw - var(--sidebar-width, 300px));
-  height: 100vh;
   display: flex;
   justify-content: center;
   align-items: center;
-  transition: left 0.3s ease, width 0.3s ease;
-}
+
+  min-height: 60vh;}
 
 .loadingSpinner {
   width: 40px;
@@ -367,15 +366,11 @@
 
 /* No team card */
 .noTeamContainer {
-  position: absolute;
-  left: var(--sidebar-width, 300px);
-  width: calc(100vw - var(--sidebar-width, 300px));
-  height: 100vh;
   display: flex;
   justify-content: center;
   align-items: center;
-  transition: left 0.3s ease, width 0.3s ease;
-}
+
+  min-height: 60vh;}
 
 .noTeamCard {
   background: black;
@@ -388,14 +383,14 @@
 
 .noTeamCard h2 {
   color: white;
-  font-family: var(--font-roboto);
+  font-family: var(--font-ui);
   font-size: 20px;
   margin: 0 0 10px;
 }
 
 .noTeamCard p {
   color: rgba(255, 255, 255, 0.6);
-  font-family: var(--font-roboto);
+  font-family: var(--font-ui);
   font-size: 14px;
   margin: 0 0 20px;
 }

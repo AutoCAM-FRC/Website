@@ -3,11 +3,11 @@
   left: var(--sidebar-width, 220px);
   height: calc(100vh - 55px);
   top: 55px;
-  background-color: rgb(15,15,15);
+  background-color: var(--surface-1);
   padding-top: 8px;
   width: 160px;
   transition: left 0.3s ease;
-  border-right: 1px solid #2a2a2a;
+  border-right: 1px solid var(--border);
 }
 .header {
   position: fixed;
@@ -16,17 +16,17 @@
   width: calc(100vw - var(--sidebar-width, 220px));
   height: 55px;
   padding-top: 16px;
-  background-color: black;
+  background-color: var(--bg);
   z-index: 100;
   transition: left 0.3s ease, width 0.3s ease;
-  border-bottom: 1px solid #2a2a2a;
+  border-bottom: 1px solid var(--border);
 }
 .header h1 {
   color: white;
   padding-left: 10px;
-  font-family: var(--font-roboto);
-  font-size: 20px;
-  font-weight: 500;
+  font-family: var(--font-ui);
+  font-size: var(--fs-section);
+  font-weight: 600;
   margin-bottom: 0px;
 }
 .header hr {
@@ -51,7 +51,7 @@
   cursor: pointer;
 }
 .sidebar > div:hover {
-  background-color: rgba(255,255,255,.15);
+  background-color: rgba(255,255,255,.06);
 }
 .sidebar > hr {
   margin: 4px 0px;
@@ -69,6 +69,7 @@
 }
 
 .selectedYellow {
+  display: none;
   position: absolute;
   left: 2px;
   width: 5px;

@@ -1,7 +1,7 @@
 .newteamContainer > hr{ 
   opacity: 1;
   width: 100%;
-  border: .25px solid #636363;
+  border: .25px solid var(--border-strong);
 }
 .newteamContainer > h1{
   font-size: 35px;
@@ -13,7 +13,7 @@
 }
 .newteamContainer > form > label {
   color: white;
-  font-family: var(--font-roboto);
+  font-family: var(--font-ui);
   margin-bottom: 5px;
   font-size: 18px;
 }
@@ -42,7 +42,7 @@
 
 .teamNameSection > label {
   color: white;
-  font-family: var(--font-roboto);
+  font-family: var(--font-ui);
   margin-bottom: 5px;
   font-size: 18px;
 }

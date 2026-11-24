@@ -1,6 +1,6 @@
 .container {
-    background: linear-gradient(180deg, #0c0b0a 0%, #0f0e0c 100%);
-    border: 1px solid #23211f;
+    background: linear-gradient(180deg, var(--surface-2) 0%, var(--surface-2) 100%);
+    border: 1px solid var(--border);
     padding: 10px 20px;
     border-radius: 14px;
     /* position: relative; */
@@ -11,8 +11,8 @@
 }
 
 .cardWrapper {
-  background-color: #14120f;
-  border: 1px solid #2b2621;
+  background-color: var(--bg);
+  border: 1px solid var(--border);
   border-radius: 10px;
 }
 
@@ -38,11 +38,11 @@
   display: flex;
   justify-content: center;
   align-items: center;
-  border: 1px solid #2b2621;
+  border: 1px solid var(--border);
   padding: 5px 10px;
   border-radius: 10px;
-  background-color: #14120f;
-  font-family: var(--font-roboto);
+  background-color: var(--bg);
+  font-family: var(--font-ui);
   font-size: 14px;
   font-weight: 400;
   transition: background-color .2s;
@@ -57,7 +57,7 @@
   color:#979797;
   min-height: 100px;
   border-radius: 2px;
-  font-family: var(--font-roboto);
+  font-family: var(--font-ui);
   font-size: 15px;
   font-weight: 500;
   position: relative;
@@ -98,7 +98,7 @@
 .emptyPlatePlaceholder {
   margin: 12px 10px 0;
   padding: 16px 12px;
-  border: 1.5px dashed rgba(205, 180, 37, 0.25);
+  border: 1.5px dashed var(--border-strong);
   border-radius: 10px;
   color: rgba(205, 195, 175, 0.7);
   text-align: center;
@@ -112,9 +112,9 @@
 }
 .card {
   color:#cfc8bd;
-  background-color: #14120f;
+  background-color: var(--bg);
   border-radius: 10px;
-  font-family: var(--font-roboto);
+  font-family: var(--font-ui);
   font-size: 15px;
   font-weight: 500;
 }
@@ -129,7 +129,7 @@
   gap: 8px;
   flex-wrap: wrap;
   padding: 6px 10px 4px;
-  font-family: var(--font-roboto);
+  font-family: var(--font-ui);
   font-size: 12px;
   color: #cfc8bd;
 }
@@ -142,11 +142,11 @@
 .plateMetaInput {
   width: 80px;
   padding: 4px 6px;
-  background: #0b0a09;
-  border: 1px solid #2b2621;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
   border-radius: 6px;
   color: white;
-  font-family: var(--font-roboto);
+  font-family: var(--font-ui);
   font-size: 12px;
 }
 
@@ -169,7 +169,7 @@
   right: 8px;
   background: transparent;
   color: #ffffff;
-  border: 0px solid #3d3d3d;
+  border: 0px solid var(--border-strong);
   border-radius: 6px;
   /* padding: 4px; */
   cursor: pointer;
@@ -191,9 +191,9 @@
   border-bottom: 1px solid #3a3228;
   color:#f0ede7;
   padding: 0px 10px;
-  font-family: var(--font-roboto);
+  font-family: var(--font-ui);
   font-size: 15px;
-  font-weight: 300;
+  font-weight: 400;
   letter-spacing: 1px;
 }
 
@@ -210,7 +210,7 @@
   height: 22px;
   width: 22px;
   background-color: #e8dfcc;
-  color:#1a1612;
+  color:#17150b;
   display: flex;
   justify-content: center;
   align-items: center;
@@ -229,9 +229,9 @@
   color:#f0ede7;
   display: flex;
   align-items: center;
-  font-family: var(--font-roboto);
+  font-family: var(--font-ui);
   font-size: 15px;
-  font-weight: 300;
+  font-weight: 400;
   letter-spacing: 1px;
   padding-left: 30px;
   box-shadow: 0px 1px 0px #3a3228;
@@ -267,7 +267,7 @@
 }
 .jobId {
   color:white;
-  font-family: var(--font-roboto);
+  font-family: var(--font-ui);
   font-weight: 500;
   margin-left: 15px;
 }
@@ -276,7 +276,7 @@
   align-items: center;
   margin-left: 30px;
   color:white;
-  font-family: var(--font-roboto);
+  font-family: var(--font-ui);
   font-weight: 400;
 }
 .jobStatusSkeleton {
@@ -286,7 +286,7 @@
   position: relative;
   overflow: hidden;
   background: #1b1916;
-  border: 1px solid #2b2621;
+  border: 1px solid var(--border);
   border-radius: 10px;
 }
 .skeletonBlock::after {
@@ -337,8 +337,8 @@
   display: flex;
   justify-content: center;
   align-items: center;
-  background-color: #0b0a09;
-  font-family: var(--font-roboto);
+  background-color: var(--surface-2);
+  font-family: var(--font-ui);
   border: 1px dashed #4a4136;
   position: relative;
 }
@@ -370,7 +370,7 @@
   justify-content:center;
   background-color: #1b1916;
   border-radius: 5px;
-  border: 1px solid rgba(205, 180, 37, 0.35);
+  border: 1px solid var(--border-strong);
 }
 .trashButton {
   border: 0;
@@ -392,10 +392,10 @@
   padding: 8px 12px;
   margin: 10px 15px 0px 15px;
   border-radius: 6px;
-  border: 1px solid rgba(255, 200, 120, 0.25);
+  border: 1px solid var(--border-strong);
   background: rgba(255, 0, 0, 0.08);
   color: rgba(255, 255, 255, 0.9);
-  font-family: var(--font-roboto);
+  font-family: var(--font-ui);
   font-size: 13px;
 }
 
@@ -434,7 +434,7 @@
   padding: 8px 12px;
   border-radius: 12px;
   white-space: nowrap;
-  font-family: var(--font-roboto);
+  font-family: var(--font-ui);
   font-size: 12px;
   line-height: 1.2;
   opacity: 0;
@@ -585,7 +585,7 @@
   justify-content: space-between;
   padding: 14px 16px;
   border-bottom: 1px solid var(--bs-border-color);
-  font-family: var(--font-roboto);
+  font-family: var(--font-ui);
   color: white;
 }
 
@@ -613,8 +613,8 @@
 }
 
 .camModalScreenshot {
-  background: #0b0a09;
-  border: 1px solid #2b2621;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
   border-radius: 10px;
   overflow: hidden;
   display: flex;
@@ -634,13 +634,13 @@
 .camModalPlaceholder {
   padding: 18px;
   color: rgba(205, 195, 175, 0.7);
-  font-family: var(--font-roboto);
+  font-family: var(--font-ui);
   font-size: 14px;
 }
 
 .camModalMetaCard {
-  background: #0b0a09;
-  border: 1px solid #2b2621;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
   border-radius: 10px;
   padding: 10px 12px;
   display: flex;
@@ -653,7 +653,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  font-family: var(--font-roboto);
+  font-family: var(--font-ui);
   font-size: 13px;
   color: #f0ede7;
 }
@@ -681,10 +681,10 @@
   width: 90px;
   padding: 6px 8px;
   background: #0f0d0b;
-  border: 1px solid #2b2621;
+  border: 1px solid var(--border);
   border-radius: 8px;
   color: white;
-  font-family: var(--font-roboto);
+  font-family: var(--font-ui);
   font-size: 13px;
 }
 
@@ -723,8 +723,8 @@
 }
 
 .camModalToolGroup {
-  background: #0b0a09;
-  border: 1px solid #2b2621;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
   border-radius: 10px;
   padding: 10px;
   display: flex;
@@ -743,7 +743,7 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
-  font-family: var(--font-roboto);
+  font-family: var(--font-ui);
   color: #f0ede7;
   font-size: 14px;
 }
@@ -757,7 +757,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-family: var(--font-roboto);
+  font-family: var(--font-ui);
   font-size: 12px;
   color: #cfc8bd;
   cursor: pointer;
@@ -780,7 +780,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  font-family: var(--font-roboto);
+  font-family: var(--font-ui);
   font-size: 14px;
   color: white;
 }
@@ -813,11 +813,11 @@
 .machineOption {
   text-align: left;
   padding: 10px 12px;
-  background-color: #0b0a09;
-  border: 1px solid #2b2621;
+  background-color: var(--surface-2);
+  border: 1px solid var(--border);
   border-radius: 10px;
   color: white;
-  font-family: var(--font-roboto);
+  font-family: var(--font-ui);
   font-size: 14px;
   transition:
     background-color 140ms ease,
@@ -847,18 +847,18 @@
 
 .camModalLabel {
   color: rgba(205, 195, 175, 0.7);
-  font-family: var(--font-roboto);
+  font-family: var(--font-ui);
   font-size: 13px;
   font-weight: 500;
 }
 
 .camModalSelect {
   padding: 10px 12px;
-  background-color: #0b0a09;
-  border: 1px solid #2b2621;
+  background-color: var(--surface-2);
+  border: 1px solid var(--border);
   border-radius: 8px;
   color: white;
-  font-family: var(--font-roboto);
+  font-family: var(--font-ui);
   font-size: 14px;
 }
 
@@ -871,7 +871,7 @@
   margin-top: 6px;
   padding: 0 16px 12px;
   color: #f87171;
-  font-family: var(--font-roboto);
+  font-family: var(--font-ui);
   font-size: 13px;
 }
 
@@ -889,7 +889,7 @@
   flex-direction: column;
   gap: 2px;
   color: rgba(205, 195, 175, 0.7);
-  font-family: var(--font-roboto);
+  font-family: var(--font-ui);
   font-size: 13px;
 }
 
@@ -905,7 +905,7 @@
   border: 1px solid #3a3228;
   border-radius: 8px;
   color: #cfc8bd;
-  font-family: var(--font-roboto);
+  font-family: var(--font-ui);
   font-size: 14px;
 }
 
@@ -919,7 +919,7 @@
   background: rgba(230, 221, 94, 0.12);
   border-radius: 8px;
   color: var(--yellow-1);
-  font-family: var(--font-roboto);
+  font-family: var(--font-ui);
   font-size: 14px;
 }
 

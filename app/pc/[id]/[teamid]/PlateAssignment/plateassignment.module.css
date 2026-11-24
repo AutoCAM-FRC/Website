@@ -1,6 +1,6 @@
 .container {
-    background: linear-gradient(180deg, #0c0b0a 0%, #0f0e0c 100%);
-    border: 1px solid #23211f;
+    background: linear-gradient(180deg, var(--surface-2) 0%, var(--surface-2) 100%);
+    border: 1px solid var(--border);
     padding: 10px;
     border-radius: 14px;
     position: relative;
@@ -16,12 +16,12 @@
     }
 }
 .title {
-    font-size: 22px;
+    font-size: var(--fs-section);
     margin-top: 5px;
     margin-left: 2px;
-    font-weight: 500;
-    font-family: var(--font-roboto);
-    color: #e2e7ed;
+    font-weight: 600;
+    font-family: var(--font-ui);
+    color: var(--text-strong);
     letter-spacing: 0.2px;
 }
 .cardsContainer {
@@ -42,13 +42,13 @@
   align-items: center;
   flex-direction: row;
   height: 40px;
-  background-color: #14120f;
-  border: 1px solid #2b2621;
+  background-color: var(--bg);
+  border: 1px solid var(--border);
   color:#e6edf3;
   padding: 0px 10px;
-  font-family: var(--font-roboto);
+  font-family: var(--font-ui);
   font-size: 15px;
-  font-weight: 300;
+  font-weight: 400;
   letter-spacing: 1px;
 }
 
@@ -65,7 +65,7 @@
   height: 22px;
   width: 22px;
   background-color: #e8dfcc;
-  color:#1a1612;
+  color:#17150b;
   display: flex;
   justify-content: center;
   align-items: center;
@@ -76,8 +76,8 @@
 .cardBody {
   display: flex;
   flex-direction: column;
-  background-color: #14120f;
-  border: 1px solid #2b2621;
+  background-color: var(--bg);
+  border: 1px solid var(--border);
   border-top: 0px;
 }
 .cardBody > div { 
@@ -85,20 +85,20 @@
   color:#e6edf3;
   display: flex;
   align-items: center;
-  font-family: var(--font-roboto);
+  font-family: var(--font-ui);
   font-size: 15px;
-  font-weight: 300;
+  font-weight: 400;
   letter-spacing: 1px;
   padding-left: 30px;
-  box-shadow: 0px 1px 0px #2b2621;
+  box-shadow: 0px 1px 0px var(--border);
 }
 .cardBodyQuantity {
   position: absolute;
   right: 10px;
   height: 22px;
   width: 22px;
-  background-color: #14120f;
-  border: 1px solid #2b2621;
+  background-color: var(--bg);
+  border: 1px solid var(--border);
   color:#d0d7de;
   display: flex;
   justify-content: center;
@@ -114,7 +114,7 @@
   bottom: 10px;
   left: 10px;
   right: 10px;
-  border: 2px dashed rgba(205, 180, 37, 0.22);
+  border: 2px dashed var(--border-strong);
   border-radius: 10px;
   pointer-events: none;
   z-index: 0;
@@ -129,11 +129,11 @@
   border-radius: 999px;
   /* background-color: rgba(25, 25, 25, 0.7); */
   /* border: 1px solid rgba(255, 255, 255, 0.2); */
-  color: rgba(225, 210, 170, 0.8);
-  font-family: var(--font-roboto);
+  color: var(--muted);
+  font-family: var(--font-ui);
   font-size: 12px;
   letter-spacing: 1px;
-  text-transform: uppercase;
+  
   pointer-events: none;
   z-index: 2;
 }
@@ -143,8 +143,8 @@
   align-items: center;
   gap: 12px;
   height: 40px;
-  background-color: #181614;
-  border: 1px solid #3a332b;
+  background-color: var(--surface-1);
+  border: 1px solid var(--border-strong);
   padding: 0 10px;
   overflow: hidden;
 }
@@ -153,7 +153,7 @@
   flex: 1;
   height: 12px;
   border-radius: 4px;
-  background: linear-gradient(90deg, #2a2622 0%, #3a332b 50%, #2a2622 100%);
+  background: linear-gradient(90deg, var(--border) 0%, var(--border-strong) 50%, var(--border) 100%);
   background-size: 200% 100%;
   animation: skeletonShimmer 1.2s ease-in-out infinite;
 }
@@ -162,7 +162,7 @@
   width: 26px;
   height: 12px;
   border-radius: 4px;
-  background: linear-gradient(90deg, #2a2622 0%, #3a332b 50%, #2a2622 100%);
+  background: linear-gradient(90deg, var(--border) 0%, var(--border-strong) 50%, var(--border) 100%);
   background-size: 200% 100%;
   animation: skeletonShimmer 1.2s ease-in-out infinite;
 }

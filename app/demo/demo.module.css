@@ -1,4 +1,4 @@
-.page { min-height:100vh; background:#000; color:#e8ece9; font-family:var(--font-roboto),system-ui,sans-serif; }
+.page { min-height:100vh; background:#000; color:#e8ece9; font-family:var(--font-ui),system-ui,sans-serif; }
 .header { display:flex; align-items:center; gap:24px; justify-content:space-between; padding:20px max(24px,calc((100vw - 1180px)/2)); border-bottom:1px solid #2a2a2a; background:#141414; }
 .page a { color:#e6dd5e; text-underline-offset:4px; }
 .brand { color:#f3f4ef!important; font-size:23px; font-weight:700; text-decoration:none; white-space:nowrap; }.brand span { color:#a3a3a3; font-weight:400; }

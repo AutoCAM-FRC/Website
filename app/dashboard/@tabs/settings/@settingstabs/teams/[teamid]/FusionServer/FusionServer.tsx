@@ -1,5 +1,6 @@
 "use client";
 
+import { SecondaryButton } from "@/components/Buttons/Buttons";
 import styles from "./fusionserver.module.css";
 import { ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
@@ -156,16 +157,7 @@ export default function FusionServerPage() {
   return (
     <div className={styles.fusionserverpage}>
       <h1>Fusion Server</h1>
-      <div id={styles.addFusionServer} onClick={() => setModalOpen(true)}>
-        <Image
-          src="/settings/teams/Plus.svg"
-          width={2000}
-          height={2000}
-          alt="logo"
-          onClick={() => setModalOpen(true)}
-          className={styles.addIcon}
-        />
-      </div>
+      <SecondaryButton id={styles.addFusionServer} onClick={() => setModalOpen(true)}>Add server</SecondaryButton>
       <div>
         <div id={styles.fusionServerList}>
           {isLoading ? (

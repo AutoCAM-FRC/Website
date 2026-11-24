@@ -108,7 +108,7 @@
   height: 32px;
   width: 100%;
   color: #FFFFFF;
-  font-family: var(--font-roboto);
+  font-family: var(--font-ui);
   font-size: 14px;
   font-weight: 300;
   min-width: 0;
@@ -164,7 +164,7 @@
 .sidebarSearchSectionHeader {
   padding: 8px 10px 6px;
   color: #8C8C8C;
-  font-family: var(--font-roboto);
+  font-family: var(--font-ui);
   font-size: 11px;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -192,7 +192,7 @@
 
 .sidebarSearchResultTitle {
   color: #E3E3E3;
-  font-family: var(--font-roboto);
+  font-family: var(--font-ui);
   font-size: 13px;
   font-weight: 500;
   white-space: nowrap;
@@ -202,7 +202,7 @@
 
 .sidebarSearchResultMeta {
   color: #8C8C8C;
-  font-family: var(--font-roboto);
+  font-family: var(--font-ui);
   font-size: 11px;
   white-space: nowrap;
   overflow: hidden;
@@ -215,7 +215,7 @@
   color: #B3B3B3;
   border-radius: 999px;
   padding: 4px 8px;
-  font-family: var(--font-roboto);
+  font-family: var(--font-ui);
   font-size: 11px;
   cursor: pointer;
   white-space: nowrap;
@@ -229,7 +229,7 @@
 .sidebarSearchEmpty {
   padding: 10px;
   color: #8C8C8C;
-  font-family: var(--font-roboto);
+  font-family: var(--font-ui);
   font-size: 12px;
 }
 
@@ -253,7 +253,7 @@
 }
 
 #teamdropdown > span {
-  font-family: var(--font-roboto);
+  font-family: var(--font-ui);
   font-size: 14px;
   font-weight: 300;
   width: calc(100% - 22px);
@@ -281,7 +281,7 @@
   display: flex;
   flex-direction: column;
   color: #A1A1A1;
-  font-family: var(--font-roboto);
+  font-family: var(--font-ui);
   font-size: 14px;
   font-weight: 300;
   padding: 4px 0px;
@@ -432,7 +432,7 @@
 #profileinfo {
   display: flex;
   flex-direction: column;
-  font-family: var(--font-roboto);
+  font-family: var(--font-ui);
   white-space: nowrap;
   overflow: hidden;
 }
@@ -520,7 +520,7 @@
 }
 
 .verificationModalTitle {
-  font-family: var(--font-roboto);
+  font-family: var(--font-ui);
   font-size: 16px;
   font-weight: 600;
   color: #f0f0f0;
@@ -549,7 +549,7 @@
 
 .verificationModalText {
   margin: 0;
-  font-family: var(--font-roboto);
+  font-family: var(--font-ui);
   font-size: 14px;
   color: #cfcfcf;
   line-height: 1.45;
@@ -569,7 +569,7 @@
 
 .verificationModalPrimary,
 .verificationModalSecondary {
-  font-family: var(--font-roboto);
+  font-family: var(--font-ui);
   font-size: 13px;
   font-weight: 600;
   border-radius: 10px;
@@ -624,7 +624,7 @@
 
 .warningText {
   color: #ccc;
-  font-family: var(--font-roboto);
+  font-family: var(--font-ui);
   font-size: 13px;
 }
 
@@ -632,7 +632,7 @@
   background: none;
   border: none;
   color: #ff7b72;
-  font-family: var(--font-roboto);
+  font-family: var(--font-ui);
   font-size: 13px;
   font-weight: 500;
   cursor: pointer;
@@ -684,4 +684,86 @@
   border-radius: 8px;
   min-width: 14px;
   text-align: center;
+}
+
+/* ---- Design system pass: shell surfaces, nav, controls ---- */
+.sidebar {
+  background-color: var(--surface-1);
+  border-right: 1px solid var(--border);
+  border-radius: 0;
+  transition: width 0.3s var(--ease-out);
+}
+
+.sidebarItem {
+  color: var(--muted);
+  font-size: var(--fs-body);
+  font-weight: 500;
+  border-radius: var(--radius-control);
+  transition: color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out);
+}
+
+.sidebarItem:hover {
+  background-color: rgba(255, 255, 255, 0.05);
+  color: var(--text-strong);
+}
+
+.selectedYellow {
+  display: none;
+}
+
+.selectedHighlight {
+  background-color: var(--surface-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+}
+
+#sidebarDivider {
+  border-color: var(--border);
+}
+
+#logout:hover {
+  color: var(--danger);
+}
+
+#teamdropdown,
+.sidebarSearchInput,
+#teamdropdownMenu,
+.sidebarSearchResults {
+  background-color: var(--bg);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+}
+
+#teamdropdown > span,
+#teamdropdownMenu {
+  font-weight: 400;
+  color: var(--text);
+}
+
+.sidebarSearchInput > input {
+  font-weight: 400;
+}
+
+.teamdropdownItem:hover,
+.sidebarSearchResultRow:hover {
+  background-color: rgba(255, 255, 255, 0.06);
+}
+
+#profileContainer {
+  background-color: var(--surface-2);
+  border: 1px solid var(--border);
+}
+
+#email {
+  color: var(--muted);
+  font-size: var(--fs-meta);
+}
+
+#username {
+  font-size: var(--fs-secondary);
+}
+
+.main {
+  background: var(--bg);
+  transition: margin-left 0.3s var(--ease-out);
 }

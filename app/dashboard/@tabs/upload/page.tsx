@@ -1,5 +1,7 @@
 "use client";
 
+import { NoTeam } from "@/components/ui/NoTeam";
+import { Page } from "@/components/ui/ui";
 import PageSkeleton from "@/components/PageSkeleton/PageSkeleton";
 import { motion, AnimatePresence } from "framer-motion";
 import styles from "./upload.module.css";
@@ -14,35 +16,6 @@ type UploadTab = "part" | "box_tube";
 
 const STEP_FILE_ERROR = "Only STEP (.step, .stp) files are supported";
 const STEP_FILE_REGEX = /\.st(ep|p)$/i;
-
-function NoTeamCard() {
-  const router = useRouter();
-  return (
-    <div className={styles.noTeamContainer}>
-      <motion.div
-        initial={{ opacity: 0, scale: 0.9 }}
-        animate={{ opacity: 1, scale: 1 }}
-        transition={{ duration: 0.3 }}
-        className={styles.noTeamCard}
-      >
-        <h2>No Team Found</h2>
-        <p>You need to be part of a team to upload parts.</p>
-        <div className={styles.noTeamButtons}>
-          <PrimaryButton
-            onClick={() => router.push("/dashboard/settings/newteam")}
-          >
-            <span className="textGradient">Create a Team</span>
-          </PrimaryButton>
-          <SecondaryButton
-            onClick={() => router.push("/dashboard/settings/jointeam")}
-          >
-            <span className="textGradient">Join a Team</span>
-          </SecondaryButton>
-        </div>
-      </motion.div>
-    </div>
-  );
-}
 
 function formatRelativeTime(date: Date): string {
   const now = new Date();
@@ -525,24 +498,22 @@ function UploadPageContent() {
   }
 
   if (!team && teamsLoaded) {
-    return <NoTeamCard />;
+    return <NoTeam />;
   }
   if (!team) return <PageSkeleton />;
 
   if (isLoading) {
-    return (
-      <div className={styles.loadingContainer}>
-        <span className={styles.loadingSpinner} />
-      </div>
-    );
+    return <PageSkeleton />;
   }
 
   return (
-    <div className={styles.container}>
-      <div className={styles.header}>
-        <h1>Upload</h1>
-        <div className={styles.tabs}>
+    <Page
+      title="Upload"
+      actions={
+        <div className={styles.tabs} role="tablist" aria-label="Upload type">
           <button
+            role="tab"
+            aria-selected={activeTab === "part"}
             className={`${styles.tab} ${activeTab === "part" ? styles.active : ""}`}
             onClick={() => setActiveTab("part")}
             type="button"
@@ -550,15 +521,17 @@ function UploadPageContent() {
             Part
           </button>
           <button
+            role="tab"
+            aria-selected={activeTab === "box_tube"}
             className={`${styles.tab} ${activeTab === "box_tube" ? styles.active : ""}`}
             onClick={() => setActiveTab("box_tube")}
             type="button"
           >
-            Box Tube
+            Box tube
           </button>
         </div>
-      </div>
-
+      }
+    >
       <AnimatePresence mode="wait">
         <motion.div
           key={activeTab}
@@ -730,26 +703,22 @@ function UploadPageContent() {
 
           <div className={styles.actions}>
             <SecondaryButton onClick={() => saveDraft()} disabled={isSaving}>
-              <span className="textGradient">Save as Draft</span>
+              Save as Draft
             </SecondaryButton>
             <PrimaryButton onClick={handleSubmit} disabled={isSubmitting || (tutorialSample && tutorialUploadDone)}>
-              <span className="textGradient">
-                {isSubmitting ? "Uploading..." : "Upload"}
-              </span>
+              {isSubmitting ? "Uploading..." : "Upload"}
             </PrimaryButton>
           </div>
         </motion.div>
       </AnimatePresence>
-    </div>
+    </Page>
   );
 }
 
 export default function UploadPage() {
   return (
     <Suspense fallback={
-      <div className={styles.loadingContainer}>
-        <span className={styles.loadingSpinner} />
-      </div>
+      <PageSkeleton />
     }>
       <UploadPageContent />
     </Suspense>

@@ -1,15 +1,14 @@
 "use client";
+import { NoTeam } from "@/components/ui/NoTeam";
 import PageSkeleton from "@/components/PageSkeleton/PageSkeleton";
 import { demoFetch } from '@/lib/demo/client';
 
-import { motion } from "framer-motion";
 import styles from "./boxtubes.module.css";
 import { BoxTube, Material } from "@/app/types";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
 import { useDashboardEvents } from "@/app/dashboard/dashboardTeam";
-import { PrimaryButton, SecondaryButton } from "@/components/Buttons/Buttons";
-import { ConditionalMarquee } from "./ConditionalMarquee";
+import { DangerButton, PrimaryButton, SecondaryButton } from "@/components/Buttons/Buttons";
+import { Badge, Card, CardGrid, EmptyState, Page } from "@/components/ui/ui";
 import Image from "next/image";
 import { BoxTubeCamModal } from "./BoxTubeCamModal";
 import { tubeJobStatus, hasDownloadableResult, resultError, type TubeJobStatus } from "@/lib/jobResult";
@@ -76,7 +75,6 @@ function getMaterialNameById(
 
 function BoxTubeCard({
   boxtube,
-  delay,
   onRequestCam,
   requesting,
   jobError,
@@ -85,7 +83,6 @@ function BoxTubeCard({
   downloading,
 }: {
   boxtube: BoxTubeWithStatus;
-  delay: number;
   onRequestCam: (boxtube: BoxTubeWithStatus) => void;
   requesting: boolean;
   jobError?: string;
@@ -97,120 +94,42 @@ function BoxTubeCard({
   const pendingWithQueue =
     boxtube.status === "pending" && boxtube.queuePosition != null;
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 8 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ delay, duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
-      className={styles.boxtubecard}
-    >
-      <div id={styles.boxtubecardheader}>
-        <ConditionalMarquee text={boxtube.name} />
+    <Card className={styles.btCard}>
+      <div className={styles.btHead}>
+        <h2 className={styles.btName} title={boxtube.name}>
+          {boxtube.name}
+        </h2>
+        <span className={`${styles.btQty} num`}>&times;{boxtube.quantity}</span>
       </div>
-      <div id={styles.boxtubecardinfo}>
-        <ConditionalMarquee
-          id={styles.boxtubecardepic}
-          text={`Epic: ${boxtube.epic ?? ""}`}
-        />
-        <p id={styles.boxtubecardquantity}>Quantity: {boxtube.quantity}</p>
-        {boxtube.status === "completed" &&
-        boxtube.machiningTimeSeconds != null ? (
-          <p className={styles.boxtubeMachiningTime}>
-            Machining time: {formatMachiningTime(boxtube.machiningTimeSeconds)}
-          </p>
-        ) : null}
-      </div>
-      <div id={styles.boxtubecardactions}>
+      <p className={styles.btMeta}>{boxtube.epic ?? ""}</p>
+      {boxtube.status === "completed" && boxtube.machiningTimeSeconds != null ? (
+        <p className={styles.btMeta}>
+          Machining time{" "}
+          <span className="num">{formatMachiningTime(boxtube.machiningTimeSeconds)}</span>
+        </p>
+      ) : null}
+      <div className={styles.btActions}>
         {boxtube.status === "completed" ? (
-          <div id={styles.boxtubecardcompletedactions}>
-            <PrimaryButton
-              id={styles.downloadboxtubebutton}
-              disabled={downloading || !downloadReady}
-              onClick={() => onDownload?.(boxtube)}
-            >
-              <span className="textGradient">
-                <Image
-                  src="/dashboard/download.svg"
-                  alt="download"
-                  width={16}
-                  height={16}
-                />{" "}
-                Download
-              </span>
-            </PrimaryButton>
-            <div id={styles.removeboxtubebutton}>
-              <Image
-                src="/dashboard/remove.svg"
-                alt="remove"
-                width={2000}
-                height={2000}
-                id={styles.removeicon}
-              />
-            </div>
-          </div>
+          <PrimaryButton
+            disabled={downloading || !downloadReady}
+            onClick={() => onDownload?.(boxtube)}
+          >
+            <Image src="/dashboard/download.svg" alt="" width={16} height={16} />
+            Download
+          </PrimaryButton>
         ) : boxtube.status === "in progress" ? (
-          <div className={styles.boxtubecardcamdisabled}>
-            <span className={styles.ellipsis1}>.</span>
-            <span className={styles.ellipsis2}>.</span>
-            <span className={styles.ellipsis3}>.</span>
-          </div>
+          <Badge accent>Running CAM</Badge>
         ) : pendingWithQueue ? (
-          <SecondaryButton id={styles.requestcambutton} disabled>
-            <span className="textGradient">
-              In queue: {boxtube.queuePosition}
-            </span>
-          </SecondaryButton>
+          <Badge>In queue &middot; {boxtube.queuePosition}</Badge>
         ) : jobError ? (
-          <button
-            className={styles.errorButton}
-            onClick={onShowError}
-            type="button"
-          >
-            <span className={styles.errorDot} />
-            View Error
-          </button>
+          <DangerButton onClick={onShowError}>View error</DangerButton>
         ) : (
-          <SecondaryButton
-            id={styles.requestcambutton}
-            disabled={requesting}
-            onClick={() => onRequestCam(boxtube)}
-          >
-            <span className="textGradient">CAM</span>
-            {requesting ? (
-              <span className={styles.requestingDots}>...</span>
-            ) : null}
+          <SecondaryButton disabled={requesting} onClick={() => onRequestCam(boxtube)}>
+            {requesting ? "Starting\u2026" : "Run CAM"}
           </SecondaryButton>
         )}
       </div>
-    </motion.div>
-  );
-}
-
-function NoTeamCard() {
-  const router = useRouter();
-  return (
-    <div className={styles.noTeamContainer}>
-      <motion.div
-        initial={{ opacity: 0, y: 8 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.3 }}
-        className={styles.noTeamCard}
-      >
-        <h2>No Team Found</h2>
-        <p>You need to be part of a team to view box tubes.</p>
-        <div className={styles.noTeamButtons}>
-          <PrimaryButton
-            onClick={() => router.push("/dashboard/settings/newteam")}
-          >
-            <span className="textGradient">Create a Team</span>
-          </PrimaryButton>
-          <SecondaryButton
-            onClick={() => router.push("/dashboard/settings/jointeam")}
-          >
-            <span className="textGradient">Join a Team</span>
-          </SecondaryButton>
-        </div>
-      </motion.div>
-    </div>
+    </Card>
   );
 }
 
@@ -763,26 +682,23 @@ export default function Boxtubes() {
 
   // Show no team card if user has no team
   if (!team && teamsLoaded) {
-    return <NoTeamCard />;
+    return <NoTeam />;
   }
   if (!team) return <PageSkeleton />;
 
+  if (isLoading) return <PageSkeleton />;
+
   return (
-    <>
-      {isLoading ? (
-        <div id={styles.loadingContainer}>
-          <span id={styles.loadingSpinner} />
-        </div>
-      ) : boxtubes.length === 0 ? (
-        <p id={styles.noboxes}>No box tubes yet</p>
+    <Page title="Box Tubes">
+      {boxtubes.length === 0 ? (
+        <EmptyState title="No box tubes yet" />
       ) : (
         <>
-          <div className={styles.boxtubeslist}>
-            {boxtubes.map((boxtube, index) => (
+          <CardGrid className="page-enter">
+            {boxtubes.map((boxtube) => (
               <BoxTubeCard
                 key={boxtube.id}
                 boxtube={boxtube}
-                delay={Math.min(index, 8) * 0.04}
                 onRequestCam={openCamModal}
                 requesting={Boolean(requestingJob[boxtube.id])}
                 jobError={boxtube.error ?? jobErrors[boxtube.id]}
@@ -800,7 +716,7 @@ export default function Boxtubes() {
                 downloading={Boolean(downloading[boxtube.id])}
               />
             ))}
-          </div>
+          </CardGrid>
           <BoxTubeCamModal
             open={camModalOpen}
             loading={camModalBusy}
@@ -868,6 +784,6 @@ export default function Boxtubes() {
           ) : null}
         </>
       )}
-    </>
+    </Page>
   );
 }

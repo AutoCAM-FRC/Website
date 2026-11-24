@@ -1,6 +1,6 @@
 .container {
-    background: linear-gradient(180deg, #0c0b0a 0%, #0f0e0c 100%);
-    border: 1px solid #23211f;
+    background: linear-gradient(180deg, var(--surface-2) 0%, var(--surface-2) 100%);
+    border: 1px solid var(--border);
     padding: 10px;
     border-radius: 14px;
     position: relative;
@@ -17,12 +17,12 @@
     }
 }
 .title {
-    font-size: 22px;
+    font-size: var(--fs-section);
     margin-top: 5px;
     margin-left: 2px;
-    font-weight: 500;
-    font-family: var(--font-roboto);
-    color: #e2e7ed;
+    font-weight: 600;
+    font-family: var(--font-ui);
+    color: var(--text-strong);
     letter-spacing: 0.2px;
 }
 .addButton {
@@ -35,17 +35,17 @@
     border-radius: 10px;
     justify-content: center;
     align-items: center;
-    border: 1px solid rgba(205, 180, 37, 0.35);
-    background: rgba(205, 180, 37, 0.08);
+    border: 1px solid var(--border-strong);
+    background: transparent;
     transition: background-color .2s, border-color .2s, box-shadow .2s;
-    box-shadow: 0 10px 18px -16px rgba(205, 180, 37, 0.5);
+    box-shadow: none;
 }
 .addButton:hover {
-    background-color: rgba(205, 180, 37, 0.16);
-    border-color: rgba(205, 180, 37, 0.6);
+    background-color: var(--surface-3);
+    border-color: var(--border-strong);
 }
 .addButton:active {
-    background-color: rgba(205, 180, 37, 0.08);
+    background-color: transparent;
 }
 .addIcon {
     height: 13px;
@@ -66,7 +66,7 @@
 .plateHeader hr {
     flex: 1;
     border: 0;
-    border-top: 1px solid rgba(205, 180, 37, 0.2);
+    border-top: 1px solid var(--border-strong);
 }
 .plateWidth {
     width: 25%;
@@ -83,7 +83,7 @@
     text-align: right;
     float: right;
     color: rgba(226,233,240,.84);
-    font-family: var(--font-roboto);
+    font-family: var(--font-ui);
     font-weight: 500;
     letter-spacing: 1px;
     padding-right: 10px;
@@ -94,17 +94,17 @@
     float:right;
     outline: none;
     border-radius: 10px;
-    background-color:#0b0a09;
-    border: 1px #2b2621 solid;
+    background-color:var(--surface-2);
+    border: 1px var(--border) solid;
     height: 33px;
-    color:#eef2f6;
+    color:var(--text-strong);
     text-align: right;
     padding-right: 5px;
     transition: border-color .2s ease, box-shadow .2s ease;
 }
 .plateWidth > input:focus, .plateHeight > input:focus, .plateTrueDepth> input:focus {
-    border-color: rgba(205, 180, 37, 0.7);
-    box-shadow: 0 0 0 2px rgba(205, 180, 37, 0.12);
+    border-color: var(--border-strong);
+    box-shadow: none;
 }
 .platesList{
     display: flex;
@@ -118,9 +118,9 @@
     padding: 10px;
     position: absolute;
     right: 10px;
-    background-color: #14120f;
+    background-color: var(--bg);
     border-radius: 10px;
-    border: 1px solid rgba(205, 180, 37, 0.2);
+    border: 1px solid var(--border-strong);
 }
 .deletePlate {
     width: 30px;
@@ -141,14 +141,14 @@
     border: 1px solid transparent;
 }
 .saving {
-    color: #f1e7a2;
-    border-color: rgba(205, 180, 37, 0.45);
-    background: rgba(205, 180, 37, 0.08);
+    color: var(--text-strong);
+    border-color: var(--border-strong);
+    background: transparent;
 }
 .saved {
-    color: rgba(225, 210, 132, 0.9);
-    border-color: rgba(205, 180, 37, 0.25);
-    background: rgba(205, 180, 37, 0.04);
+    color: var(--muted);
+    border-color: var(--border-strong);
+    background: transparent;
 }
 .error {
     color: rgba(255, 140, 140, 0.95);

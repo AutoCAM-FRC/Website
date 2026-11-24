@@ -32,7 +32,7 @@
 }
 
 #loginbutton {
-  font-family: var(--font-roboto);
+  font-family: var(--font-ui);
   position: absolute;
   z-index: 5;
   width: 150px;
@@ -41,7 +41,7 @@
 }
 
 #signupbutton {
-  font-family: var(--font-roboto);
+  font-family: var(--font-ui);
   position: absolute;
   z-index: 5;
   width: 150px;
@@ -137,7 +137,7 @@
 }
 
 .aboutDescription {
-  font-family: var(--font-roboto);
+  font-family: var(--font-ui);
   font-size: 1.1em;
   line-height: 1.8;
   color: #b0b0b0;
@@ -159,7 +159,7 @@
   border: 1px solid rgba(255,255,255,0.1);
   border-radius: 30px;
   padding: 12px 24px;
-  font-family: var(--font-roboto);
+  font-family: var(--font-ui);
   font-size: 0.95em;
   color: #d0d0d0;
   transition: border-color 0.2s ease, background-color 0.2s ease;
@@ -209,7 +209,7 @@
   border-radius: 10px;
   background: var(--yellow-2, #DBC826);
   color: #17150b;
-  font-family: var(--font-roboto);
+  font-family: var(--font-ui);
   font-weight: 600;
   font-size: 16px;
   text-decoration: none;
@@ -289,7 +289,7 @@
 }
 
 .teamRole {
-  font-family: var(--font-roboto);
+  font-family: var(--font-ui);
   font-size: 1em;
   color: #E6DD5E;
   margin-bottom: 20px;
@@ -311,7 +311,7 @@
 }
 
 .teamContributions li {
-  font-family: var(--font-roboto);
+  font-family: var(--font-ui);
   font-size: 0.95em;
   color: #a0a0a0;
   line-height: 1.6;
@@ -338,7 +338,7 @@
 }
 
 #footer p {
-  font-family: var(--font-roboto);
+  font-family: var(--font-ui);
   font-size: 0.9em;
   color: #666;
   margin: 0;

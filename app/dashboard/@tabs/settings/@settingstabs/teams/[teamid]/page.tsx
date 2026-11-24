@@ -1,5 +1,6 @@
 "use client";
 
+import { DangerButton } from "@/components/Buttons/Buttons";
 import styles from "./team.module.css";
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
@@ -358,23 +359,11 @@ export default function TeamSettingsPage() {
       )}
 
       <motion.div className={styles.teamActions} {...getNextSectionMotion()}>
-        <motion.button
-          className={styles.leaveTeamButton}
-          onClick={handleLeaveClick}
-          whileHover={{ scale: 1.02 }}
-          whileTap={{ scale: 0.98 }}
-        >
-          Leave Team
-        </motion.button>
+        <DangerButton onClick={handleLeaveClick}>Leave team</DangerButton>
         {isOwner && (
-          <motion.button
-            className={styles.deleteTeamButton}
-            onClick={() => setShowDeleteModal(true)}
-            whileHover={{ scale: 1.02 }}
-            whileTap={{ scale: 0.98 }}
-          >
-            Delete Team
-          </motion.button>
+          <DangerButton onClick={() => setShowDeleteModal(true)}>
+            Delete team
+          </DangerButton>
         )}
       </motion.div>
       {leaveError && <p className={styles.leaveError}>{leaveError}</p>}

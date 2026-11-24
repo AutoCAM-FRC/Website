@@ -9,7 +9,7 @@
   border: 1px solid var(--border-strong);
   border-radius: 20px;
   padding: 7px 14px;
-  font: 12px var(--font-roboto), sans-serif;
+  font: 12px var(--font-ui), sans-serif;
   box-shadow: 0 8px 24px -8px rgba(0, 0, 0, 0.8);
   max-width: calc(100vw - 24px);
   text-align: center;
@@ -58,7 +58,7 @@
   box-shadow: 0 24px 60px -20px rgba(0, 0, 0, 0.9);
   padding: 20px 22px 22px;
   color: #e8eee9;
-  font: 15px/1.55 var(--font-roboto), sans-serif;
+  font: 15px/1.55 var(--font-ui), sans-serif;
   animation: cardIn 220ms var(--ease-out) both;
 }
 
@@ -116,7 +116,7 @@
   border: 1px solid var(--border-strong);
   background: var(--surface-3);
   color: var(--text-strong);
-  font: 600 14px var(--font-roboto), sans-serif;
+  font: 600 14px var(--font-ui), sans-serif;
   transition:
     background-color 160ms var(--ease-out),
     transform 120ms var(--ease-out);
@@ -241,7 +241,7 @@
   background: rgba(48, 55, 46, 0.88);
   color: #f2f5ed;
   box-shadow: 0 10px 24px rgba(0, 0, 0, 0.35);
-  font: 13px/1.4 var(--font-roboto), sans-serif;
+  font: 13px/1.4 var(--font-ui), sans-serif;
   animation: dragLesson 3.6s ease-in-out infinite;
 }
 

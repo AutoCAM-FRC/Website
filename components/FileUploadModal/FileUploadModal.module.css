@@ -34,7 +34,7 @@
 
 .header h2 {
   color: white;
-  font-family: var(--font-roboto);
+  font-family: var(--font-ui);
   font-size: 20px;
   font-weight: 500;
   margin: 0;
@@ -70,8 +70,8 @@
 
 .inputGroup label {
   display: block;
-  color: #a1a1a1;
-  font-family: var(--font-roboto);
+  color: var(--muted);
+  font-family: var(--font-ui);
   font-size: 14px;
   font-weight: 500;
   margin-bottom: 8px;
@@ -84,7 +84,7 @@
   border: 1px solid #333;
   border-radius: 8px;
   color: white;
-  font-family: var(--font-roboto);
+  font-family: var(--font-ui);
   font-size: 15px;
   transition: border-color 0.2s;
   box-sizing: border-box;
@@ -96,7 +96,7 @@
 }
 
 .textInput::placeholder {
-  color: #aeb6bf;
+  color: var(--muted);
 }
 
 .dropZone {
@@ -126,12 +126,12 @@
 }
 
 .dropZoneContent {
-  color: #aeb6bf;
+  color: var(--muted);
 }
 
 .dropZoneContent p {
   margin: 12px 0 0 0;
-  font-family: var(--font-roboto);
+  font-family: var(--font-ui);
   font-size: 14px;
   line-height: 1.5;
 }
@@ -165,7 +165,7 @@
 .fileName {
   flex: 1;
   color: white;
-  font-family: var(--font-roboto);
+  font-family: var(--font-ui);
   font-size: 14px;
   text-align: left;
   overflow: hidden;
@@ -191,7 +191,7 @@
 
 .error {
   color: #f87171;
-  font-family: var(--font-roboto);
+  font-family: var(--font-ui);
   font-size: 13px;
   margin: 16px 0 0 0;
 }
@@ -210,8 +210,8 @@
   background: none;
   border: 1px solid #444;
   border-radius: 8px;
-  color: #a1a1a1;
-  font-family: var(--font-roboto);
+  color: var(--muted);
+  font-family: var(--font-ui);
   font-size: 14px;
   font-weight: 500;
   cursor: pointer;

@@ -74,7 +74,7 @@ export default function PresetsSection({ presets, unit, onChange }: PresetsSecti
             color: "#a1a1a1",
             cursor: "pointer",
             fontSize: "13px",
-            fontFamily: "var(--font-roboto)",
+            fontFamily: "var(--font-ui)",
           }}
         >
           Add Preset

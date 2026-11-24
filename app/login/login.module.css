@@ -4,7 +4,7 @@
     width: 150px;
     text-align: center;
     height: 50px;
-    font-family: var(--font-roboto);
+    font-family: var(--font-ui);
     padding:5px 15px;
     color: #A87A17;
     font-weight: 500;
@@ -53,7 +53,7 @@
     word-spacing: -0.2em;
 }
 #welcomeText {
-    font-family: var(--font-roboto);
+    font-family: var(--font-ui);
     line-height: 2px;
     color:#949393;
 }
@@ -65,7 +65,7 @@
     z-index: 10;
 }
 .inputLabel {
-    font-family: var(--font-roboto);
+    font-family: var(--font-ui);
     font-weight: 200;
     font-size: 15px;
     margin-bottom:5px;
@@ -74,7 +74,7 @@
 }
 
 .input {
-    font-family: var(--font-roboto);
+    font-family: var(--font-ui);
     background-color: black;
     padding:10px;
     border: 1px solid var(--border-strong);
@@ -106,7 +106,7 @@
 }
 
 .loginbuttontext {
-    font-family: var(--font-roboto);
+    font-family: var(--font-ui);
     letter-spacing: 2px;
     font-weight: 600;
     width:100%;
@@ -114,7 +114,7 @@
 
 #alreadyHaveAccount {
     color:#949393;
-    font-family: var(--font-roboto);
+    font-family: var(--font-ui);
     margin-right: 10px;
     font-weight: 100;
     font-size:13px;
@@ -123,5 +123,5 @@
     text-decoration: none;
     color:white;
     font-size:13px;
-    font-family: var(--font-roboto);
+    font-family: var(--font-ui);
 }

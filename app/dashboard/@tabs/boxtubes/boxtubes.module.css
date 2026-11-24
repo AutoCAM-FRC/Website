@@ -1,81 +1,10 @@
-#noboxes {
-    text-align: center;
-    display: flex;
-    width: calc(100vw - var(--sidebar-width, 300px));
-    height: 100vh;
-    position: absolute;
-    top: 0px;
-    left: var(--sidebar-width, 300px);
-    z-index: 1;
-    justify-content: center;
-    align-items: center;
-    color: #949393;
-    transition: left 0.3s ease, width 0.3s ease;
-}
 
 
-.boxtubeslist {
-  position: absolute;
-  left: var(--sidebar-width, 300px);
-  width: calc(100vw - var(--sidebar-width, 300px));
-  padding: 24px;
-  box-sizing: border-box;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
-  gap: 16px;
-  align-content: start;
-  transition: left 0.3s var(--ease-out), width 0.3s var(--ease-out);
-}
 
-.boxtubecard {
-  min-height: 170px;
-  background-color: var(--surface-2);
-  position: relative;
-  border-radius: 12px;
-  border: 1px solid var(--border);
-  padding-top: 14px;
-  transition: border-color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-base) var(--ease-out);
-}
 
-.boxtubecard:hover {
-  border-color: var(--border-strong);
-  background-color: var(--surface-3);
-  box-shadow: 0 8px 24px -12px rgba(0, 0, 0, 0.8);
-}
 
-#boxtubecardheader {
-  display: flex;
-  width: 100%;
-  justify-content: center;
-  gap:10px;
-  padding:0px 10%;
-  margin-top:0;
-  font-family: var(--font-roboto);
-  color:white;
-  font-size:25px;
-  font-weight:500;
-  text-align: center;
-  letter-spacing: 1px;
-}
 
-#boxtubecardinfo {
-  display: flex;
-  padding: 0px 18%;
-  flex-direction: column;
-  font-family: var(--font-zalando);
-  color:#949393;
-  justify-content: center;
-}
 
-#boxtubecardepic {
-  text-align: center;
-  /* height: 15px; */
-  text-wrap: nowrap;
-}
-#boxtubecardquantity {
-  text-align: center;
-  height: 15px;
-}
 .boxtubeMachiningTime {
   text-align: center;
   height: 15px;
@@ -115,53 +44,10 @@
   height:15px;
 }
 
-#downloadboxtubebutton {
-  display: flex;
-  align-items: center;
-  width: calc(100% - 65px);
-  justify-content: center;
-}
 
-#boxtubecardcompletedactions {
-  display: flex;
-  justify-content: space-between;
-  width: 80%;
-}
 
-#removeicon {
-  width:15px;
-  height:15px;
-}
 
-#removeboxtubebutton {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 20%;
-  border-radius: 10px;
-  max-width: 45px;
-  height: 100%;
-  border: 1px solid #FF0000;
-}
 
-.boxtubecardcamdisabled {
-  background-color: black;
-  display: flex;
-  gap: 5px;
-  padding: 3px 8px;
-  border-radius: 10px;
-  font-family: var(--font-roboto);
-  font-weight: 600;
-  font-size: 18px;
-  width: 80%;
-  cursor: pointer;
-  justify-content: center;
-  background: linear-gradient(rgb(0, 0, 0), rgb(0, 0, 0)) padding-box,
-              linear-gradient(to bottom, #B57C02, #332405) border-box;
-  border: 1.5px solid transparent;
-  align-items: center;
-  vertical-align: center;
-}
 
  .ellipsis1,
 .ellipsis2,
@@ -183,18 +69,6 @@
   50%  { transform: translateY(-3px); color:var(--yellow-1) }
   100% { transform: translateY(0); color:white;}
 }
-#boxtubecardactions {
-  display: flex;
-  justify-content: center;
-  margin-top: 10px;
-}
-#requestcambutton {
-  width: 80%;
-  box-shadow: none;
-  background: linear-gradient(rgb(0, 0, 0), rgb(0, 0, 0)) padding-box,
-              linear-gradient(to bottom, #B57C02, #332405) border-box;
-  border: 1.5px solid transparent;
-}
 .errorButton {
   width: 80%;
   display: flex;
@@ -206,7 +80,7 @@
   border: 1.5px solid #ff4d4f;
   background: linear-gradient(rgb(40, 0, 0), rgb(20, 0, 0));
   color: #ffb3b5;
-  font-family: var(--font-roboto);
+  font-family: var(--font-ui);
   font-weight: 600;
   cursor: pointer;
   box-shadow: none;
@@ -222,27 +96,6 @@
   background: #ff4d4f;
   box-shadow: 0 0 8px rgba(255, 77, 79, 0.7);
 }
-#loadingContainer {
-  text-align: center;
-  display: flex;
-  width: calc(100vw - var(--sidebar-width, 300px));
-  height: 100vh;
-  position: absolute;
-  top: 0px;
-  left: var(--sidebar-width, 300px);
-  z-index: 1;
-  justify-content: center;
-  align-items: center;
-  transition: left 0.3s ease, width 0.3s ease;
-}
-#loadingSpinner {
-  width: 40px;
-  height: 40px;
-  border: 3px solid #4F4F4F;
-  border-top-color: var(--yellow-1);
-  border-radius: 50%;
-  animation: spin 0.8s linear infinite;
-}
 @keyframes spin {
   to {
     transform: rotate(360deg);
@@ -252,15 +105,10 @@
 /* No Team Card */
 .noTeamContainer {
   display: flex;
-  width: calc(100vw - var(--sidebar-width, 300px));
-  height: 100vh;
-  position: absolute;
-  top: 0px;
-  left: var(--sidebar-width, 300px);
   justify-content: center;
   align-items: center;
-  transition: left 0.3s ease, width 0.3s ease;
-}
+
+  min-height: 60vh;}
 .noTeamCard {
   background-color: #0A0A0A;
   border: 1px solid #3A3A3A;
@@ -271,14 +119,14 @@
 }
 .noTeamCard h2 {
   color: white;
-  font-family: var(--font-roboto);
+  font-family: var(--font-ui);
   font-size: 24px;
   font-weight: 500;
   margin: 0 0 12px 0;
 }
 .noTeamCard p {
   color: #9A9A9A;
-  font-family: var(--font-roboto);
+  font-family: var(--font-ui);
   font-size: 14px;
   line-height: 1.5;
   margin: 0 0 28px 0;
@@ -309,7 +157,7 @@
   max-width: 460px;
   width: calc(100% - 32px);
   color: white;
-  font-family: var(--font-roboto);
+  font-family: var(--font-ui);
   box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
 }
 .errorModal h3 {
@@ -335,7 +183,7 @@
   border: 1px solid #3a3a3a;
   background: linear-gradient(rgb(20, 20, 20), rgb(10, 10, 10));
   color: white;
-  font-family: var(--font-roboto);
+  font-family: var(--font-ui);
   font-weight: 600;
   cursor: pointer;
 }
@@ -374,7 +222,7 @@
   justify-content: space-between;
   padding: 14px 16px;
   border-bottom: 1px solid #2b2b2b;
-  font-family: var(--font-roboto);
+  font-family: var(--font-ui);
   color: white;
 }
 
@@ -417,7 +265,7 @@
 
 .camModalLabel {
   color: #a1a1a1;
-  font-family: var(--font-roboto);
+  font-family: var(--font-ui);
   font-size: 13px;
   font-weight: 500;
 }
@@ -430,7 +278,7 @@
 
 .camModalMaterialValue {
   color: white;
-  font-family: var(--font-roboto);
+  font-family: var(--font-ui);
   font-size: 14px;
   font-weight: 500;
 }
@@ -439,7 +287,7 @@
   background: rgba(255, 255, 255, 0.05);
   border: 1px solid rgba(255, 255, 255, 0.2);
   color: var(--yellow-1);
-  font-family: var(--font-roboto);
+  font-family: var(--font-ui);
   font-size: 11px;
   letter-spacing: 0.3px;
   text-transform: uppercase;
@@ -461,14 +309,14 @@
   border: 1px solid #222b35;
   background-color: #0d0e12;
   color: white;
-  font-family: var(--font-roboto);
+  font-family: var(--font-ui);
   font-size: 13px;
 }
 
 .camModalPlaceholder {
   padding: 14px;
   color: #9aa1a9;
-  font-family: var(--font-roboto);
+  font-family: var(--font-ui);
   font-size: 13px;
   background: #0b0f14;
   border: 1px solid #222b35;
@@ -507,7 +355,7 @@
 .orientationOptionHint {
   font-size: 11px;
   color: rgba(255, 255, 255, 0.6);
-  font-family: var(--font-roboto);
+  font-family: var(--font-ui);
 }
 
 .orientationGraphic {
@@ -586,7 +434,7 @@
 .orientationAxisLabelX,
 .orientationAxisLabelY {
   position: absolute;
-  font-family: var(--font-roboto);
+  font-family: var(--font-ui);
   font-size: 11px;
   font-weight: 600;
 }
@@ -610,7 +458,7 @@
   border: 1px solid #222b35;
   border-radius: 10px;
   color: white;
-  font-family: var(--font-roboto);
+  font-family: var(--font-ui);
   font-size: 14px;
   transition: background-color 140ms ease, border-color 140ms ease,
     transform 140ms ease;
@@ -641,7 +489,7 @@
 
 .machineOptionOrientation {
   color: rgba(161, 161, 161, 0.85);
-  font-family: var(--font-roboto);
+  font-family: var(--font-ui);
   font-size: 12px;
 }
 
@@ -675,7 +523,7 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
-  font-family: var(--font-roboto);
+  font-family: var(--font-ui);
   color: #e2e7ed;
   font-size: 14px;
 }
@@ -689,7 +537,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-family: var(--font-roboto);
+  font-family: var(--font-ui);
   font-size: 12px;
   color: #c1c7cf;
   cursor: pointer;
@@ -712,7 +560,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  font-family: var(--font-roboto);
+  font-family: var(--font-ui);
   font-size: 14px;
   color: white;
 }
@@ -727,7 +575,7 @@
   margin-top: 6px;
   padding: 0 16px 12px;
   color: #f87171;
-  font-family: var(--font-roboto);
+  font-family: var(--font-ui);
   font-size: 13px;
 }
 
@@ -746,7 +594,7 @@
   border: 1px solid #3b4754;
   border-radius: 8px;
   color: #c9d1d9;
-  font-family: var(--font-roboto);
+  font-family: var(--font-ui);
   font-size: 14px;
 }
 
@@ -760,7 +608,7 @@
   background: rgba(230, 221, 94, 0.12);
   border-radius: 8px;
   color: var(--yellow-1);
-  font-family: var(--font-roboto);
+  font-family: var(--font-ui);
   font-size: 14px;
 }
 
@@ -778,4 +626,48 @@
   .camModalBody {
     grid-template-columns: auto minmax(280px, 340px);
   }
+}
+
+.btCard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-height: 150px;
+}
+
+.btHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.btName {
+  margin: 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-section);
+  font-weight: 600;
+  color: var(--text-strong);
+}
+
+.btQty {
+  color: var(--muted);
+  font-size: var(--fs-secondary);
+}
+
+.btMeta {
+  margin: 0;
+  font-size: var(--fs-secondary);
+  color: var(--muted);
+}
+
+.btActions {
+  margin-top: auto;
+  padding-top: var(--space-3);
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
 }

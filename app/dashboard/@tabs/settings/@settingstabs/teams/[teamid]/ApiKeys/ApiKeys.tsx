@@ -1,5 +1,6 @@
 "use client";
 
+import { SecondaryButton } from "@/components/Buttons/Buttons";
 import styles from "./apikeys.module.css";
 import type { ApiKey } from "@/app/types";
 import {
@@ -176,16 +177,7 @@ export default function ApiKeysPage() {
           />
         </a>
       </div>
-      <div id={styles.addApiKey} onClick={() => setModalOpen(true)}>
-        <Image
-          src="/settings/teams/Plus.svg"
-          width={2000}
-          height={2000}
-          alt="logo"
-          onClick={() => setModalOpen(true)}
-          className={styles.addIcon}
-        />
-      </div>
+      <SecondaryButton id={styles.addApiKey} onClick={() => setModalOpen(true)}>Add key</SecondaryButton>
       <div>
         <div id={styles.apiKeysList}>
           {isLoading ? (

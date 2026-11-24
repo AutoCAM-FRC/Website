@@ -1,81 +1,58 @@
 "use client";
 
+import { NoTeam } from "@/components/ui/NoTeam";
 import PageSkeleton from "@/components/PageSkeleton/PageSkeleton";
-import { motion } from "framer-motion";
 import styles from "./jobs.module.css";
 import type { PartCategory, Plate, PlatesJob, Team } from "@/app/types";
 import { useRouter } from "next/navigation";
-import Image from "next/image";
 import { useEffect, useState } from "react";
 import { useDashboardEvents } from "@/app/dashboard/dashboardTeam";
-import { PrimaryButton, SecondaryButton } from "@/components/Buttons/Buttons";
+import { Badge, Card, CardGrid, EmptyState, Page } from "@/components/ui/ui";
 
-function PartCatCard({
-  partcat,
-  delay,
-  teamid,
-}: {
+interface JobsCardProps {
   partcat: PartCategoryWithJobs;
-  delay: number;
   teamid: number;
-}) {
+}
+
+function PartCatCard({ partcat, teamid }: JobsCardProps) {
   const router = useRouter();
+  const plates = (partcat.plates ?? []) as PlateWithJobs[];
+  const open = () => router.push(`/pc/${partcat.id}/${teamid}`);
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 8 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: -10 }}
-      transition={{
-        delay,
-        duration: 0.24,
-        ease: [0.22, 1, 0.36, 1],
+    <Card
+      interactive
+      role="link"
+      tabIndex={0}
+      aria-label={`${partcat.material} ${partcat.thickness} inch`}
+      onClick={open}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          open();
+        }
       }}
-      whileTap={{ scale: 0.99 }}
-      className={styles.platecard}
-      onClick={() => router.push(`/pc/${partcat.id}/${teamid}`)}
     >
-      <div id={styles.platecardheader}>
-        <span>{partcat.material}</span>{" "}
-        <span id={styles.partcardheaderthickness}>{partcat.thickness}</span>
+      <div className={styles.cardHead}>
+        <h2 className={styles.material}>{partcat.material}</h2>
+        <Badge accent>
+          <span className="num">{partcat.thickness}&Prime;</span>
+        </Badge>
       </div>
-      <div>
-        {partcat.plates && partcat.plates.length > 0 ? (
-          (partcat.plates as PlateWithJobs[]).map((plate, index) => (
-            <div key={index} className={styles.plateJobRow}>
-              <span className={styles.plateJobId}>Plate {index + 1}</span>
-              {Array.isArray(plate.jobs) &&
-                plate.jobs.map((job, jobIndex) => (
-                  <div key={job.id} className={styles.jobStatusContainer}>
-                    <span className={styles.jobId}>Job {jobIndex + 1}</span>
-                    <div>
-                      <div>
-                        <span />
-                        <span />
-                        <span />
-                        <span />
-                        <span />
-                        <span />
-                        <span />
-                      </div>
-                    </div>
-                  </div>
-                ))}
-            </div>
-          ))
-        ) : (
-          <p id={styles.noparts}>No parts in this category.</p>
-        )}
-      </div>
-      <div id={styles.openiconcontainer}>
-        <Image
-          src="/dashboard/Open.svg"
-          width={2000}
-          height={2000}
-          alt="user icon"
-          id={styles.openicon}
-        />
-      </div>
-    </motion.div>
+      {plates.length > 0 ? (
+        <ul className={styles.plates}>
+          {plates.map((plate, index) => (
+            <li key={plate.id}>
+              <span>Plate {index + 1}</span>
+              <span className="num">
+                {plate.jobs?.length ?? 0} {(plate.jobs?.length ?? 0) === 1 ? "job" : "jobs"}
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className={styles.empty}>No plates yet</p>
+      )}
+    </Card>
   );
 }
 
@@ -116,55 +93,6 @@ async function fetchPartCategories({
   }
 }
 
-function NoTeamCard() {
-  const router = useRouter();
-  return (
-    <div className={styles.noTeamContainer}>
-      <motion.div
-        initial={{ opacity: 0, y: 10 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{
-          duration: 0.28,
-          ease: [0.25, 0.46, 0.45, 0.94],
-        }}
-        className={styles.noTeamCard}
-      >
-        <motion.h2
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ duration: 0.2 }}
-        >
-          No Team Found
-        </motion.h2>
-        <motion.p
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ duration: 0.2 }}
-        >
-          You need to be part of a team to view plates and part categories.
-        </motion.p>
-        <motion.div
-          className={styles.noTeamButtons}
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.2 }}
-        >
-          <PrimaryButton
-            onClick={() => router.push("/dashboard/settings/newteam")}
-          >
-            <span className="textGradient">Create a Team</span>
-          </PrimaryButton>
-          <SecondaryButton
-            onClick={() => router.push("/dashboard/settings/jointeam")}
-          >
-            <span className="textGradient">Join a Team</span>
-          </SecondaryButton>
-        </motion.div>
-      </motion.div>
-    </div>
-  );
-}
-
 export default function Jobs() {
   const { team, teamsLoaded } = useDashboardEvents();
   const [partcats, setCategories] = useState<PartCategoryWithJobs[]>([]);
@@ -198,30 +126,21 @@ export default function Jobs() {
 
   // Show no team card if user has no team
   if (!team && teamsLoaded) {
-    return <NoTeamCard />;
+    return <NoTeam />;
   }
-  if (!team) return <PageSkeleton />;
+  if (!team || isLoading) return <PageSkeleton />;
 
   return (
-    <>
-      {isLoading ? (
-        <div id={styles.loadingContainer}>
-          <span id={styles.loadingSpinner} />
-        </div>
-      ) : partcats.length === 0 ? (
-        <p id={styles.nopartcats}>No Categories available.</p>
+    <Page title="Jobs">
+      {partcats.length === 0 ? (
+        <EmptyState title="No categories yet" />
       ) : (
-        <div className={styles.plateslist}>
-          {partcats.map((partcat, index) => (
-            <PartCatCard
-              key={index}
-              partcat={partcat}
-              delay={Math.min(index, 8) * 0.04}
-              teamid={team ? team.id : 0}
-            />
+        <CardGrid className="page-enter">
+          {partcats.map((partcat) => (
+            <PartCatCard key={partcat.id} partcat={partcat} teamid={team.id} />
           ))}
-        </div>
+        </CardGrid>
       )}
-    </>
+    </Page>
   );
 }
