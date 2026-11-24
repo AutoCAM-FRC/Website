@@ -437,3 +437,16 @@ input:-webkit-autofill:focus {
 .cam-status.error {
 	color: #f85149;
 }
+
+/* Avoid single-word last lines in running text. */
+p,
+li,
+figcaption {
+	text-wrap: pretty;
+}
+
+h1,
+h2,
+h3 {
+	text-wrap: balance;
+}

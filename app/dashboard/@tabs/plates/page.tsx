@@ -35,7 +35,7 @@ function PartCatCard({ partcat, teamid }: PartCatCardProps) {
     <Card interactive>
       <div className={styles.cardHead}>
         <h2 className={styles.material}>{partcat.material}</h2>
-        <Badge accent>
+        <Badge>
           <span className="num">{partcat.thickness} in</span>
         </Badge>
       </div>
@@ -50,9 +50,9 @@ function PartCatCard({ partcat, teamid }: PartCatCardProps) {
         </div>
       </dl>
       {parts.length > 0 ? (
-        <ul className={styles.epics} aria-label="Parts by epic">
+        <ul className={styles.epics} aria-label="Parts by subsystem">
           <li className={styles.epicsHead} aria-hidden="true">
-            <span>Epic</span>
+            <span>Subsystem</span>
             <span>Parts</span>
           </li>
           {countPartsByEpic(partcat).map(({ epic, count }) => (

@@ -127,8 +127,8 @@
 
 .errorBox {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
+  flex-direction: column;
+  align-items: flex-start;
   gap: var(--space-3);
   padding: var(--space-2) var(--space-3);
   border: 1px solid rgba(240, 96, 90, 0.35);
@@ -245,7 +245,30 @@
     right: 12px;
     left: 12px;
     bottom: 12px;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: 16px minmax(0, 1fr) auto;
+    grid-template-areas:
+      "icon text text"
+      ". back skip";
+    gap: var(--space-2);
+    padding: var(--space-3);
+  }
+
+  .chip > svg {
+    grid-area: icon;
+  }
+
+  .chip > span {
+    grid-area: text;
+  }
+
+  .chip > button:nth-of-type(1) {
+    grid-area: back;
+    justify-self: end;
+  }
+
+  .chip > button:nth-of-type(2) {
+    grid-area: skip;
   }
 
   .badge {

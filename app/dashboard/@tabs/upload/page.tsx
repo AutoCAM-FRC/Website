@@ -7,8 +7,8 @@ import { motion, AnimatePresence } from "framer-motion";
 import styles from "./upload.module.css";
 import { useState, useRef, useCallback, useEffect, Suspense } from "react";
 import { useDashboardEvents } from "@/app/dashboard/dashboardTeam";
-import { PrimaryButton, SecondaryButton } from "@/components/Buttons/Buttons";
-import Image from "next/image";
+import { Button, GhostButton, PrimaryButton, SecondaryButton } from "@/components/Buttons/Buttons";
+import { CircleAlert, CircleCheck, FileDown, Plus, Upload as UploadIcon } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { PartCategory, Material, Draft, PendingCategory } from "@/app/types";
 
@@ -42,7 +42,9 @@ function UploadPageContent() {
   const searchParams = useSearchParams();
   const draftIdParam = searchParams.get("draft");
 
-  const [activeTab, setActiveTab] = useState<UploadTab>("part");
+  const [activeTab, setActiveTab] = useState<UploadTab>(
+    searchParams.get("type") === "box_tube" ? "box_tube" : "part",
+  );
   const [isDragging, setIsDragging] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -72,7 +74,7 @@ function UploadPageContent() {
   useEffect(() => { fetch('/api/tutorial', {cache:'no-store'}).then(r=>r.ok?r.json():null).then(s=>{const active=!!s?.required && s?.practice?.team_id === team?.id;setTutorialSample(active);setTutorialUploadDone(active&&!!s.uploaded);}).catch(()=>{}); }, [team?.id]);
   async function loadTutorialSample() {
     const response = await fetch('/demo-assets/battery-plate.step');
-    if(!response.ok) { setError('Could not load the tutorial STEP. Please retry.'); return; }
+    if(!response.ok) { setError('The tutorial part could not be loaded. Check your connection and click Load tutorial part again.'); return; }
     setFile(new File([await response.blob()], 'battery-plate.step', {type:'application/step'}));
     setName('My tutorial upload'); setEpic('Tutorial'); setQuantity(1); setTicket('TUTORIAL');
     setSelectedCategoryId(categories.find(c=>c.material==='AL 6061'&&c.thickness===.125)?.id ?? null);
@@ -370,13 +372,14 @@ function UploadPageContent() {
     const ensuredTicket = ensureTicket();
 
     // Validate required fields
-    if (!name || !epic || !quantity) {
-      setError("Please fill in all required fields");
+    const missing = [!name && "name", !epic && "subsystem", !quantity && "quantity"].filter(Boolean);
+    if (missing.length) {
+      setError(`Add a ${missing.join(", ")} before uploading.`);
       return;
     }
 
     if (!file && !existingFileName) {
-      setError("Please upload a STEP (.step, .stp) file");
+      setError("Add a STEP file (.step or .stp) before uploading.");
       setFileError(STEP_FILE_ERROR);
       return;
     }
@@ -388,7 +391,7 @@ function UploadPageContent() {
     }
 
     if (activeTab === "part" && !selectedCategoryId && !(showNewCategory && newMaterial && newThickness)) {
-      setError("Please select or create a category");
+      setError("Choose a category, or create one with its material and thickness.");
       return;
     }
 
@@ -405,12 +408,13 @@ function UploadPageContent() {
         method: "POST"
       });
 
-      if (!res.ok) {
-        const data = await res.json();
-        throw new Error(data.message || "Failed to finalize upload");
+      const result = await res.json().catch(() => null);
+      if (!res.ok || !result) {
+        throw new Error(
+          result?.message ??
+            "The upload could not be finished. Your draft is saved, so you can click Upload again or find it in Drafts.",
+        );
       }
-
-      const result = await res.json();
       notifyDraftCountChange?.();
 
       // Reset form and redirect
@@ -428,7 +432,9 @@ function UploadPageContent() {
       }
     } catch (err) {
       console.error("Failed to submit:", err);
-      setError(err instanceof Error ? err.message : "Failed to upload");
+      const message = err instanceof Error ? err.message : "The upload could not be finished. Click Upload to try again.";
+      setError(message);
+      if (tutorialSample) window.dispatchEvent(new CustomEvent("autocam:tutorial-error", { detail: message }));
     } finally {
       submittingRef.current=false;
       setIsSubmitting(false);
@@ -497,6 +503,8 @@ function UploadPageContent() {
     }
   }
 
+  const tutorialLoaded = (file?.name ?? existingFileName) === "battery-plate.step";
+
   if (!team && teamsLoaded) {
     return <NoTeam />;
   }
@@ -507,13 +515,14 @@ function UploadPageContent() {
   }
 
   return (
-    <Page
-      title="Upload"
-      actions={
-        <div className={styles.tabs} role="tablist" aria-label="Upload type">
+    <Page title="Upload">
+      <div className={styles.formShell}>
+        <div className={styles.tabs} role="tablist" aria-label="What are you uploading?">
           <button
             role="tab"
+            id="upload-tab-part"
             aria-selected={activeTab === "part"}
+            aria-controls="upload-panel"
             className={`${styles.tab} ${activeTab === "part" ? styles.active : ""}`}
             onClick={() => setActiveTab("part")}
             type="button"
@@ -522,7 +531,9 @@ function UploadPageContent() {
           </button>
           <button
             role="tab"
+            id="upload-tab-box_tube"
             aria-selected={activeTab === "box_tube"}
+            aria-controls="upload-panel"
             className={`${styles.tab} ${activeTab === "box_tube" ? styles.active : ""}`}
             onClick={() => setActiveTab("box_tube")}
             type="button"
@@ -530,105 +541,136 @@ function UploadPageContent() {
             Box tube
           </button>
         </div>
-      }
-    >
       <AnimatePresence mode="wait">
         <motion.div
           key={activeTab}
-          initial={{ opacity: 0, x: 20 }}
-          animate={{ opacity: 1, x: 0 }}
-          exit={{ opacity: 0, x: -20 }}
-          transition={{ duration: 0.2 }}
+          id="upload-panel"
+          role="tabpanel"
+          aria-labelledby={`upload-tab-${activeTab}`}
+          initial={{ opacity: 0, y: 6 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -6 }}
+          transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
           className={styles.formContainer}
           data-tour="upload-form"
         >
-          {tutorialSample && (tutorialUploadDone ? <p role="status" className={styles.tutorialSuccess}>✓ Practice part uploaded. Click Next in the walkthrough to continue.</p> : <><button type="button" disabled={file?.name === 'battery-plate.step'} onClick={()=>void loadTutorialSample()}>{file?.name === 'battery-plate.step' ? '✓ Tutorial STEP loaded' : 'Load tutorial STEP'}</button>{file?.name === 'battery-plate.step' && <p role="status">File loaded. Click Upload to save it.</p>}</>)}
+          {tutorialSample && (tutorialUploadDone ? (
+            <p role="status" className={styles.tutorialSuccess}>
+              <CircleCheck aria-hidden="true" />
+              Practice part uploaded. Click Next in the tour to continue.
+            </p>
+          ) : (
+            <div className={styles.tutorialRow}>
+              <SecondaryButton
+                disabled={tutorialLoaded}
+                onClick={() => void loadTutorialSample()}
+              >
+                {tutorialLoaded ? <CircleCheck aria-hidden="true" /> : <FileDown aria-hidden="true" />}
+                {tutorialLoaded ? "Tutorial part loaded" : "Load tutorial part"}
+              </SecondaryButton>
+              {tutorialLoaded && <p role="status">Click Upload to save it.</p>}
+            </div>
+          ))}
           {error && (
-            <div className={styles.errorBanner}>{error}</div>
+            <div className={styles.errorBanner} role="alert">
+              <CircleAlert aria-hidden="true" />
+              <span>{error}</span>
+            </div>
           )}
 
           <div className={styles.inputGroup}>
-            <label>Name <span className={styles.required}>*</span></label>
+            <label htmlFor="upload-name">Name <span className={styles.required} aria-hidden="true">*</span></label>
             <input
+              id="upload-name"
               type="text"
+              required
               value={name}
               onChange={e => setName(e.target.value)}
-              placeholder="Enter name"
+              placeholder={activeTab === "part" ? "Battery plate" : "Drivetrain rail"}
             />
           </div>
 
           <div className={styles.row}>
             <div className={styles.inputGroup}>
-              <label>Epic <span className={styles.required}>*</span></label>
+              <label htmlFor="upload-subsystem">Subsystem <span className={styles.required} aria-hidden="true">*</span></label>
               <input
+                id="upload-subsystem"
                 type="text"
+                required
                 value={epic}
                 onChange={e => setEpic(e.target.value)}
-                placeholder="Enter epic"
+                placeholder="Drivetrain, intake, elevator…"
+              />
+            </div>
+            <div className={styles.inputGroup}>
+              <label htmlFor="upload-quantity">Quantity <span className={styles.required} aria-hidden="true">*</span></label>
+              <input
+                id="upload-quantity"
+                className="num"
+                type="number"
+                min="1"
+                inputMode="numeric"
+                required
+                value={quantity}
+                onChange={e => setQuantity(e.target.value ? Number(e.target.value) : "")}
+                placeholder="1"
               />
             </div>
           </div>
 
-          <div className={styles.inputGroup}>
-            <label>Quantity <span className={styles.required}>*</span></label>
-            <input
-              type="number"
-              min="1"
-              value={quantity}
-              onChange={e => setQuantity(e.target.value ? Number(e.target.value) : "")}
-              placeholder="Enter quantity"
-            />
-          </div>
-
           {activeTab === "part" && (
             <div className={styles.categorySection}>
-              <label>Category <span className={styles.required}>*</span></label>
+              <label htmlFor={showNewCategory ? "upload-new-material" : "upload-category"}>
+                Category <span className={styles.required} aria-hidden="true">*</span>
+              </label>
               {!showNewCategory ? (
                 <div className={styles.categorySelector}>
                   <select
+                    id="upload-category"
                     value={selectedCategoryId ?? ""}
                     onChange={e => setSelectedCategoryId(Number(e.target.value) || null)}
                   >
-                    <option value="">Select a category...</option>
+                    <option value="">Choose material and thickness</option>
                     {categories.map(cat => (
                       <option key={cat.id} value={cat.id}>
-                        {cat.material} - {cat.thickness}&quot;
+                        {cat.material} · {cat.thickness} in
                       </option>
                     ))}
                   </select>
-                  <button
-                    type="button"
-                    className={styles.newCategoryButton}
+                  <SecondaryButton
                     onClick={() => {
                       setShowNewCategory(true);
                       setSelectedCategoryId(null);
                     }}
                   >
-                    + New
-                  </button>
+                    <Plus aria-hidden="true" />
+                    New category
+                  </SecondaryButton>
                 </div>
               ) : (
                 <div className={styles.newCategoryForm}>
                   <select
+                    id="upload-new-material"
+                    aria-label="Material"
                     value={newMaterial}
                     onChange={e => setNewMaterial(e.target.value)}
                   >
-                    <option value="">Select material...</option>
+                    <option value="">Material</option>
                     {materials.map(m => (
                       <option key={m.id} value={m.name}>{m.name}</option>
                     ))}
                   </select>
                   <input
+                    className="num"
                     type="number"
                     step="0.001"
                     min="0"
-                    placeholder="Thickness"
+                    aria-label="Thickness in inches"
+                    placeholder="Thickness (in)"
                     value={newThickness}
                     onChange={e => setNewThickness(e.target.value ? Number(e.target.value) : "")}
                   />
-                  <button
-                    type="button"
-                    className={styles.cancelButton}
+                  <GhostButton
                     onClick={() => {
                       setShowNewCategory(false);
                       setNewMaterial("");
@@ -636,27 +678,37 @@ function UploadPageContent() {
                     }}
                   >
                     Cancel
-                  </button>
+                  </GhostButton>
                 </div>
               )}
             </div>
           )}
 
           <div className={styles.fileSection}>
-            <label>File <span className={styles.required}>*</span></label>
+            <span className={styles.fieldLabel} id="upload-file-label">STEP file <span className={styles.required} aria-hidden="true">*</span></span>
             <div
               className={`${styles.dropZone} ${isDragging ? styles.dragging : ""} ${file || existingFileName ? styles.hasFile : ""}`}
               onDragOver={handleDragOver}
               onDragLeave={handleDragLeave}
               onDrop={handleDrop}
               onClick={() => fileInputRef.current?.click()}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  fileInputRef.current?.click();
+                }
+              }}
+              role="button"
+              tabIndex={0}
+              aria-labelledby="upload-file-label"
+              aria-describedby={fileError ? "upload-file-error" : undefined}
             >
               {file || existingFileName ? (
                 <div className={styles.fileInfo}>
-                  <span className={styles.fileName}>{file?.name ?? existingFileName}</span>
-                  <button
-                    type="button"
-                    className={styles.removeFile}
+                  <span className={`${styles.fileName} mono`}>{file?.name ?? existingFileName}</span>
+                  <Button
+                    size="sm"
+                    variant="ghost"
                     onClick={(e) => {
                       e.stopPropagation();
                       setFile(null);
@@ -665,19 +717,13 @@ function UploadPageContent() {
                     }}
                   >
                     Remove
-                  </button>
+                  </Button>
                 </div>
               ) : (
                 <div className={styles.dropZoneContent}>
-                  <Image
-                    src="/dashboard/Sidebar/Upload.svg"
-                    alt="Upload"
-                    width={32}
-                    height={32}
-                    className={styles.uploadIcon}
-                  />
-                  <p>Drag &amp; drop your file here or click to browse</p>
-                  <span className={styles.fileTypes}>STEP files only (.step, .stp)</span>
+                  <UploadIcon aria-hidden="true" className={styles.uploadIcon} />
+                  <p>Drop a STEP file here, or click to browse</p>
+                  <span className={styles.fileTypes}>.step or .stp</span>
                 </div>
               )}
               <input
@@ -689,28 +735,30 @@ function UploadPageContent() {
               />
             </div>
             {fileError && (
-              <span className={styles.fileError}>{fileError}</span>
+              <span className={styles.fileError} id="upload-file-error" role="alert">{fileError}</span>
             )}
           </div>
 
-          <div className={styles.saveStatus}>
-            {isSaving ? (
-              <span className={styles.saving}>Saving draft...</span>
-            ) : lastSaved ? (
-              <span className={styles.saved}>Draft saved {formatRelativeTime(lastSaved)}</span>
-            ) : null}
-          </div>
-
-          <div className={styles.actions}>
-            <SecondaryButton onClick={() => saveDraft()} disabled={isSaving}>
-              Save as Draft
-            </SecondaryButton>
-            <PrimaryButton onClick={handleSubmit} disabled={isSubmitting || (tutorialSample && tutorialUploadDone)}>
-              {isSubmitting ? "Uploading..." : "Upload"}
-            </PrimaryButton>
+          <div className={styles.footer}>
+            <span className={styles.saveStatus} aria-live="polite">
+              {isSaving ? "Saving draft…" : lastSaved ? `Draft saved ${formatRelativeTime(lastSaved)}` : "Changes save as a draft automatically"}
+            </span>
+            <div className={styles.actions}>
+              <SecondaryButton onClick={() => void saveDraft()} disabled={isSaving}>
+                Save draft
+              </SecondaryButton>
+              <PrimaryButton
+                onClick={handleSubmit}
+                loading={isSubmitting}
+                disabled={tutorialSample && tutorialUploadDone}
+              >
+                {isSubmitting ? "Uploading…" : "Upload"}
+              </PrimaryButton>
+            </div>
           </div>
         </motion.div>
       </AnimatePresence>
+      </div>
     </Page>
   );
 }

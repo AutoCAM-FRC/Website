@@ -1,133 +1,88 @@
 .container {
-    position: relative;
-    background: linear-gradient(180deg, var(--surface-2) 0%, var(--surface-2) 100%);
-    border: 1px solid var(--border);
-    height: 100%;
-    padding: 10px;
-    border-radius: 14px;
-    scroll-behavior: auto;
-    overflow-y: scroll;
-    width: calc(50% - 5px);
-    box-shadow: 0 24px 40px -34px rgba(0, 0, 0, 0.8);
-    animation: panelRise 0.45s ease both;
-}
-@media screen and (max-width: 994px) {
-    .container {
-        width: 100%;
-    }
-}
-#title {
-    font-size: var(--fs-section);
-    margin-top: 5px;
-    margin-left: 2px;
-    font-weight: 600;
-    font-family: var(--font-ui);
-    color: var(--text-strong);
-    letter-spacing: 0.2px;
+  min-width: 0;
+  height: 100%;
+  overflow-y: auto;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  padding: var(--space-4);
+  box-sizing: border-box;
 }
 
 .header {
-    display: flex;
-    justify-content: space-between;
-}
-.header > button {
-    outline: none;
-    border: none;
-    border-radius: 10px;
-    padding : 0px 40px;
-    color: var(--text-strong);
-    border: 1px solid var(--border-strong);
-    background-color: transparent;
-    font-family: var(--font-ui);
-    font-weight: 500;
-    letter-spacing: 1px;
-    box-shadow: 0 10px 24px -18px rgba(0, 0, 0, 0.8);
-    transition: transform 0.2s ease, border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
-    box-shadow: none;
-}
-.header > button:hover {
-    background-color: var(--surface-3);
-    border-color: var(--border-strong);
-}
-.epicTitle {
-    font-size: var(--fs-secondary);
-    font-weight: 500;
-    color:var(--muted);
-    margin-bottom: 8px;
-
-}
-.partDetails {
-    display: flex;
-    flex-direction: column;
-    margin-left: 30px;
-}
-.partNumber {
-    line-height:18px;
-    color:var(--text-strong);
-    font-size: var(--fs-body);
-    font-weight: 500;
-    width: 300px;
-    white-space:nowrap;
-}
-.recommendedQuantity {
-    color: var(--muted);
-    font-size: var(--fs-meta);
-    margin-bottom: 5px;
-}
-.partRow {
-    display: flex;
-    justify-content: space-between;
-    margin-bottom: 5px;
-}
-.counterValue {
-    text-align:center;
-    width: 70px;
-    list-style-type: none; 
-    height: 30px;
-    border: None;
-    color:var(--text-strong);
-    background-color: var(--surface-2);
-    border-top: 1px var(--border) solid;
-    border-bottom: 1px var(--border) solid;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
 }
 
-@keyframes panelRise {
-    from {
-        opacity: 0;
-    }
-    to {
-        opacity: 1;
-    }
-}
-.counterValue:focus {
-    outline: None;
-}
- .counterValue::-webkit-outer-spin-button,
- .counterValue::-webkit-inner-spin-button {
-  -webkit-appearance: none;
+.title {
   margin: 0;
+  font-size: var(--fs-section);
+  font-weight: 600;
+  color: var(--text-strong);
 }
 
-/* Firefox */
-.counterValue {
-  -moz-appearance: textfield;
-  appearance: textfield;
+.empty {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--fs-secondary);
 }
-.counterButtonMinus {
-    border-radius: 5px 0px 0px 5px;
-    width: 30px;
-    outline: 0;
-    background-color: var(--bg);
-    color:var(--text-strong);
-    border: var(--border-strong) solid 1px;
-    height: 30px;
+
+.group + .group {
+  margin-top: var(--space-4);
 }
-.counterButtonPlus {
-    border-radius: 0px 5px 5px 0px;
-    width: 30px;
-    outline: 0;
-    background-color: var(--bg);
-    color:var(--text-strong);
-    border: var(--border-strong) solid 1px;
-    height: 30px;
+
+.epicTitle {
+  margin: 0 0 var(--space-2);
+  font-size: var(--fs-meta);
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.partRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-2) 0;
+  border-top: 1px solid var(--border);
+}
+
+.partRow:first-child {
+  border-top: 0;
+}
+
+.partDetails {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.partName {
+  color: var(--text-strong);
+  font-size: var(--fs-body);
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.recommended {
+  color: var(--muted);
+  font-size: var(--fs-meta);
+}
+
+@media (max-width: 900px) {
+  .container {
+    height: auto;
+    overflow: visible;
+  }
 }

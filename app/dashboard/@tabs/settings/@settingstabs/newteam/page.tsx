@@ -50,8 +50,8 @@ export default function NewteamSettingsPage() {
     }
   }
   return (
-    <form className={ui.stack} onSubmit={handleCreateTeam}>
-      <section className={ui.section}>
+    <div className={ui.stack}>
+      <form id="new-team-form" className={ui.section} onSubmit={handleCreateTeam}>
         <h2 className={ui.sectionTitle}>New team</h2>
         <div className={ui.field}>
           <label className={ui.label} htmlFor="new-team-name">Team name</label>
@@ -65,7 +65,7 @@ export default function NewteamSettingsPage() {
             required
           />
         </div>
-      </section>
+      </form>
       <CollaboratorsSettingsPage
         optional
         collaborators={collaborators}
@@ -73,10 +73,10 @@ export default function NewteamSettingsPage() {
       />
       {error && <p role="alert" className={ui.error}>{error}</p>}
       <div className={ui.actions}>
-        <PrimaryButton type="submit" loading={isCreating} disabled={!teamName.trim()}>
+        <PrimaryButton type="submit" form="new-team-form" loading={isCreating} disabled={!teamName.trim()}>
           Create team
         </PrimaryButton>
       </div>
-    </form>
+    </div>
   );
 }

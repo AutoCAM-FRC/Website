@@ -399,7 +399,7 @@ function QueuePanel({
       <div className={styles.panelHeader}>
         <div>
           <h2 className={styles.panelTitle}>{title}</h2>
-          <div className={`${styles.panelMeta} num`}>{items.length} pending</div>
+          {items.length > 0 ? <div className={`${styles.panelMeta} num`}>{items.length} pending</div> : null}
         </div>
         {dirty || applying ? (
           <PrimaryButton size="sm" onClick={onApply} disabled={disabled} loading={applying}>
@@ -408,7 +408,10 @@ function QueuePanel({
         ) : null}
       </div>
       {items.length === 0 ? (
-        <div className={styles.empty}>Nothing pending</div>
+        <div className={styles.empty}>
+          <p className={styles.emptyTitle}>Nothing pending</p>
+          <p>{title === "CAM" ? "Plates you send to CAM wait here until a Fusion server picks them up." : "Plates you arrange wait here until a runner lays out the parts."}</p>
+        </div>
       ) : (
         <Reorder.Group axis="y" values={items} onReorder={onReorder} className={styles.list}>
           {items.map((job, index) => (

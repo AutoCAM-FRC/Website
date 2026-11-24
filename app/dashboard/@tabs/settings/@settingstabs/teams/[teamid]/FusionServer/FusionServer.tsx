@@ -1,12 +1,12 @@
 "use client";
 
-import { SecondaryButton } from "@/components/Buttons/Buttons";
+import { Button, DangerButton, PrimaryButton, SecondaryButton } from "@/components/Buttons/Buttons";
+import { Check, Copy, Plus, Trash2 } from "lucide-react";
 import styles from "./fusionserver.module.css";
-import { ReactNode, useCallback, useEffect, useRef, useState } from "react";
-import Image from "next/image";
+import ui from "../../../../settings.module.css";
+import { SettingsDialog } from "../../../../SettingsDialog";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useParams } from "next/navigation";
-import { motion, AnimatePresence } from "framer-motion";
-import { Alert } from "@/components/Auth/AuthVisuals";
 import type { ApiKey } from "@/app/types";
 import trpcClient from '@/lib/trpc/client';
 
@@ -22,29 +22,6 @@ function isServerActive(lastActivity: string | null): boolean {
   return diffMs < 30000; // 30 seconds
 }
 
-export function Modal({
-  children,
-  open,
-}: {
-  children: ReactNode;
-  open: boolean;
-}) {
-  return (
-    <AnimatePresence>
-      {open && (
-        <motion.div
-          id={styles.newApiKeyModal}
-          initial={{ y: 50, opacity: 0 }}
-          animate={{ y: 0, opacity: 1 }}
-          exit={{ opacity: 0 }}
-        >
-          {children}
-        </motion.div>
-      )}
-    </AnimatePresence>
-  );
-}
-
 export default function FusionServerPage() {
   const [fusionServers, setFusionServers] = useState<ApiKey[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -56,6 +33,8 @@ export default function FusionServerPage() {
   const [alertText, setAlertText] = useState("");
   const [updates, setUpdates] = useState(true);
   const [copied, setCopied] = useState(false);
+  const [isCreating, setIsCreating] = useState(false);
+  const [pendingDelete, setPendingDelete] = useState<ApiKey | null>(null);
   const copyTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const teamDbId = Number(Array.isArray(teamid) ? teamid[0] : teamid);
 
@@ -69,7 +48,7 @@ export default function FusionServerPage() {
   }, []);
 
   const handleCopy = useCallback(() => {
-    navigator.clipboard.writeText(generatedApiKey);
+    void navigator.clipboard.writeText(generatedApiKey);
     setCopied(true);
     if (copyTimeoutRef.current) {
       clearTimeout(copyTimeoutRef.current);
@@ -126,6 +105,7 @@ export default function FusionServerPage() {
 
     if (!Number.isFinite(teamDbId)) return;
 
+    setIsCreating(true);
     try {
       // Call the API key endpoint with fusion server scopes and flag
       const token = await trpcClient.teams.keys.create.mutate({
@@ -138,9 +118,12 @@ export default function FusionServerPage() {
       setUpdates(!updates);
       setGeneratedApiKey(token);
       setClipboardModalOpen(true);
-    } catch {
-      setAlertText("Fusion Server Name Already Exists");
+    } catch (err) {
+      console.error("Error creating Fusion server key:", err);
+      setAlertText("A server with that name already exists. Choose another name.");
       setAlertOpen(true);
+    } finally {
+      setIsCreating(false);
     }
   }
 
@@ -150,157 +133,132 @@ export default function FusionServerPage() {
     }
     try {
       await trpcClient.teams.keys.delete.mutate(apiKeyId);
-      setUpdates(!updates);
-    } catch {}
+      setUpdates((value) => !value);
+    } catch (err) {
+      console.error("Error removing Fusion server:", err);
+    }
   }
 
   return (
-    <div className={styles.fusionserverpage}>
-      <h1>Fusion Server</h1>
-      <SecondaryButton id={styles.addFusionServer} onClick={() => setModalOpen(true)}>Add server</SecondaryButton>
-      <div>
-        <div id={styles.fusionServerList}>
-          {isLoading ? (
-            <div id={styles.noFusionServersContainer}>
-              <span id={styles.loadingSpinner} />
-            </div>
-          ) : fusionServers.length === 0 ? (
-            <div id={styles.noFusionServersContainer}>
-              <span id={styles.noFusionServers}>No Fusion Servers Added</span>
-            </div>
-          ) : null}
-          {fusionServers.map((server, index) => {
+    <section className={ui.section}>
+      <div className={ui.sectionHead}>
+        <h2 className={ui.sectionTitle}>Fusion servers</h2>
+        <SecondaryButton size="sm" onClick={() => setModalOpen(true)}>
+          <Plus aria-hidden="true" />
+          Add server
+        </SecondaryButton>
+      </div>
+      {isLoading ? (
+        <div className={styles.list} aria-busy="true">
+          <div className={styles.skeletonRow} />
+        </div>
+      ) : fusionServers.length === 0 ? (
+        <div className={ui.emptyRow}>
+          <p className={ui.emptyTitle}>No Fusion servers yet</p>
+          <p className={ui.hint}>Add a server to get a key for the computer running Fusion 360. It picks up CAM jobs from your queue.</p>
+        </div>
+      ) : (
+        <ul className={styles.list}>
+          {fusionServers.map((server) => {
             const active = isServerActive(server.last_activity);
             return (
-              <div key={index} className={styles.fusionServerItem}>
-                <span className={styles.fusionServerName}>
-                  <span>{server.name}</span>
+              <li key={server.id} className={styles.row}>
+                <span className={styles.serverName}>{server.name}</span>
+                <span className={active ? styles.active : styles.inactive}>
+                  <span className={styles.dot} aria-hidden="true" />
+                  {active ? "Online" : "Offline"}
                 </span>
-                <span className={styles.fusionServerStatus}>
-                  <span className={active ? styles.statusActive : styles.statusInactive}>
-                    {active ? "Active" : "Inactive"}
-                  </span>
-                </span>
-                <Image
-                  src="/settings/teams/apikey/Remove.svg"
-                  width={2000}
-                  height={2000}
-                  alt="remove"
-                  className={styles.removeIcon}
-                  onClick={(e) => {
-                    e.preventDefault();
-                    deleteFusionServer(server.id);
-                  }}
-                />
-              </div>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  iconOnly
+                  className={styles.remove}
+                  aria-label={`Remove Fusion server ${server.name}`}
+                  onClick={() => setPendingDelete(server)}
+                >
+                  <Trash2 aria-hidden="true" />
+                </Button>
+              </li>
             );
           })}
-        </div>
-        <Modal open={modalOpen}>
-          <form onSubmit={handleModalSubmit} id={styles.modalContent}>
-            <div className={styles.modalHeader}>
-              <div id={styles.headerImage}>
-                <Image
-                  src="/settings/teams/apikey/name.svg"
-                  width={2000}
-                  height={2000}
-                  alt="logo"
-                  className={styles.nameIcon}
-                />
-              </div>
-              <div id={styles.modalTitle}>
-                <h1>Add Fusion Server</h1>
-                <span>Enter a name for your Fusion Server</span>
-              </div>
-            </div>
-            <hr className={styles.divider} />
-            <div id={styles.inputContainer}>
-              <input
-                type="text"
-                name="name"
-                placeholder="Name"
-                minLength={3}
-                required
-              />
-              <Alert
-                open={alertOpen}
-                message={alertText}
-                className={styles.alert}
-              />
-            </div>
-            <button id={styles.modalClose} type="submit">
-              Done
-            </button>
-            <Image
-              src="/settings/teams/apikey/Close.svg"
-              width={2000}
-              height={2000}
-              alt="logo"
-              onClick={() => setModalOpen(false)}
-              className={styles.closeIcon}
+        </ul>
+      )}
+
+      {modalOpen && (
+        <SettingsDialog
+          title="Add Fusion server"
+          busy={isCreating}
+          onClose={() => setModalOpen(false)}
+          actions={
+            <>
+              <SecondaryButton onClick={() => setModalOpen(false)} disabled={isCreating}>Cancel</SecondaryButton>
+              <PrimaryButton type="submit" form="new-fusion-server-form" loading={isCreating}>
+                Create server key
+              </PrimaryButton>
+            </>
+          }
+        >
+          <form id="new-fusion-server-form" className={ui.field} onSubmit={handleModalSubmit}>
+            <label className={ui.label} htmlFor="fusion-server-name">Name</label>
+            <input
+              id="fusion-server-name"
+              className={ui.input}
+              type="text"
+              name="name"
+              placeholder="e.g. Shop CAM PC"
+              minLength={3}
+              required
             />
+            {alertOpen && <p role="alert" className={ui.error}>{alertText}</p>}
           </form>
-        </Modal>
-        <Modal open={clipboardModalOpen}>
-          <form id={styles.modalContent}>
-            <div className={styles.modalHeader}>
-              <div id={styles.headerImage}>
-                <Image
-                  src="/settings/teams/apikey/name.svg"
-                  width={2000}
-                  height={2000}
-                  alt="logo"
-                  className={styles.nameIcon}
-                />
-              </div>
-              <div id={styles.modalTitle}>
-                <h1>Fusion Server API Key</h1>
-                <span>Copy and save your new API Key</span>
-              </div>
-            </div>
-            <hr className={styles.divider} />
-            <div id={styles.inputContainer}>
-              <div className={styles.scopeInput} id={styles.generatedInput}>
-                <span id={styles.generatedKey}>
-                  {generatedApiKey.slice(0, 5)}
-                </span>
-                <span id={styles.astericks}>
-                  *************************************************************************************************************************************************************
-                </span>
-                <div id={styles.copyIconContainer}>
-                  <Image
-                    src={
-                      copied
-                        ? "/settings/teams/apikey/Check.svg"
-                        : "/settings/teams/apikey/Copy.svg"
-                    }
-                    width={2000}
-                    height={2000}
-                    alt="copy"
-                    className={styles.copyIcon}
-                    onClick={handleCopy}
-                  />
-                </div>
-              </div>
-            </div>
-            <button
-              id={styles.modalClose}
-              type="button"
-              onClick={() => setClipboardModalOpen(false)}
-            >
-              Done
-            </button>
-            <Image
-              src="/settings/teams/apikey/Close.svg"
-              width={2000}
-              height={2000}
-              alt="logo"
-              onClick={() => setClipboardModalOpen(false)}
-              className={styles.closeIcon}
+        </SettingsDialog>
+      )}
+
+      {clipboardModalOpen && (
+        <SettingsDialog
+          title="Copy the server key"
+          onClose={() => setClipboardModalOpen(false)}
+          actions={<PrimaryButton onClick={() => setClipboardModalOpen(false)}>Done</PrimaryButton>}
+        >
+          <p>Use this key on the computer running Fusion 360. Copy it now and store it somewhere safe.</p>
+          <div className={ui.inline}>
+            <input
+              className={`${ui.input} mono`}
+              readOnly
+              aria-label="Fusion server key"
+              value={generatedApiKey}
+              onFocus={(e) => e.currentTarget.select()}
             />
-          </form>
-        </Modal>
-      </div>
-    </div>
+            <SecondaryButton onClick={handleCopy}>
+              {copied ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
+              {copied ? "Copied" : "Copy"}
+            </SecondaryButton>
+          </div>
+        </SettingsDialog>
+      )}
+
+      {pendingDelete && (
+        <SettingsDialog
+          title="Remove Fusion server?"
+          onClose={() => setPendingDelete(null)}
+          actions={
+            <>
+              <SecondaryButton onClick={() => setPendingDelete(null)}>Cancel</SecondaryButton>
+              <DangerButton
+                onClick={() => {
+                  const id = pendingDelete.id;
+                  setPendingDelete(null);
+                  void deleteFusionServer(id);
+                }}
+              >
+                Remove server
+              </DangerButton>
+            </>
+          }
+        >
+          <p><strong>{pendingDelete.name}</strong> stops picking up jobs as soon as its key is removed.</p>
+        </SettingsDialog>
+      )}
+    </section>
   );
 }

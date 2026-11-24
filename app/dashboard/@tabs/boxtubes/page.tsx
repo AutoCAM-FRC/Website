@@ -7,7 +7,7 @@ import styles from "./boxtubes.module.css";
 import { BoxTube, Material } from "@/app/types";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useDashboardEvents } from "@/app/dashboard/dashboardTeam";
-import { DangerButton, PrimaryButton, SecondaryButton } from "@/components/Buttons/Buttons";
+import { DangerButton, LinkButton, PrimaryButton, SecondaryButton } from "@/components/Buttons/Buttons";
 import { Badge, Card, CardGrid, EmptyState, Page } from "@/components/ui/ui";
 import Image from "next/image";
 import { BoxTubeCamModal } from "./BoxTubeCamModal";
@@ -689,9 +689,14 @@ export default function Boxtubes() {
   if (isLoading) return <PageSkeleton />;
 
   return (
-    <Page title="Box Tubes">
+    <Page title="Box tubes">
       {boxtubes.length === 0 ? (
-        <EmptyState title="No box tubes yet" />
+        <EmptyState title="No box tubes yet">
+          <p className={styles.emptyText}>Box tubes you upload appear here, ready for CAM.</p>
+          <LinkButton variant="primary" href="/dashboard/upload?type=box_tube">
+            Upload a box tube
+          </LinkButton>
+        </EmptyState>
       ) : (
         <>
           <CardGrid className="page-enter">

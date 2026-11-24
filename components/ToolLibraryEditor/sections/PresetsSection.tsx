@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { ChevronDown, Plus, Trash2 } from "lucide-react";
+import { Button, SecondaryButton } from "@/components/Buttons/Buttons";
 import { Preset, COOLANT_OPTIONS, createEmptyPreset } from "../types";
 import styles from "../ToolLibraryEditorModal.module.css";
 
@@ -61,29 +63,17 @@ export default function PresetsSection({ presets, unit, onChange }: PresetsSecti
     <div>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "20px" }}>
         <h3 className={styles.sectionTitle} style={{ marginBottom: 0, paddingBottom: 0, borderBottom: "none" }}>
-          Cutting Presets
+          Cutting presets
         </h3>
-        <button
-          type="button"
-          onClick={handleAddPreset}
-          style={{
-            background: "none",
-            border: "1px solid #444",
-            borderRadius: "6px",
-            padding: "8px 16px",
-            color: "#a1a1a1",
-            cursor: "pointer",
-            fontSize: "13px",
-            fontFamily: "var(--font-ui)",
-          }}
-        >
-          Add Preset
-        </button>
+        <SecondaryButton size="sm" onClick={handleAddPreset}>
+          <Plus aria-hidden="true" />
+          Add preset
+        </SecondaryButton>
       </div>
 
       {presets.length === 0 ? (
-        <div style={{ color: "#666", textAlign: "center", padding: "32px 0" }}>
-          No presets. Click &quot;Add Preset&quot; to create one.
+        <div style={{ color: "var(--muted)", textAlign: "center", padding: "32px 0" }}>
+          No presets yet. Use Add preset to create one.
         </div>
       ) : (
         <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
@@ -98,14 +88,24 @@ export default function PresetsSection({ presets, unit, onChange }: PresetsSecti
             >
               {/* Preset Header */}
               <div
+                role="button"
+                tabIndex={0}
+                aria-expanded={expandedIndex === index}
                 onClick={() => setExpandedIndex(expandedIndex === index ? null : index)}
+                onKeyDown={(e) => {
+                  if (e.target !== e.currentTarget) return;
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    setExpandedIndex(expandedIndex === index ? null : index);
+                  }
+                }}
                 style={{
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "space-between",
                   padding: "16px",
                   cursor: "pointer",
-                  backgroundColor: expandedIndex === index ? "rgba(230, 221, 94, 0.05)" : "transparent",
+                  backgroundColor: expandedIndex === index ? "var(--surface-3)" : "transparent",
                 }}
               >
                 <div>
@@ -118,26 +118,22 @@ export default function PresetsSection({ presets, unit, onChange }: PresetsSecti
                   </div>
                 </div>
                 <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                  <button
-                    type="button"
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    iconOnly
+                    aria-label={`Delete preset ${preset.name || index + 1}`}
                     onClick={(e) => {
                       e.stopPropagation();
                       handleDeletePreset(index);
                     }}
-                    style={{
-                      background: "none",
-                      border: "none",
-                      color: "#dc2626",
-                      cursor: "pointer",
-                      padding: "4px 8px",
-                      fontSize: "12px",
-                    }}
                   >
-                    Delete
-                  </button>
-                  <span style={{ color: "#666", transform: expandedIndex === index ? "rotate(180deg)" : "none", transition: "transform 0.2s" }}>
-                    ▼
-                  </span>
+                    <Trash2 aria-hidden="true" />
+                  </Button>
+                  <ChevronDown
+                    aria-hidden="true"
+                    style={{ width: 16, height: 16, color: "var(--muted)", transform: expandedIndex === index ? "rotate(180deg)" : "none", transition: "transform 0.2s" }}
+                  />
                 </div>
               </div>
 

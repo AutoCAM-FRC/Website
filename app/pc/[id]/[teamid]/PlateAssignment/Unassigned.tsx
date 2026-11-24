@@ -1,7 +1,8 @@
 import styles from "./plateassignment.module.css";
 import { useMaterialEvents } from "../materialEvents";
-import Image from "next/image";
 import { useMemo, useState } from "react";
+import { ChevronDown } from "lucide-react";
+import { Button } from "@/components/Buttons/Buttons";
 import { motion, AnimatePresence } from "framer-motion";
 
 export function Unassigned({
@@ -50,9 +51,10 @@ export function Unassigned({
     }));
   }
   return (
-    <div
+    <section
       className={styles.container}
       id={sectionId}
+      aria-label="Unassigned parts"
       onDragOver={(e) => {
         e.preventDefault();
         e.dataTransfer.dropEffect = "move";
@@ -66,12 +68,22 @@ export function Unassigned({
         onReceive(data);
       }}
     >
-      <h1 className={styles.title}>Unassigned</h1>
-      <div className={styles.dropZoneOutline} aria-hidden="true" />
-      <div className={styles.dropZoneLabel} aria-hidden="true">
-        Drag parts here
+      <div className={styles.header}>
+        <h2 className={styles.title}>Unassigned</h2>
+        {!loading && unassignedEntries.length > 0 ? (
+          <span className={styles.count}>
+            <span className="num">{unassignedEntries.length}</span>{" "}
+            {unassignedEntries.length === 1 ? "part" : "parts"}
+          </span>
+        ) : null}
       </div>
       <div className={styles.cardsContainer}>
+        {!loading && unassignedEntries.length === 0 ? (
+          <p className={styles.dropHint}>
+            Set quantities in Available parts, then drag each part onto a plate. Drag a part
+            back here to take it off a plate.
+          </p>
+        ) : null}
         {loading
           ? Array.from({ length: 3 }).map((_, index) => (
               <div className={styles.skeletonCard} key={`skeleton-${index}`}>
@@ -83,7 +95,7 @@ export function Unassigned({
               <UnassignedCard key={partId} partId={Number(partId)} />
             ))}
       </div>
-    </div>
+    </section>
   );
 }
 
@@ -109,31 +121,40 @@ function UnassignedCard({ partId }: { partId: number }) {
   };
   return (
     <div className={styles.card}>
-      <div
-        className={styles.cardHeader}
-        draggable
-        data-tour-part={partId}
-        tabIndex={0}
-        role="button"
-        aria-label={`${part?.name}. Drag onto a plate, or press Enter to place on the first plate.`}
-        onKeyDown={(event) => {
-          if(event.key!=="Enter"||quantity<=0||!plates[0]?.id)return;
-          event.preventDefault();const plateId=plates[0].id;
-          setPartsToPlates(previous=>{const rows=previous[plateId]??[];return {...previous,[plateId]:rows.some(row=>row.partId===partId)?rows.map(row=>row.partId===partId?{...row,quantity:row.quantity+quantity}:row):[...rows,{partId,quantity}]};});
-          setUnassignedParts(previous=>({...previous,[partId]:0}));
-        }}
-        onDragStart={(e) => handleDragStart(e, quantity)}
-      >
-        <span>{part?.name}</span>
-        <span className={styles.cardHeaderQuantity}>{quantity}</span>
-        <Image
-          src={"/mat_thickness/Dropdown.svg"}
-          alt={"Dropdown"}
-          width={2000}
-          height={2000}
-          id={styles.dropdownicon}
-          onClick={() => setExpanded(!expanded)}
-        />
+      <div className={styles.cardHeader}>
+        <div
+          className={styles.dragHandle}
+          draggable
+          data-tour-part={partId}
+          tabIndex={0}
+          role="button"
+          aria-label={`${part?.name}, ${quantity} unassigned. Drag onto a plate, or press Enter to place on the first plate.`}
+          onKeyDown={(event) => {
+            if(event.key!=="Enter"||quantity<=0||!plates[0]?.id)return;
+            event.preventDefault();const plateId=plates[0].id;
+            setPartsToPlates(previous=>{const rows=previous[plateId]??[];return {...previous,[plateId]:rows.some(row=>row.partId===partId)?rows.map(row=>row.partId===partId?{...row,quantity:row.quantity+quantity}:row):[...rows,{partId,quantity}]};});
+            setUnassignedParts(previous=>({...previous,[partId]:0}));
+          }}
+          onDragStart={(e) => handleDragStart(e, quantity)}
+        >
+          <span className={styles.cardName}>{part?.name}</span>
+          <span className={`${styles.cardHeaderQuantity} num`} aria-hidden="true">
+            {quantity}
+          </span>
+        </div>
+        {quantity > 1 ? (
+          <Button
+            variant="ghost"
+            size="sm"
+            iconOnly
+            className={expanded ? styles.chevronOpen : undefined}
+            aria-expanded={expanded}
+            aria-label={expanded ? `Hide single ${part?.name}` : `Split ${part?.name} into singles`}
+            onClick={() => setExpanded(!expanded)}
+          >
+            <ChevronDown aria-hidden="true" />
+          </Button>
+        ) : null}
       </div>
       <AnimatePresence>
         {expanded ? (
@@ -147,8 +168,8 @@ function UnassignedCard({ partId }: { partId: number }) {
           >
             {Array.from({ length: quantity }).map((_, i) => (
               <div key={i} draggable onDragStart={(e) => handleDragStart(e, 1)}>
-                <span>{part?.name}</span>
-                <span className={styles.cardBodyQuantity}>1</span>
+                <span className={styles.cardName}>{part?.name}</span>
+                <span className={`${styles.cardBodyQuantity} num`}>1</span>
               </div>
             ))}
           </motion.div>

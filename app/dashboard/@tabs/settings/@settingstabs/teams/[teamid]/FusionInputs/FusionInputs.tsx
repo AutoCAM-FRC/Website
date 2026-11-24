@@ -4,6 +4,11 @@ import { Material, Machine, Tool } from "@/app/types";
 import styles from "./fusioninputs.module.css";
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
+import type { ReactNode } from "react";
+import { ChevronDown, Drill, Layers, Pencil, Plus, Trash2, Wrench } from "lucide-react";
+import { Button, DangerButton, SecondaryButton } from "@/components/Buttons/Buttons";
+import ui from "../../../../settings.module.css";
+import { SettingsDialog } from "../../../../SettingsDialog";
 import { AnimatePresence, motion } from "framer-motion";
 import FileUploadModal from "@/components/FileUploadModal/FileUploadModal";
 import ToolLibraryEditorModal from "@/components/ToolLibraryEditor/ToolLibraryEditorModal";
@@ -35,7 +40,55 @@ function uniqById<T extends { id: number | string }>(items: T[]): T[] {
   });
 }
 
+/** Ask before deleting; returns a request function and the dialog to render. */
+function useConfirmDelete(): [(label: string, onConfirm: () => void) => void, ReactNode] {
+  const [pending, setPending] = useState<{ label: string; onConfirm: () => void } | null>(null);
+  const dialog = pending ? (
+    <SettingsDialog
+      title={`Delete ${pending.label}?`}
+      onClose={() => setPending(null)}
+      actions={
+        <>
+          <SecondaryButton onClick={() => setPending(null)}>Cancel</SecondaryButton>
+          <DangerButton
+            onClick={() => {
+              const run = pending.onConfirm;
+              setPending(null);
+              run();
+            }}
+          >
+            Delete
+          </DangerButton>
+        </>
+      }
+    >
+      <p>This removes it for everyone on the team.</p>
+    </SettingsDialog>
+  ) : null;
+  return [(label, onConfirm) => setPending({ label, onConfirm }), dialog];
+}
+
+function AddButton({ label, onClick }: { label: string; onClick: () => void }) {
+  return (
+    <div className={styles.addRow}>
+      <SecondaryButton size="sm" onClick={onClick}>
+        <Plus aria-hidden="true" />
+        {label}
+      </SecondaryButton>
+    </div>
+  );
+}
+
+function DeleteIconButton({ label, onClick }: { label: string; onClick: () => void }) {
+  return (
+    <Button size="sm" variant="ghost" iconOnly className={styles.deleteButton} aria-label={`Delete ${label}`} onClick={onClick}>
+      <Trash2 aria-hidden="true" />
+    </Button>
+  );
+}
+
 function Machines({ teamId }: { teamId: number }) {
+  const [confirmDelete, confirmDialog] = useConfirmDelete();
   const [machines, setMachines] = useState<Machine[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -216,7 +269,8 @@ function Machines({ teamId }: { teamId: number }) {
   }
 
   return (
-    <main id={styles.machinesContainer}>
+    <div id={styles.machinesContainer}>
+      {confirmDialog}
       <FileUploadModal
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
@@ -225,15 +279,7 @@ function Machines({ teamId }: { teamId: number }) {
         acceptedFileType=".cps"
         fileTypeLabel="CPS"
       />
-      <div id={styles.addMachineContainer} onClick={() => setIsModalOpen(true)}>
-        <Image
-          src="/settings/teams/Plus.svg"
-          width={2000}
-          height={2000}
-          alt="logo"
-          className={styles.addIcon}
-        />
-      </div>
+      <AddButton label="Add machine" onClick={() => setIsModalOpen(true)} />
       {isLoading ? (
         <div className={styles.loadingContainer}>
           <span className={styles.loadingSpinner} />
@@ -293,6 +339,7 @@ function Machines({ teamId }: { teamId: number }) {
                       <button
                         key={value}
                         type="button"
+                        aria-pressed={machine.box_tube_default_orientation === value}
                         className={`${styles.machineOrientationButton} ${
                           machine.box_tube_default_orientation === value
                             ? styles.machineOrientationButtonActive
@@ -309,22 +356,19 @@ function Machines({ teamId }: { teamId: number }) {
                 </div>
               )}
             </div>
-            <Image
-              alt="Trash"
-              src="/settings/teams/trash.svg"
-              width={2000}
-              height={2000}
-              onClick={() => deleteMachine(machine.id)}
-              className={styles.trashIcon}
+            <DeleteIconButton
+              label={machine.name || "machine"}
+              onClick={() => confirmDelete(machine.name ? `“${machine.name}”` : "this machine", () => void deleteMachine(machine.id))}
             />
           </div>
         ))
       )}
-    </main>
+    </div>
   );
 }
 
 function Materials({ teamId }: { teamId: number }) {
+  const [confirmDelete, confirmDialog] = useConfirmDelete();
   const [materials, setMaterials] = useState<Material[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [boxTubeMaterialId, setBoxTubeMaterialId] = useState<number | null>(
@@ -481,7 +525,8 @@ function Materials({ teamId }: { teamId: number }) {
   }
 
   return (
-    <main id={styles.materialsContainer}>
+    <div id={styles.materialsContainer}>
+      {confirmDialog}
       <div className={styles.boxTubeMaterialCard}>
         <div className={styles.boxTubeMaterialHeader}>
           <span className={styles.boxTubeMaterialTitle}>
@@ -508,15 +553,7 @@ function Materials({ teamId }: { teamId: number }) {
           ))}
         </select>
       </div>
-      <div id={styles.addMachineContainer} onClick={addMaterial}>
-        <Image
-          src="/settings/teams/Plus.svg"
-          width={2000}
-          height={2000}
-          alt="logo"
-          className={styles.addIcon}
-        />
-      </div>
+      <AddButton label="Add material" onClick={addMaterial} />
       {isLoading ? (
         <div className={styles.loadingContainer}>
           <span className={styles.loadingSpinner} />
@@ -533,18 +570,14 @@ function Materials({ teamId }: { teamId: number }) {
               id={styles.materialInput}
               onChange={(e) => updateMaterialLocal(material.id, e.target.value)}
             />
-            <Image
-              alt="Trash"
-              src="/settings/teams/trash.svg"
-              width={2000}
-              height={2000}
-              onClick={() => deleteMaterial(material.id)}
-              className={styles.trashIcon}
+            <DeleteIconButton
+              label={material.name || "material"}
+              onClick={() => confirmDelete(material.name ? `“${material.name}”` : "this material", () => void deleteMaterial(material.id))}
             />
           </div>
         ))
       )}
-    </main>
+    </div>
   );
 }
 
@@ -628,16 +661,16 @@ function ToolItem({
             ))}
             {materials.length > 2 && <span>...</span>}
           </div>
-          <Image
-            src="/settings/teams/Dropdown.svg"
-            width={2000}
-            height={2000}
-            alt="logo"
-            onClick={() => {
-              setDropdownMaterialsEnabled((prev) => !prev);
-            }}
-            className={styles.dropdownIcon}
-          />
+          <Button
+            size="sm"
+            variant="ghost"
+            iconOnly
+            aria-label="Choose materials"
+            aria-expanded={dropdownMaterialsEnabled}
+            onClick={() => setDropdownMaterialsEnabled((prev) => !prev)}
+          >
+            <ChevronDown aria-hidden="true" />
+          </Button>
           <AnimatePresence>
             {dropdownMaterialsEnabled && (
               <div ref={dropdownMaterialsRef}>
@@ -692,16 +725,16 @@ function ToolItem({
             ))}
             {machines.length > 2 && <span>...</span>}
           </div>
-          <Image
-            src="/settings/teams/Dropdown.svg"
-            width={2000}
-            height={2000}
-            alt="logo"
-            onClick={() => {
-              setDropdownMachinesEnabled((prev) => !prev);
-            }}
-            className={styles.dropdownIcon}
-          />
+          <Button
+            size="sm"
+            variant="ghost"
+            iconOnly
+            aria-label="Choose machines"
+            aria-expanded={dropdownMachinesEnabled}
+            onClick={() => setDropdownMachinesEnabled((prev) => !prev)}
+          >
+            <ChevronDown aria-hidden="true" />
+          </Button>
           <AnimatePresence>
             {dropdownMachinesEnabled && (
               <div ref={dropdownMachinesRef}>
@@ -749,27 +782,18 @@ function ToolItem({
       <div className={styles.fileName}>
         <span>{tool.file || "Uploaded"}</span>
       </div>
-      <Image
-        alt="Edit"
-        src="/settings/teams/Edit.svg"
-        width={2000}
-        height={2000}
-        onClick={() => onEditTool(tool.id, tool.name)}
-        className={styles.editIcon}
-      />
-      <Image
-        alt="Trash"
-        src="/settings/teams/trash.svg"
-        width={2000}
-        height={2000}
-        onClick={() => onDeleteTool(tool.id)}
-        className={styles.trashIcon}
-      />
+      <div className={styles.rowActions}>
+        <Button size="sm" variant="ghost" iconOnly aria-label={`Edit ${tool.name || "tool"}`} onClick={() => onEditTool(tool.id, tool.name)}>
+          <Pencil aria-hidden="true" />
+        </Button>
+        <DeleteIconButton label={tool.name || "tool"} onClick={() => onDeleteTool(tool.id)} />
+      </div>
     </div>
   );
 }
 
 function Tools({ teamId }: { teamId: number }) {
+  const [confirmDelete, confirmDialog] = useConfirmDelete();
   const [tools, setTools] = useState<Tool[]>([]);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isEditorOpen, setIsEditorOpen] = useState(false);
@@ -1107,7 +1131,8 @@ function Tools({ teamId }: { teamId: number }) {
   }
 
   return (
-    <main id={styles.toolsContainer}>
+    <div id={styles.toolsContainer}>
+      {confirmDialog}
       <FileUploadModal
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
@@ -1124,15 +1149,7 @@ function Tools({ teamId }: { teamId: number }) {
           toolName={editingToolName}
         />
       )}
-      <div id={styles.addMachineContainer} onClick={() => setIsModalOpen(true)}>
-        <Image
-          src="/settings/teams/Plus.svg"
-          width={2000}
-          height={2000}
-          alt="logo"
-          className={styles.addIcon}
-        />
-      </div>
+      <AddButton label="Add tool" onClick={() => setIsModalOpen(true)} />
       {isLoading ? (
         <div className={styles.loadingContainer}>
           <span className={styles.loadingSpinner} />
@@ -1146,7 +1163,7 @@ function Tools({ teamId }: { teamId: number }) {
             tool={tool}
             totalMaterials={totalMaterials}
             totalMachines={totalMachines}
-            onDeleteTool={deleteTool}
+            onDeleteTool={(toolId) => confirmDelete("this tool", () => void deleteTool(toolId))}
             onUpdateToolName={updateToolNameLocal}
             onToggleToolMaterial={toggleToolMaterial}
             onToggleToolMachine={toggleToolMachine}
@@ -1154,9 +1171,15 @@ function Tools({ teamId }: { teamId: number }) {
           />
         ))
       )}
-    </main>
+    </div>
   );
 }
+
+const FUSION_TABS = [
+  { id: "Machines", icon: Drill },
+  { id: "Materials", icon: Layers },
+  { id: "Tools", icon: Wrench },
+] as const;
 
 export default function FusionInputs({ teamId, readOnly = false }: { teamId: number; readOnly?: boolean }) {
   const searchParams = useSearchParams();
@@ -1175,55 +1198,38 @@ export default function FusionInputs({ teamId, readOnly = false }: { teamId: num
   }, [initialTab]);
   return (
     <form data-tour="fusion-inputs" className={readOnly ? styles.readOnly : undefined} onSubmit={(event) => event.preventDefault()}>
-      <label className={styles.sectionLabel}>Machines, Tools & Materials</label>
+      <div className={ui.sectionHead}>
+        <h2 className={ui.sectionTitle}>Machines, materials and tools</h2>
+      </div>
       <div id={styles.container}>
-        <div id={styles.sidebar}>
-          <div
-            onClick={() => setSelectedTab("Machines")}
-            className={selectedTab === "Machines" ? styles.active : ""}
-          >
-            <img
-              src="/settings/teams/machines.png"
-              width={2000}
-              height={2000}
-              alt="logo"
-              className={styles.sidebarLogo}
-            />
-            <span>Machines</span>
-          </div>
-          <div
-            onClick={() => setSelectedTab("Materials")}
-            className={selectedTab === "Materials" ? styles.active : ""}
-          >
-            <Image
-              src="/settings/teams/materials.svg"
-              width={2000}
-              height={2000}
-              alt="logo"
-              className={styles.sidebarLogo}
-            />
-            <span>Materials</span>
-          </div>
-          <div
-            onClick={() => setSelectedTab("Tools")}
-            className={selectedTab === "Tools" ? styles.active : ""}
-          >
-            <Image
-              src="/settings/teams/tools.svg"
-              width={2000}
-              height={2000}
-              alt="logo"
-              className={styles.sidebarLogo}
-            />
-            <span>Tools</span>
-          </div>
+        <div className={styles.tabs} role="tablist" aria-label="Fusion inputs">
+          {FUSION_TABS.map(({ id, icon: Icon }) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              id={`fusion-tab-${id}`}
+              aria-selected={selectedTab === id}
+              aria-controls={styles.inputsContainer}
+              className={styles.tab}
+              onClick={() => setSelectedTab(id)}
+            >
+              <Icon aria-hidden="true" />
+              <span>{id}</span>
+            </button>
+          ))}
         </div>
-        <fieldset id={styles.inputsContainer} disabled={readOnly} className={styles.configFields}>
+        <fieldset
+          id={styles.inputsContainer}
+          disabled={readOnly}
+          className={styles.configFields}
+          role="tabpanel"
+          aria-labelledby={`fusion-tab-${selectedTab}`}
+        >
           {selectedTab === "Machines" && <Machines teamId={teamId} />}
           {selectedTab === "Materials" && <Materials teamId={teamId} />}
           {selectedTab === "Tools" && <Tools teamId={teamId} />}
         </fieldset>
-        <span id={styles.verticalrule} />
       </div>
     </form>
   );

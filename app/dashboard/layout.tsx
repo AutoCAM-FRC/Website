@@ -80,7 +80,8 @@ function TeamDropdown() {
   useEffect(() => {
     if (!open) return;
     const items = () => Array.from(menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitemradio"],[role="menuitem"]') ?? []);
-    items().find(item => item.getAttribute("aria-checked") === "true")?.focus() ?? items()[0]?.focus();
+    const initial = items().find(item => item.getAttribute("aria-checked") === "true") ?? items()[0];
+    initial?.focus();
 
     function onPointer(e: MouseEvent) {
       if (containerRef.current && !containerRef.current.contains(e.target as Node)) setOpen(false);

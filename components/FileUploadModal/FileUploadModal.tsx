@@ -4,7 +4,8 @@ import { useState, useRef, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import Image from "next/image";
 import styles from "./FileUploadModal.module.css";
-import { PrimaryButton } from "@/components/Buttons/Buttons";
+import { Button, PrimaryButton, SecondaryButton } from "@/components/Buttons/Buttons";
+import { X } from "lucide-react";
 
 interface FileUploadModalProps {
   isOpen: boolean;
@@ -124,25 +125,16 @@ export default function FileUploadModal({
           >
             <div className={styles.header}>
               <h2>{title}</h2>
-              <button
-                type="button"
-                className={styles.closeButton}
-                onClick={handleClose}
-              >
-                <Image
-                  src="/settings/teams/X.svg"
-                  alt="Close"
-                  className={styles.icon}
-                  width={16}
-                  height={16}
-                />
-              </button>
+              <Button variant="ghost" size="sm" iconOnly aria-label="Close" onClick={handleClose}>
+                <X aria-hidden="true" />
+              </Button>
             </div>
 
             <div className={styles.content}>
               <div className={styles.inputGroup}>
-                <label>Name</label>
+                <label htmlFor="file-upload-name">Name</label>
                 <input
+                  id="file-upload-name"
                   type="text"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
@@ -152,7 +144,7 @@ export default function FileUploadModal({
               </div>
 
               <div className={styles.inputGroup}>
-                <label>File ({fileTypeLabel})</label>
+                <span className={styles.label} id="file-upload-label">File ({fileTypeLabel})</span>
                 <div
                   className={`${styles.dropZone} ${
                     isDragging ? styles.dragging : ""
@@ -161,6 +153,15 @@ export default function FileUploadModal({
                   onDragLeave={handleDragLeave}
                   onDrop={handleDrop}
                   onClick={() => fileInputRef.current?.click()}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      fileInputRef.current?.click();
+                    }
+                  }}
+                  role="button"
+                  tabIndex={0}
+                  aria-labelledby="file-upload-label"
                 >
                   <input
                     ref={fileInputRef}
@@ -179,21 +180,18 @@ export default function FileUploadModal({
                         className={styles.fileIcon + " " + styles.icon}
                       />
                       <span className={styles.fileName}>{file.name}</span>
-                      <button
-                        type="button"
-                        className={styles.removeFile}
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        iconOnly
+                        aria-label={`Remove ${file.name}`}
                         onClick={(e) => {
                           e.stopPropagation();
                           setFile(null);
                         }}
                       >
-                        <Image
-                          src="/settings/teams/X.svg"
-                          alt="Remove"
-                          width={14}
-                          height={14}
-                        />
-                      </button>
+                        <X aria-hidden="true" />
+                      </Button>
                     </div>
                   ) : (
                     <div className={styles.dropZoneContent}>
@@ -214,19 +212,13 @@ export default function FileUploadModal({
                 </div>
               </div>
 
-              {error && <p className={styles.error}>{error}</p>}
+              {error && <p className={styles.error} role="alert">{error}</p>}
             </div>
 
             <div className={styles.footer}>
-              <button
-                type="button"
-                className={styles.cancelButton}
-                onClick={handleClose}
-              >
-                Cancel
-              </button>
-              <PrimaryButton type="button" onClick={handleSubmit}>
-                <span className="textGradient">Add {title.split(" ")[1]}</span>
+              <SecondaryButton onClick={handleClose}>Cancel</SecondaryButton>
+              <PrimaryButton onClick={handleSubmit}>
+                Add {title.split(" ")[1]?.toLowerCase()}
               </PrimaryButton>
             </div>
           </motion.div>

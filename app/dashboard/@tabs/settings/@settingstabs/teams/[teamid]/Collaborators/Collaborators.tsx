@@ -1,10 +1,12 @@
 "use client";
 
 import styles from "./collaborators.module.css";
-import { PrimaryButton } from "@/components/Buttons/Buttons";
+import { Button, DangerButton, SecondaryButton } from "@/components/Buttons/Buttons";
+import { ChevronDown, Mail, X } from "lucide-react";
+import ui from "../../../../settings.module.css";
+import { SettingsDialog } from "../../../../SettingsDialog";
 import { useEffect, useRef, useState, FormEvent, useCallback } from "react";
 import { Collaborator } from "@/app/types";
-import Image from "next/image";
 import { authClient } from "@/lib/auth/client";
 import { Alert } from "@/components/Auth/AuthVisuals";
 
@@ -49,6 +51,7 @@ export default function CollaboratorsSettingsPage({
     collaborator: Collaborator | null;
     newRole: "Admin" | "Member" | null;
   }>({ open: false, collaborator: null, newRole: null });
+  const [pendingRemoval, setPendingRemoval] = useState<Collaborator | null>(null);
 
   // Fetch current user's email
   useEffect(() => {
@@ -327,131 +330,136 @@ export default function CollaboratorsSettingsPage({
     }
   }
 
+  const title = (
+    <div className={ui.sectionTitleRow}>
+      <h2 className={ui.sectionTitle}>Collaborators</h2>
+      {optional ? <span className={ui.hint}>Optional</span> : null}
+    </div>
+  );
+
   if (isLoading) {
     return (
-      <div className={styles.collaboratorsContainer}>
-        <h1>
-          Collaborators{" "}
-          <span className={styles.optional}>
-            {optional ? "(Optional)" : null}
-          </span>
-        </h1>
-        <div className={styles.collaboratorsList}>
-          <div className={styles.loadingContainer}>
-            <span className={styles.loadingSpinner} />
-          </div>
+      <section className={ui.section} aria-busy="true">
+        {title}
+        <div className={styles.list}>
+          <div className={styles.skeletonRow} />
+          <div className={styles.skeletonRow} />
         </div>
-      </div>
+      </section>
     );
   }
 
   return (
-    <>
-      <div className={styles.collaboratorsContainer}>
-        <h1>
-          Collaborators{" "}
-          <span className={styles.optional}>
-            {optional ? "(Optional)" : null}
-          </span>
-        </h1>
-        {!readOnly && (
-          <form onSubmit={handleAddCollaborator}>
-            <div className={styles.addCollaboratorSection}>
-              <div className={styles.addCollaboratorContainer}>
-                <Image
-                  alt="search"
-                  src="/settings/teams/search.svg"
-                  width={2000}
-                  height={2000}
-                  className={styles.searchIcon}
-                />
-                <input
-                  type="email"
-                  name="email"
-                  placeholder="Enter email"
-                  autoComplete="off"
-                  data-lpignore="true"
-                  data-form-type="other"
-                />
-              </div>
-              <PrimaryButton type="submit" disabled={isSending}>
-                <span className="textGradient">
-                  {isSending ? "Sending..." : "Add Collaborator"}
-                </span>
-              </PrimaryButton>
+    <section className={ui.section}>
+      {title}
+      {!readOnly && (
+        <form onSubmit={handleAddCollaborator} className={ui.field}>
+          <label className={ui.label} htmlFor={`invite-email-${teamDbId ?? "new"}`}>
+            Invite by email
+          </label>
+          <div className={ui.inline}>
+            <div className={ui.inputWrap}>
+              <Mail className={ui.inputIcon} aria-hidden="true" />
+              <input
+                id={`invite-email-${teamDbId ?? "new"}`}
+                className={ui.input}
+                type="email"
+                name="email"
+                placeholder="teammate@school.org"
+                autoComplete="off"
+                data-lpignore="true"
+                data-form-type="other"
+                required
+              />
             </div>
-            {error && <p className={styles.error}>{error}</p>}
-          </form>
-        )}
-        {!readOnly && (
-          <div className={styles.alertWrapper}>
-            <Alert message={alertMessage || ""} open={!!alertMessage} />
+            <SecondaryButton type="submit" loading={isSending}>
+              {useLocalState ? "Add" : isSending ? "Sending…" : "Send invite"}
+            </SecondaryButton>
           </div>
-        )}
-        <div className={styles.collaboratorsList}>
+          {error && <p role="alert" className={ui.error}>{error}</p>}
+        </form>
+      )}
+      {!readOnly && (
+        <div className={styles.alertWrapper}>
+          <Alert message={alertMessage || ""} open={!!alertMessage} />
+        </div>
+      )}
+      {collaborators.length === 0 ? (
+        <div className={ui.emptyRow}>
+          <p className={ui.emptyTitle}>{readOnly ? "No collaborators yet" : "No one invited yet"}</p>
+          {!readOnly && <p className={ui.hint}>Invite teammates by email. They can join from Settings, Join team.</p>}
+        </div>
+      ) : (
+        <ul className={styles.list}>
           {collaborators.map((collaborator) => (
-            <CollaboratorCard
+            <CollaboratorRow
               collaborator={collaborator}
               key={collaborator.id}
               onRoleChange={handleRoleChange}
-              onRemove={handleRemove}
+              onRemove={(c) => setPendingRemoval(c)}
               readOnly={readOnly}
               isCurrentUser={collaborator.email === currentUserEmail}
             />
           ))}
-          {collaborators.length === 0 && (
-            <div className={styles.emptyStateContainer}>
-              <span className={styles.emptyState}>
-                {readOnly
-                  ? "No collaborators."
-                  : "Enter an email to add a collaborator."}
-              </span>
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* Confirmation Modal */}
-      {confirmModal.open && (
-        <div className={styles.confirmModalOverlay}>
-          <div className={styles.confirmModal}>
-            <h3>Change Role?</h3>
-            <p>
-              Are you sure you want to change{" "}
-              <strong>
-                {confirmModal.collaborator?.name ||
-                  confirmModal.collaborator?.email}
-              </strong>{" "}
-              from{" "}
-              <strong>{confirmModal.collaborator?.role}</strong> to{" "}
-              <strong>{confirmModal.newRole}</strong>?
-              {confirmModal.collaborator?.email === currentUserEmail &&
-                confirmModal.newRole === "Member" && (
-                  <> You will lose admin privileges.</>
-                )}
-            </p>
-            <div className={styles.confirmModalButtons}>
-              <button
-                className={styles.cancelButton}
-                onClick={handleCancelRoleChange}
-              >
-                Cancel
-              </button>
-              <button
-                className={styles.confirmButton}
-                onClick={handleConfirmRoleChange}
-              >
-                Confirm
-              </button>
-            </div>
-          </div>
-        </div>
+        </ul>
       )}
-    </>
+
+      {confirmModal.open && (
+        <SettingsDialog
+          title="Change role?"
+          onClose={handleCancelRoleChange}
+          actions={
+            <>
+              <SecondaryButton onClick={handleCancelRoleChange}>Cancel</SecondaryButton>
+              <Button variant="primary" onClick={handleConfirmRoleChange}>
+                Change to {confirmModal.newRole?.toLowerCase()}
+              </Button>
+            </>
+          }
+        >
+          <p>
+            Change <strong>{confirmModal.collaborator?.name || confirmModal.collaborator?.email}</strong> from{" "}
+            {confirmModal.collaborator?.role.toLowerCase()} to {confirmModal.newRole?.toLowerCase()}?
+            {confirmModal.collaborator?.email === currentUserEmail && confirmModal.newRole === "Member" && (
+              <> You will lose admin access to this team.</>
+            )}
+          </p>
+        </SettingsDialog>
+      )}
+
+      {pendingRemoval && (
+        <SettingsDialog
+          title={pendingRemoval.role === "pending" ? "Cancel invite?" : "Remove collaborator?"}
+          onClose={() => setPendingRemoval(null)}
+          actions={
+            <>
+              <SecondaryButton onClick={() => setPendingRemoval(null)}>Keep</SecondaryButton>
+              <DangerButton
+                onClick={() => {
+                  const target = pendingRemoval;
+                  setPendingRemoval(null);
+                  void handleRemove(target);
+                }}
+              >
+                {pendingRemoval.role === "pending" ? "Cancel invite" : "Remove"}
+              </DangerButton>
+            </>
+          }
+        >
+          <p>
+            {pendingRemoval.role === "pending"
+              ? <>The invite to <strong>{pendingRemoval.email}</strong> will stop working.</>
+              : <><strong>{pendingRemoval.name || pendingRemoval.email}</strong> will lose access to this team.</>}
+          </p>
+        </SettingsDialog>
+      )}
+    </section>
   );
 }
 
-function CollaboratorCard({
+const ROLE_LABEL: Record<string, string> = { Owner: "Owner", Admin: "Admin", Member: "Member", pending: "Invited" };
+
+function CollaboratorRow({
   collaborator,
   onRoleChange,
   onRemove,
@@ -459,102 +467,98 @@ function CollaboratorCard({
   isCurrentUser = false,
 }: {
   collaborator: Collaborator;
-  onRoleChange: (
-    collaborator: Collaborator,
-    newRole: "Admin" | "Member",
-    confirmed?: boolean
-  ) => void;
+  onRoleChange: (collaborator: Collaborator, newRole: "Admin" | "Member", confirmed?: boolean) => void;
   onRemove: (collaborator: Collaborator) => void;
   readOnly?: boolean;
   isCurrentUser?: boolean;
 }) {
-  const [dropdownOpen, setDropdownOpen] = useState(false);
-  const dropdownRef = useRef<HTMLDivElement>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    function handleClickOutside(event: MouseEvent) {
-      if (
-        dropdownRef.current &&
-        !dropdownRef.current.contains(event.target as Node)
-      ) {
-        setDropdownOpen(false);
+    if (!menuOpen) return;
+    function close(event: MouseEvent | KeyboardEvent) {
+      if (event instanceof KeyboardEvent) {
+        if (event.key === "Escape") setMenuOpen(false);
+        return;
       }
+      if (menuRef.current && !menuRef.current.contains(event.target as Node)) setMenuOpen(false);
     }
-
-    // Only add listener when dropdown is open to avoid unnecessary listeners
-    if (dropdownOpen) {
-      document.addEventListener("mousedown", handleClickOutside);
-    }
-
+    document.addEventListener("mousedown", close);
+    document.addEventListener("keydown", close);
     return () => {
-      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("mousedown", close);
+      document.removeEventListener("keydown", close);
     };
-  }, [dropdownOpen]);
+  }, [menuOpen]);
 
-  function handleRoleChange(newRole: "Admin" | "Member") {
-    onRoleChange(collaborator, newRole);
-    setDropdownOpen(false);
-  }
-
-  // Determine if role dropdown should be shown
-  // Don't show for: pending, Owner, or readOnly mode
-  const showRoleDropdown =
-    !readOnly &&
-    collaborator.role !== "pending" &&
-    collaborator.role !== "Owner";
-
-  // Determine if remove button should be shown
-  // Don't show for: Owner, readOnly
+  const canChangeRole = !readOnly && collaborator.role !== "pending" && collaborator.role !== "Owner";
   const canRemove = !readOnly && collaborator.role !== "Owner";
+  const roleLabel = ROLE_LABEL[collaborator.role] ?? collaborator.role;
 
   return (
-    <div className={styles.collaboratorCard}>
-      <div className={styles.name}>
-        {collaborator.name}
-        {isCurrentUser && <span className={styles.youBadge}>(You)</span>}
+    <li className={styles.row}>
+      <div className={styles.who}>
+        <span className={styles.name}>
+          {collaborator.name}
+          {isCurrentUser && <span className={styles.you}>You</span>}
+        </span>
+        {collaborator.email && collaborator.email !== collaborator.name && (
+          <span className={styles.email}>{collaborator.email}</span>
+        )}
       </div>
-      <div className={styles.role}>
-        {showRoleDropdown ? (
-          <button onClick={() => setDropdownOpen(!dropdownOpen)}>
-            {collaborator.role}
-            <Image
-              alt="dropdown"
-              src="/settings/teams/collabDropdown.svg"
-              width={2000}
-              height={2000}
-              className={styles.dropdownIcon}
-            />
-          </button>
+      <div className={styles.roleCell} ref={menuRef}>
+        {canChangeRole ? (
+          <>
+            <Button
+              size="sm"
+              variant="ghost"
+              aria-haspopup="menu"
+              aria-expanded={menuOpen}
+              aria-label={`Role: ${roleLabel}. Change role`}
+              onClick={() => setMenuOpen((open) => !open)}
+            >
+              {roleLabel}
+              <ChevronDown aria-hidden="true" />
+            </Button>
+            {menuOpen && (
+              <div className={styles.menu} role="menu">
+                {(["Admin", "Member"] as const).map((role) => (
+                  <button
+                    key={role}
+                    type="button"
+                    role="menuitemradio"
+                    aria-checked={collaborator.role === role}
+                    className={styles.menuItem}
+                    onClick={() => {
+                      setMenuOpen(false);
+                      if (collaborator.role !== role) onRoleChange(collaborator, role);
+                    }}
+                  >
+                    {role}
+                  </button>
+                ))}
+              </div>
+            )}
+          </>
         ) : (
-          <span>{collaborator.role}</span>
-        )}
-        {dropdownOpen && (
-          <div className={styles.roleDropdown} ref={dropdownRef}>
-            <div
-              className={styles.roleOption}
-              onClick={() => handleRoleChange("Admin")}
-            >
-              Admin
-            </div>
-            <div
-              className={styles.roleOption}
-              onClick={() => handleRoleChange("Member")}
-            >
-              Member
-            </div>
-          </div>
+          <span className={collaborator.role === "pending" ? styles.pending : styles.roleText}>{roleLabel}</span>
         )}
       </div>
-      {canRemove && (
-        <Image
-          alt="remove"
-          src="/settings/teams/remove.svg"
-          width={2000}
-          height={2000}
-          className={styles.removeIcon}
-          onClick={() => onRemove(collaborator)}
-        />
-      )}
-    </div>
+      <div className={styles.removeCell}>
+        {canRemove && (
+          <Button
+            size="sm"
+            variant="ghost"
+            iconOnly
+            className={styles.remove}
+            aria-label={`Remove ${collaborator.name || collaborator.email}`}
+            onClick={() => onRemove(collaborator)}
+          >
+            <X aria-hidden="true" />
+          </Button>
+        )}
+      </div>
+    </li>
   );
 }

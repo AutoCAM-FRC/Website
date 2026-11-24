@@ -1,4 +1,5 @@
-import Image from "next/image";
+import { Trash2 } from "lucide-react";
+import { Button } from "@/components/Buttons/Buttons";
 import type { PlatesJob } from "@/app/types";
 import styles from "../partstoplates.module.css";
 import {
@@ -72,7 +73,7 @@ export function PlateJobsList({
   return (
     <div className={styles.jobsContainer} aria-busy={showSkeleton}>
       {jobsDeleteError ? (
-        <div className={styles.jobsError}>{jobsDeleteError}</div>
+        <div className={styles.jobsError} role="alert">{jobsDeleteError}</div>
       ) : null}
       {showSkeleton ? (
         <div className={classNames(styles.jobCard, styles.jobCardSkeleton)}>
@@ -299,26 +300,20 @@ export function PlateJobsList({
                 {camInProgress && !camHasError ? <MotionPath /> : null}
               </span>
             </div>
-            <div className={styles.trashContainer}>
-              <button
-                type="button"
-                className={styles.trashButton}
-                onClick={() => onDeleteRun(run)}
-                disabled={Boolean(
-                  jobsDeleteBusy[arrange.id] || (cam && jobsDeleteBusy[cam.id])
-                )}
-                aria-label="Delete job"
-                title="Delete job"
-              >
-                <Image
-                  src={"/mat_thickness/trash.svg"}
-                  alt=""
-                  width={2000}
-                  height={2000}
-                  className={styles.trashIcon}
-                />
-              </button>
-            </div>
+            <Button
+              variant="ghost"
+              size="sm"
+              iconOnly
+              className={`${styles.dangerGhost} ${styles.jobDelete}`}
+              onClick={() => onDeleteRun(run)}
+              disabled={Boolean(
+                jobsDeleteBusy[arrange.id] || (cam && jobsDeleteBusy[cam.id])
+              )}
+              aria-label={`Delete job ${index + 1}`}
+              title="Delete job"
+            >
+              <Trash2 aria-hidden="true" />
+            </Button>
           </div>
         );
       })}

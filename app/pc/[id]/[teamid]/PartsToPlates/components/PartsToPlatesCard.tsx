@@ -143,7 +143,7 @@ export function PartsToPlatesCard({
   const [camErrorMachineName, setCamErrorMachineName] = useState<string | null>(
     null
   );
-  const [camErrorTitle, setCamErrorTitle] = useState("CAM Error");
+  const [camErrorTitle, setCamErrorTitle] = useState("CAM error");
   const [trueDepthInput, setTrueDepthInput] = useState<string>("");
   const [trueDepthStatus, setTrueDepthStatus] =
     useState<TrueDepthStatus>("idle");
@@ -388,7 +388,7 @@ export function PartsToPlatesCard({
     machineName: string | null,
     title?: string
   ) {
-    setCamErrorTitle(title ?? (camId ? "CAM Error" : "Job Error"));
+    setCamErrorTitle(title ?? (camId ? "CAM error" : "Job error"));
     setCamErrorMessage(message ?? "This CAM job completed with an error.");
     setCamErrorPlateId(plateId);
     setCamErrorArrangeJobId(arrangeId);
@@ -1038,7 +1038,25 @@ export function PartsToPlatesCard({
     }
   }
 
+  function removePlateLocally(plateId: number) {
+    setPlates((prev) => prev.filter((p) => p.id !== plateId));
+    setPartsToPlates((prev) => {
+      const next = { ...prev };
+      delete next[plateId];
+      return next;
+    });
+    if (currentPlateId === plateId) {
+      setJobs([]);
+    }
+  }
+
   async function deletePlate(plateId: number) {
+    // A plate that was never arranged only exists in this browser.
+    if (!Number.isInteger(plateId)) {
+      removePlateLocally(plateId);
+      closePlateDeleteConfirm();
+      return;
+    }
     setPlateDeleteBusy(true);
     try {
       const jobsRes = await demoFetch(`/api/plates/${plateId}/jobs`);
@@ -1053,15 +1071,7 @@ export function PartsToPlatesCard({
       }
       const res = await demoFetch(`/api/plates/${plateId}`, { method: "DELETE" });
       if (!res.ok) throw new Error(await res.text());
-      setPlates((prev) => prev.filter((p) => p.id !== plateId));
-      setPartsToPlates((prev) => {
-        const next = { ...prev };
-        delete next[plateId];
-        return next;
-      });
-      if (currentPlateId === plateId) {
-        setJobs([]);
-      }
+      removePlateLocally(plateId);
       closePlateDeleteConfirm();
     } catch (err) {
       console.error("Failed to delete plate and jobs:", err);
@@ -1442,15 +1452,21 @@ export function PartsToPlatesCard({
       <PlatePartsSection
         plateId={currentPlateId}
         plateIndex={plateIndex}
+        dimensions={
+          currentPlate
+            ? {
+                width: currentPlate.width,
+                length: currentPlate.length,
+                depth: currentPlate.true_depth,
+              }
+            : null
+        }
         parts={plateAssignments}
         onDeletePlate={openPlateDeleteConfirm}
         onArrange={handleArrange}
         onReceive={onReceive}
         arrangeLoading={arrangeLoading}
         loading={isCardLoading}
-        trueDepthValue={trueDepthInput}
-        trueDepthStatus={trueDepthStatus}
-        onTrueDepthChange={handleTrueDepthChange}
       />
       <PlateJobsList
         currentPlateId={currentPlateId ?? null}
@@ -1535,6 +1551,7 @@ export function PartsToPlatesCard({
       <PlateDeleteConfirmModal
         open={plateDeleteConfirmOpen}
         busy={plateDeleteBusy}
+        plateLabel={`plate ${plateIndex + 1}`}
         onClose={closePlateDeleteConfirm}
         onConfirm={() => {
           if (plateDeleteTargetId != null) deletePlate(plateDeleteTargetId);

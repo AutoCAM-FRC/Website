@@ -1,8 +1,11 @@
 "use client";
 
 import styles from "./jointeam.module.css";
+import ui from "../../settings.module.css";
 import { TeamInvite } from "@/app/types";
-import Image from "next/image";
+import { Users } from "lucide-react";
+import { GhostButton, SecondaryButton } from "@/components/Buttons/Buttons";
+import { authClient } from "@/lib/auth/client";
 import { useState, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { useTabEvents } from "../../teamUpdate";
@@ -12,6 +15,20 @@ import trpcClient from '@/lib/trpc/client';
 export default function JoinTeamSettingsPage() {
   const [invites, setInvites] = useState<TeamInvite[]>([]);
   const [loading, setLoading] = useState(true);
+  const [email, setEmail] = useState<string | null>(null);
+
+  useEffect(() => {
+    let mounted = true;
+    authClient
+      .getSession()
+      .then(({ data }) => {
+        if (mounted) setEmail(data?.user?.email ?? null);
+      })
+      .catch((err) => console.error("Error loading session:", err));
+    return () => {
+      mounted = false;
+    };
+  }, []);
 
   const fetchInvites = useCallback(async () => {
     try {
@@ -38,28 +55,26 @@ export default function JoinTeamSettingsPage() {
     fetchInvites();
   }, [fetchInvites]);
 
-  if (loading) {
-    return (
-      <div className={styles.jointeamContainer}>
-        <h1>Join Team</h1>
-        <hr />
-        <p>Loading invites...</p>
-      </div>
-    );
-  }
-
   return (
-    <div className={styles.jointeamContainer}>
-      <h1>Join Team</h1>
-      <hr />
-      {invites.length === 0 ? (
-        <p className={styles.noInvites}>No pending invites</p>
+    <section className={ui.section} aria-busy={loading || undefined}>
+      <h2 className={ui.sectionTitle}>Join a team</h2>
+      {loading ? (
+        <p className={ui.hint}>Checking for invites…</p>
+      ) : invites.length === 0 ? (
+        <div className={ui.emptyRow}>
+          <p className={ui.emptyTitle}>No pending invites</p>
+          <p className={ui.hint}>
+            Ask a team admin to invite {email ? <strong>{email}</strong> : "your email"}. Invites show up here.
+          </p>
+        </div>
       ) : (
-        invites.map((invite) => (
-          <JoinCard key={invite.id} invite={invite} setInvites={setInvites} />
-        ))
+        <ul className={styles.list}>
+          {invites.map((invite) => (
+            <JoinCard key={invite.id} invite={invite} setInvites={setInvites} />
+          ))}
+        </ul>
       )}
-    </div>
+    </section>
   );
 }
 
@@ -102,7 +117,9 @@ function JoinCard({
 
           notifyUpdate();
           router.push(`/dashboard/settings/teams/${team_id}`);
-        } catch {}
+        } catch (err) {
+          console.error("Error reloading teams:", err);
+        }
       } else {
         console.error("Failed to accept invite");
         setIsJoining(false);
@@ -121,30 +138,17 @@ function JoinCard({
   };
 
   return (
-    <div className={styles.joinCard}>
-      <span>{invite.teamName}</span>
-      <button
-        className={styles.joinButton}
-        onClick={handleJoin}
-        disabled={isJoining}
-      >
-        <Image
-          src="/settings/join/Join.svg"
-          alt="Join Team"
-          className={styles.joinImage}
-          width={2000}
-          height={2000}
-        />
-      </button>
-      <button className={styles.declineButton} onClick={handleDecline}>
-        <Image
-          src="/settings/join/Decline.svg"
-          alt="Decline Invite"
-          className={styles.declineImage}
-          width={2000}
-          height={2000}
-        />
-      </button>
-    </div>
+    <li className={styles.row}>
+      <Users className={styles.icon} aria-hidden="true" />
+      <span className={styles.teamName}>{invite.teamName}</span>
+      <div className={ui.actions}>
+        <GhostButton size="sm" onClick={handleDecline} disabled={isJoining}>
+          Hide
+        </GhostButton>
+        <SecondaryButton size="sm" onClick={handleJoin} loading={isJoining}>
+          Join team
+        </SecondaryButton>
+      </div>
+    </li>
   );
 }

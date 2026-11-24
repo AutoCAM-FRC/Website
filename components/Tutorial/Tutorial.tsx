@@ -30,7 +30,7 @@ const copy: Array<[string, string]> = [
   ['Upload a STEP file', 'Choose “Load tutorial part” to fill this form, then click Upload. This saves a practice copy using the normal upload flow.'],
   ['Parts are grouped by stock', 'The AL 6061 card groups parts by nominal thickness. Click Next to open its plate workspace.'],
   ['Choose parts and quantities', 'Available parts shows what is left to assign. One sample part is already on the tutorial plate.'],
-  ['Check the physical stock', 'Width, height, and true depth describe the sheet you will load. This plate is a 24 × 48 × 0.125 in sheet.'],
+  ['Check the physical stock', 'Width, height, and measured thickness describe the sheet you will load. This plate is a 24 × 48 × 0.125 in sheet.'],
   ['Review the arrangement', 'Click View arrangement in the highlighted job row to inspect the layout and open its CAM settings.'],
   ['Choose tools and review CAM', 'The preset machine and all nine tools are selected. Click Start CAM to open the three-program result.'],
   ['Inspect and download the result', 'Click the CAM result in the highlighted job row. The bundle contains the Fusion document and three verified NC programs. Review and simulate before any cutting.'],
@@ -157,9 +157,8 @@ export default function Tutorial() {
     }
   }, [running, step, destination, onRoute, router]);
 
-  useEffect(() => {
-    if (navigatingTo && path === navigatingTo) setNavigatingTo(null);
-  }, [navigatingTo, path]);
+  // Arrived where the step sent us: clear the flag during render (no extra effect pass).
+  if (navigatingTo && path === navigatingTo) setNavigatingTo(null);
 
   useEffect(() => {
     if (!visible || !practice) return;
@@ -192,10 +191,10 @@ export default function Tutorial() {
         r = node.getBoundingClientRect();
       }
       const next = {
-        left: Math.max(8, Math.min(r.left - 6, window.innerWidth - 24)),
-        top: Math.max(8, Math.min(r.top - 6, window.innerHeight - 24)),
-        width: Math.min(r.width + 12, window.innerWidth - 16),
-        height: Math.min(r.bottom + 6, window.innerHeight - 8) - Math.max(8, r.top - 6),
+        left: Math.max(8, Math.min(r.left - 12, window.innerWidth - 24)),
+        top: Math.max(8, Math.min(r.top - 12, window.innerHeight - 24)),
+        width: Math.min(r.width + 24, window.innerWidth - 16),
+        height: Math.min(r.bottom + 12, window.innerHeight - 8) - Math.max(8, r.top - 12),
       };
       next.width = Math.min(next.width, window.innerWidth - next.left - 8);
       next.height = Math.min(next.height, window.innerHeight - next.top - 8);
@@ -324,8 +323,8 @@ export default function Tutorial() {
     return (
       <div className={styles.chip} role="status">
         <Compass aria-hidden="true" />
-        <span>Tour paused on step {step + 1} of {STEP_COUNT}</span>
-        <Button size="sm" variant="primary" onClick={() => destination && router.push(destination)}>Return to tour</Button>
+        <span>Tour paused · step {step + 1} of {STEP_COUNT}</span>
+        <Button size="sm" variant="secondary" onClick={() => destination && router.push(destination)}>Return to tour</Button>
         <Button size="sm" variant="ghost" onClick={() => void skip()} disabled={busy}>Skip tour</Button>
       </div>
     );

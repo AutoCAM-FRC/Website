@@ -6,10 +6,10 @@ import { motion, AnimatePresence } from "framer-motion";
 import styles from "./drafts.module.css";
 import { useState, useEffect } from "react";
 import { useDashboardEvents } from "@/app/dashboard/dashboardTeam";
-import { GhostButton, PrimaryButton, SecondaryButton } from "@/components/Buttons/Buttons";
+import { Button, DangerButton, LinkButton, SecondaryButton } from "@/components/Buttons/Buttons";
 import { Badge, Card, CardGrid, EmptyState, Page } from "@/components/ui/ui";
 import { useRouter } from "next/navigation";
-import { Draft, PendingCategory } from "@/app/types";
+import { Draft } from "@/app/types";
 
 function formatRelativeTime(date: Date): string {
   const now = new Date();
@@ -45,7 +45,7 @@ function calculateCompleteness(draft: Draft): number {
 function getMissingFields(draft: Draft): string[] {
   const missing: string[] = [];
   if (!draft.name) missing.push("Name");
-  if (!draft.epic) missing.push("Epic");
+  if (!draft.epic) missing.push("Subsystem");
   if (!draft.ticket) missing.push("Ticket");
   if (!draft.quantity) missing.push("Quantity");
   if (!draft.has_file) missing.push("File");
@@ -70,6 +70,8 @@ function DraftCard({
 }) {
   const completeness = calculateCompleteness(draft);
   const missingFields = getMissingFields(draft);
+  const complete = missingFields.length === 0;
+  const [confirming, setConfirming] = useState(false);
 
   return (
     <motion.div
@@ -81,7 +83,7 @@ function DraftCard({
     >
       <Card className={styles.draftCard}>
         <div className={styles.cardHeader}>
-          <Badge accent={draft.type === "part"}>
+          <Badge>
             {draft.type === "part" ? "Part" : "Box tube"}
           </Badge>
           <span className={styles.draftDate}>
@@ -105,21 +107,38 @@ function DraftCard({
           aria-valuemax={100}
           aria-label="Draft completeness"
         >
-          <div className={styles.progressBar} style={{ width: `${completeness}%` }} />
+          <div
+            className={`${styles.progressBar} ${complete ? styles.progressComplete : ""}`}
+            style={{ width: `${completeness}%` }}
+          />
         </div>
         <p className={styles.progressText}>
-          {missingFields.length > 0
-            ? `Missing ${missingFields.join(", ").toLowerCase()}`
-            : "Ready to upload"}
+          {complete
+            ? "All fields filled in. Not uploaded yet."
+            : `Missing ${missingFields.join(", ").toLowerCase()}`}
         </p>
 
         <div className={styles.cardActions}>
-          <SecondaryButton onClick={onResume} disabled={isDeleting}>
-            Resume
-          </SecondaryButton>
-          <GhostButton onClick={onDelete} disabled={isDeleting}>
-            Delete
-          </GhostButton>
+          {confirming ? (
+            <>
+              <span className={styles.confirmText} role="status">Delete this draft?</span>
+              <Button size="sm" variant="ghost" onClick={() => setConfirming(false)} disabled={isDeleting}>
+                Keep
+              </Button>
+              <DangerButton size="sm" onClick={onDelete} loading={isDeleting}>
+                Delete
+              </DangerButton>
+            </>
+          ) : (
+            <>
+              <SecondaryButton size="sm" onClick={onResume} disabled={isDeleting}>
+                {complete ? "Resume and upload" : "Resume"}
+              </SecondaryButton>
+              <DangerButton size="sm" onClick={() => setConfirming(true)} disabled={isDeleting}>
+                Delete
+              </DangerButton>
+            </>
+          )}
         </div>
       </Card>
     </motion.div>
@@ -132,6 +151,7 @@ export default function DraftsPage() {
   const [drafts, setDrafts] = useState<Draft[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [deletingIds, setDeletingIds] = useState<Set<number>>(new Set());
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!team) {
@@ -147,11 +167,15 @@ export default function DraftsPage() {
       setIsLoading(true);
       try {
         const res = await fetch(`/api/teams/${teamId}/drafts`);
-        if (res.ok && mounted) {
+        if (!mounted) return;
+        if (res.ok) {
           setDrafts(await res.json());
+        } else {
+          setError("Drafts could not be loaded. Refresh the page to try again.");
         }
       } catch (err) {
         console.error("Failed to load drafts:", err);
+        if (mounted) setError("Drafts could not be loaded. Check your connection and refresh.");
       } finally {
         if (mounted) setIsLoading(false);
       }
@@ -163,14 +187,19 @@ export default function DraftsPage() {
 
   async function handleDelete(draftId: number) {
     setDeletingIds(prev => new Set([...prev, draftId]));
+    setError(null);
     try {
       const res = await fetch(`/api/drafts/${draftId}`, { method: "DELETE" });
       if (res.ok) {
         setDrafts(prev => prev.filter(d => d.id !== draftId));
         notifyDraftCountChange?.();
+      } else {
+        const problem = await res.json().catch(() => null);
+        setError(problem?.message ?? "The draft could not be deleted. Try again.");
       }
     } catch (err) {
       console.error("Failed to delete draft:", err);
+      setError("The draft could not be deleted. Check your connection and try again.");
     } finally {
       setDeletingIds(prev => {
         const next = new Set(prev);
@@ -194,17 +223,19 @@ export default function DraftsPage() {
       title="Drafts"
       actions={
         drafts.length > 0 ? (
-          <PrimaryButton onClick={() => router.push("/dashboard/upload")}>
+          <LinkButton variant="primary" href="/dashboard/upload">
             New upload
-          </PrimaryButton>
+          </LinkButton>
         ) : undefined
       }
     >
+      {error && <p className={styles.error} role="alert">{error}</p>}
       {drafts.length === 0 ? (
         <EmptyState title="No drafts yet">
-          <PrimaryButton onClick={() => router.push("/dashboard/upload")}>
+          <p className={styles.emptyText}>Uploads you start save here automatically until you finish them.</p>
+          <LinkButton variant="primary" href="/dashboard/upload">
             New upload
-          </PrimaryButton>
+          </LinkButton>
         </EmptyState>
       ) : (
         <CardGrid>

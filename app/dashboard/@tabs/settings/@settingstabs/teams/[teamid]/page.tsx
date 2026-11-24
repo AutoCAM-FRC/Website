@@ -1,10 +1,9 @@
 "use client";
 
-import { DangerButton } from "@/components/Buttons/Buttons";
-import styles from "./team.module.css";
+import { DangerButton, SecondaryButton } from "@/components/Buttons/Buttons";
+import ui from "../../../settings.module.css";
+import { SettingsDialog } from "../../../SettingsDialog";
 import { useEffect, useState } from "react";
-import { motion } from "framer-motion";
-import { PrimaryButton } from "@/components/Buttons/Buttons";
 import FusionInputs from "./FusionInputs/FusionInputs";
 import CollaboratorsSettingsPage from "./Collaborators/Collaborators";
 import { useTabEvents } from "../../../../settings/teamUpdate";
@@ -13,42 +12,47 @@ import ApiKeys from "./ApiKeys/ApiKeys";
 import FusionServer from "./FusionServer/FusionServer";
 import { authClient } from "@/lib/auth/client";
 
-const sectionDelayStep = 0.04;
-const sectionEase = [0.22, 1, 0.36, 1] as const;
 
 function TeamName({
   oldTeamName,
-  rename = true,
   handleFormSubmit,
 }: {
   oldTeamName: string;
-  rename?: boolean;
-  handleFormSubmit: (teamName: string) => void;
+  handleFormSubmit: (teamName: string) => Promise<boolean>;
 }) {
   const [teamName, setTeamName] = useState(oldTeamName);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const trimmed = teamName.trim();
+  const changed = trimmed.length > 0 && trimmed !== oldTeamName;
   return (
     <form
-      className={styles.teamNameForm}
-      onSubmit={(e) => {
+      className={ui.section}
+      onSubmit={async (e) => {
         e.preventDefault();
-        handleFormSubmit(teamName);
+        if (!changed) return;
+        setSaving(true);
+        setError(null);
+        const ok = await handleFormSubmit(trimmed);
+        setSaving(false);
+        if (!ok) setError("Could not rename the team. Try again.");
       }}
     >
-      <label className={styles.sectionLabel}>Team Name</label>
-      <div id={styles.teamNameContainer}>
-        <div id={styles.teamNameInputContainer}>
-          <input
-            type="text"
-            placeholder="Add Team Name"
-            value={teamName}
-            min={3}
-            onChange={(val) => setTeamName(val.target.value)}
-          />
-        </div>
-        <PrimaryButton type="submit" id={styles.teamNameButton}>
-          <span className="textGradient">{rename ? "Rename" : "Save"}</span>
-        </PrimaryButton>
+      <h2 className={ui.sectionTitle}>Team name</h2>
+      <div className={ui.inline}>
+        <input
+          className={ui.input}
+          type="text"
+          aria-label="Team name"
+          value={teamName}
+          minLength={3}
+          onChange={(val) => setTeamName(val.target.value)}
+        />
+        <SecondaryButton type="submit" disabled={!changed} loading={saving}>
+          Rename
+        </SecondaryButton>
       </div>
+      {error && <p role="alert" className={ui.error}>{error}</p>}
     </form>
   );
 }
@@ -279,154 +283,84 @@ export default function TeamSettingsPage() {
     }
   };
 
-  let sectionIndex = 0;
-  const getNextSectionMotion = () => {
-    const transition = {
-      delay: sectionIndex * sectionDelayStep,
-      duration: 0.26,
-      ease: sectionEase,
-    };
-    sectionIndex += 1;
-    return {
-      initial: { opacity: 0, y: 8 },
-      animate: { opacity: 1, y: 0 },
-      transition,
-    };
-  };
+  const canAdmin = isAdmin && emailVerified;
 
   return (
-    <motion.div
-      className={styles.teamPage}
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      transition={{ duration: 0.18 }}
-    >
-      <div className={styles.teamContainer}>
-        <motion.div {...getNextSectionMotion()}>
-          <h1 className={styles.teamTitle}>{teamName}</h1>
-          <hr className={styles.teamDivider} />
-        </motion.div>
-        {isAdmin && emailVerified && teamName ? (
-          <motion.div {...getNextSectionMotion()}>
-            <TeamName
-              oldTeamName={teamName}
-              handleFormSubmit={async (newName) => {
-                const response = await fetch("/api/teams/" + teamDbId, {
-                  method: "PATCH",
-                  headers: {
-                    "Content-Type": "application/json",
-                  },
-                  body: JSON.stringify({ name: newName }),
-                });
-                if (response.ok) {
-                  setTeamName(newName);
-                  notifyUpdate();
-                } else {
-                  console.error("Error renaming team:", await response.text());
-                }
-              }}
-            />
-          </motion.div>
-        ) : null}
-        <br />
-        <motion.div {...getNextSectionMotion()}>
-          <CollaboratorsSettingsPage
-            teamDbId={teamDbId}
-            readOnly={!isAdmin || !emailVerified}
-          />
-        </motion.div>
-        <br />
-        {((isAdmin && emailVerified) || isGuest) && (
-          <motion.div {...getNextSectionMotion()}>
-            <FusionInputs
-              teamId={teamDbId}
-              readOnly={isGuest}
-            />
-          </motion.div>
-        )}
-      </div>
-      {isAdmin && emailVerified && (
-        <>
-          <motion.div {...getNextSectionMotion()}>
-            <br />
-            <ApiKeys />
-          </motion.div>
-          <motion.div {...getNextSectionMotion()}>
-            <br />
-            <FusionServer />
-          </motion.div>
-        </>
+    <div className={ui.stack}>
+      {canAdmin && teamName ? (
+        <TeamName
+          key={teamName}
+          oldTeamName={teamName}
+          handleFormSubmit={async (newName) => {
+            const response = await fetch("/api/teams/" + teamDbId, {
+              method: "PATCH",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ name: newName }),
+            });
+            if (response.ok) {
+              setTeamName(newName);
+              notifyUpdate();
+              return true;
+            }
+            console.error("Error renaming team:", await response.text());
+            return false;
+          }}
+        />
+      ) : (
+        <section className={ui.section}>
+          <h2 className={ui.sectionTitle}>{teamName || "Team"}</h2>
+        </section>
       )}
+      <CollaboratorsSettingsPage teamDbId={teamDbId} readOnly={!canAdmin} />
+      {(canAdmin || isGuest) && <FusionInputs teamId={teamDbId} readOnly={isGuest} />}
+      {canAdmin && <ApiKeys />}
+      {canAdmin && <FusionServer />}
 
-      <motion.div className={styles.teamActions} {...getNextSectionMotion()}>
-        <DangerButton onClick={handleLeaveClick}>Leave team</DangerButton>
-        {isOwner && (
-          <DangerButton onClick={() => setShowDeleteModal(true)}>
-            Delete team
-          </DangerButton>
-        )}
-      </motion.div>
-      {leaveError && <p className={styles.leaveError}>{leaveError}</p>}
+      <section className={ui.danger}>
+        <div>
+          <h2 className={ui.sectionTitle}>Leave or delete</h2>
+          <p className={ui.hint}>
+            {isOwner
+              ? "Owners transfer ownership before leaving. Deleting removes the team and all of its data for everyone."
+              : "Leaving removes your access to this team's parts, plates and settings."}
+          </p>
+        </div>
+        <div className={ui.actions}>
+          <DangerButton onClick={handleLeaveClick}>Leave team</DangerButton>
+          {isOwner && <DangerButton onClick={() => setShowDeleteModal(true)}>Delete team</DangerButton>}
+        </div>
+        {leaveError && <p role="alert" className={ui.error}>{leaveError}</p>}
+      </section>
 
       {showLeaveModal && (
-        <div className={styles.modalOverlay}>
-          <div className={styles.leaveModal}>
-            <h3>Leave Team?</h3>
-            <p>
-              Are you sure you want to leave <strong>{teamName}</strong>? You
-              will lose access to all team resources.
-            </p>
-            <div className={styles.modalButtons}>
-              <button
-                className={styles.cancelButton}
-                onClick={() => setShowLeaveModal(false)}
-                disabled={isLeaving}
-              >
-                Cancel
-              </button>
-              <button
-                className={styles.confirmLeaveButton}
-                onClick={handleLeaveTeam}
-                disabled={isLeaving}
-              >
-                {isLeaving ? "Leaving..." : "Leave Team"}
-              </button>
-            </div>
-          </div>
-        </div>
+        <SettingsDialog
+          title="Leave team?"
+          busy={isLeaving}
+          onClose={() => setShowLeaveModal(false)}
+          actions={
+            <>
+              <SecondaryButton onClick={() => setShowLeaveModal(false)} disabled={isLeaving}>Cancel</SecondaryButton>
+              <DangerButton onClick={handleLeaveTeam} loading={isLeaving}>
+                {isLeaving ? "Leaving…" : "Leave team"}
+              </DangerButton>
+            </>
+          }
+        >
+          <p>You will lose access to everything in <strong>{teamName}</strong>.</p>
+        </SettingsDialog>
       )}
 
       {showTransferModal && (
-        <div className={styles.modalOverlay}>
-          <div className={styles.transferModal}>
-            <h3>Transfer Ownership</h3>
-            <p>
-              As the owner, you must transfer ownership before leaving.
-              {isAdmin && adminCount <= 1 && (
-                <>
-                  <br />
-                  <br />
-                  You are also the only admin. The new owner will be made an
-                  admin.
-                </>
-              )}
-            </p>
-            <label className={styles.transferLabel}>Select new owner:</label>
-            <select
-              className={styles.transferSelect}
-              value={selectedNewOwner || ""}
-              onChange={(e) => setSelectedNewOwner(e.target.value || null)}
-            >
-              <option value="">Choose a member...</option>
-              {otherMembers.map((member) => (
-                <option key={member.email} value={member.email}>
-                  {member.name} {member.admin ? "(Admin)" : "(Member)"}
-                </option>
-              ))}
-            </select>
-            <div className={styles.modalButtons}>
-              <button
-                className={styles.cancelButton}
+        <SettingsDialog
+          title="Transfer ownership"
+          busy={isLeaving}
+          onClose={() => {
+            setShowTransferModal(false);
+            setSelectedNewOwner(null);
+          }}
+          actions={
+            <>
+              <SecondaryButton
                 onClick={() => {
                   setShowTransferModal(false);
                   setSelectedNewOwner(null);
@@ -434,47 +368,55 @@ export default function TeamSettingsPage() {
                 disabled={isLeaving}
               >
                 Cancel
-              </button>
-              <button
-                className={styles.confirmTransferButton}
-                onClick={handleTransferAndLeave}
-                disabled={isLeaving || !selectedNewOwner}
-              >
-                {isLeaving ? "Transferring..." : "Transfer & Leave"}
-              </button>
-            </div>
+              </SecondaryButton>
+              <DangerButton onClick={handleTransferAndLeave} loading={isLeaving} disabled={!selectedNewOwner}>
+                {isLeaving ? "Transferring…" : "Transfer and leave"}
+              </DangerButton>
+            </>
+          }
+        >
+          <p>
+            Choose who owns <strong>{teamName}</strong> after you leave.
+            {isAdmin && adminCount <= 1 && " You are the only admin, so the new owner will also become an admin."}
+          </p>
+          <div className={ui.field}>
+            <label className={ui.label} htmlFor="transfer-owner">New owner</label>
+            <select
+              id="transfer-owner"
+              className={ui.select}
+              value={selectedNewOwner || ""}
+              onChange={(e) => setSelectedNewOwner(e.target.value || null)}
+            >
+              <option value="">Choose a member…</option>
+              {otherMembers.map((member) => (
+                <option key={member.email} value={member.email}>
+                  {member.name} ({member.admin ? "admin" : "member"})
+                </option>
+              ))}
+            </select>
           </div>
-        </div>
+        </SettingsDialog>
       )}
 
       {showDeleteModal && (
-        <div className={styles.modalOverlay}>
-          <div className={styles.deleteModal}>
-            <h3>Delete Team?</h3>
-            <p>
-              This action is <strong>permanent</strong> and cannot be undone.
-              All team data, including materials, machines, API keys, and
-              members will be deleted.
-            </p>
-            <div className={styles.modalButtons}>
-              <button
-                className={styles.cancelButton}
-                onClick={() => setShowDeleteModal(false)}
-                disabled={isDeleting}
-              >
-                Cancel
-              </button>
-              <button
-                className={styles.confirmDeleteButton}
-                onClick={handleDeleteTeam}
-                disabled={isDeleting}
-              >
-                {isDeleting ? "Deleting..." : "Delete Team"}
-              </button>
-            </div>
-          </div>
-        </div>
+        <SettingsDialog
+          title="Delete team?"
+          busy={isDeleting}
+          onClose={() => setShowDeleteModal(false)}
+          actions={
+            <>
+              <SecondaryButton onClick={() => setShowDeleteModal(false)} disabled={isDeleting}>Cancel</SecondaryButton>
+              <DangerButton onClick={handleDeleteTeam} loading={isDeleting}>
+                {isDeleting ? "Deleting…" : "Delete team"}
+              </DangerButton>
+            </>
+          }
+        >
+          <p>
+            This is permanent. Every material, machine, API key and member of <strong>{teamName}</strong> is removed.
+          </p>
+        </SettingsDialog>
       )}
-    </motion.div>
+    </div>
   );
 }

@@ -1,9 +1,10 @@
 "use client";
 
-import Image from "next/image";
-import { AnimatePresence, motion } from "framer-motion";
+import { Download } from "lucide-react";
+import { Button, buttonClass } from "@/components/Buttons/Buttons";
 import styles from "../../partstoplates.module.css";
-import { ModalPortal } from "./ModalPortal";
+import { WorkspaceModal } from "./WorkspaceModal";
+import { ArrangePreview } from "./ArrangePreview";
 
 type CamDownloadModalProps = {
   open: boolean;
@@ -31,132 +32,59 @@ export function CamDownloadModal({
   onOpenDeleteConfirm,
 }: CamDownloadModalProps) {
   return (
-    <ModalPortal>
-      <AnimatePresence>
-        {open && (
-          <motion.div
-            className={styles.camModalOverlay}
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            onClick={onClose}
-          >
-            <motion.div
-              className={styles.camModal}
-              data-tour-modal="true"
-              initial={{ opacity: 0, scale: 0.98, y: 12 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.98, y: 12 }}
-              transition={{ type: "spring", damping: 25, stiffness: 300 }}
-              onClick={(e) => e.stopPropagation()}
+    <WorkspaceModal
+      open={open}
+      tourTarget
+      wide
+      title="CAM files ready to review"
+      onClose={onClose}
+      footerStart={
+        <>
+          {machineName ? <span>Machine: {machineName}</span> : null}
+          {machiningTime ? (
+            <span>
+              Machining time: <span className="num">{machiningTime}</span>
+            </span>
+          ) : null}
+        </>
+      }
+      footer={
+        <>
+          <Button onClick={onClose} disabled={loading}>
+            Close
+          </Button>
+          {camBundleUrl ? (
+            <a
+              href={camBundleUrl}
+              download
+              className={buttonClass({ variant: "primary" })}
+              data-tour="download-cam"
+              onClick={onOpenDeleteConfirm}
             >
-              <div className={styles.camModalHeader}>
-                <span>CAM Bundle Ready for Review</span>
-                <button
-                  type="button"
-                  className={styles.camModalClose}
-                  onClick={onClose}
-                >
-                  <Image
-                    src="/settings/teams/X.svg"
-                    alt="Close"
-                    width={16}
-                    height={16}
-                    style={{ filter: "invert(1)" }}
-                  />
-                </button>
-              </div>
-              <div className={styles.camModalBody}>
-                <p>Review the included Fusion document, simulate the setup, and verify stock, fixtures, tools, and machine origin before running the NC programs.</p>
-                <div className={styles.camModalControls}>
-                  <label className={styles.camModalLabel}>Arrange Preview</label>
-                  {loading ? (
-                    <div className={styles.camModalPlaceholder}>Loading…</div>
-                  ) : arrangePreviewUrl ? (
-                    arrangePreviewType === "image" ? (
-                      <div style={{ display: "grid", gap: 8 }}>
-                        <img
-                          src={arrangePreviewUrl}
-                          alt="Arrangement screenshot"
-                          className={styles.camModalImage}
-                        />
-                      </div>
-                    ) : (
-                      <div className={styles.camModalPlaceholder}>
-                        <div>No preview available.</div>
-                        <div
-                          style={{
-                            display: "flex",
-                            gap: 10,
-                            justifyContent: "center",
-                            marginTop: 8,
-                          }}
-                        >
-                          <a
-                            href={arrangePreviewUrl}
-                            target="_blank"
-                            rel="noreferrer"
-                          >
-                            Open
-                          </a>
-                          <a href={arrangePreviewUrl} download>
-                            Download
-                          </a>
-                        </div>
-                      </div>
-                    )
-                  ) : (
-                    <div className={styles.camModalPlaceholder}>
-                      No arrange screenshot found.
-                    </div>
-                  )}
-                  {error ? (
-                    <div className={styles.camModalError}>{error}</div>
-                  ) : null}
-                </div>
-              </div>
-              <div className={styles.camModalFooter}>
-                <div className={styles.camModalFooterLeft}>
-                  {machineName ? <div>{`Machine: ${machineName}`}</div> : null}
-                  {machiningTime ? (
-                    <div>{`Machining time: ${machiningTime}`}</div>
-                  ) : null}
-                </div>
-                <div className={styles.camModalFooterRight}>
-                  <button
-                    type="button"
-                    className={styles.camModalCancel}
-                    onClick={onClose}
-                    disabled={loading}
-                  >
-                    Close
-                  </button>
-                  {camBundleUrl ? (
-                    <a
-                      href={camBundleUrl}
-                      download
-                      className={styles.camModalConfirm}
-                      style={{ textAlign: "center" }}
-                      data-tour="download-cam"
-                      onClick={onOpenDeleteConfirm}
-                    >
-                      Download CAM
-                    </a>
-                  ) : (
-                    <button
-                      type="button"
-                      className={styles.camModalConfirm}
-                      disabled
-                    >
-                      CAM Not Available
-                    </button>
-                  )}
-                </div>
-              </div>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </ModalPortal>
+              <Download aria-hidden="true" />
+              Download CAM
+            </a>
+          ) : (
+            <Button variant="primary" disabled>
+              CAM not available
+            </Button>
+          )}
+        </>
+      }
+    >
+      <p>
+        Open the included Fusion document, simulate the setup, and check stock, fixtures, tools and machine
+        origin before running the NC programs.
+      </p>
+      <div className={styles.camModalControls}>
+        <span className={styles.camModalLabel}>Arrangement preview</span>
+        <ArrangePreview loading={loading} url={arrangePreviewUrl} type={arrangePreviewType} />
+        {error ? (
+          <p className={styles.camModalError} role="alert">
+            {error}
+          </p>
+        ) : null}
+      </div>
+    </WorkspaceModal>
   );
 }
