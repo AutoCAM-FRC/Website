@@ -25,6 +25,8 @@
   position: fixed;
   z-index: 2147482998;
   background: rgba(0, 0, 0, 0.72);
+  /* Dims the page without trapping it: the rest of the app stays clickable. */
+  pointer-events: none;
   transition:
     left 240ms var(--ease-out),
     top 240ms var(--ease-out),
@@ -104,56 +106,65 @@
 .controls {
   display: flex;
   justify-content: space-between;
-  gap: 14px;
+  gap: var(--space-3);
   margin-top: 18px;
 }
 
-.controls button,
-.dismiss {
-  height: 40px;
-  padding: 0 18px;
-  border-radius: 10px;
+.cardHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin: -6px -8px 10px 0;
+}
+
+.stepCount {
+  color: var(--muted);
+  font-size: var(--fs-meta);
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.errorBox {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid rgba(240, 96, 90, 0.35);
+  border-radius: var(--radius-control);
+  background: rgba(240, 96, 90, 0.08);
+}
+
+.errorBox .error {
+  margin: 0;
+}
+
+/* Shown when the user leaves the tour's screen on purpose. */
+.chip {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 2147483002;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  max-width: calc(100vw - 32px);
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
   border: 1px solid var(--border-strong);
-  background: var(--surface-3);
-  color: var(--text-strong);
-  font: 600 14px var(--font-ui), sans-serif;
-  transition:
-    background-color 160ms var(--ease-out),
-    transform 120ms var(--ease-out);
+  border-radius: var(--radius-card);
+  background: var(--surface-2);
+  box-shadow: 0 16px 40px -16px rgba(0, 0, 0, 0.9);
+  color: var(--text);
+  font-size: var(--fs-secondary);
+  animation: cardIn 220ms var(--ease-out) both;
 }
 
-.controls button:hover:not(:disabled),
-.dismiss:hover {
-  background: #2a2a2a;
-}
-
-.controls button:active:not(:disabled),
-.dismiss:active {
-  transform: translateY(1px) scale(0.99);
-}
-
-.controls button:last-child {
-  background: var(--yellow-2);
-  color: #17150b;
-  border-color: transparent;
-}
-
-.controls button:last-child:hover:not(:disabled) {
-  background: var(--yellow-1);
-}
-
-.controls button:disabled {
-  cursor: not-allowed;
-}
-
-.controls button:first-child:disabled {
-  opacity: 0.45;
-}
-
-.controls button:last-child:disabled {
-  background: var(--surface-3);
-  color: #8a8a8a;
-  border-color: var(--border);
+.chip > svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--accent);
 }
 
 .card .error {
@@ -172,8 +183,17 @@
 }
 
 .card .complete {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   color: #b6e7bf;
   font-weight: 600;
+}
+
+.card .complete svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
 }
 
 .card .nextAction {
@@ -185,12 +205,10 @@
 
 .nextAction strong {
   display: block;
-  color: #a3a3a3;
-  font-size: 11px;
+  color: var(--muted);
+  font-size: var(--fs-meta);
   font-weight: 500;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  margin-bottom: 4px;
+  margin-bottom: 2px;
 }
 
 @keyframes cardIn {
@@ -221,6 +239,13 @@
 
   .card p {
     font-size: 13px;
+  }
+
+  .chip {
+    right: 12px;
+    left: 12px;
+    bottom: 12px;
+    flex-wrap: wrap;
   }
 
   .badge {

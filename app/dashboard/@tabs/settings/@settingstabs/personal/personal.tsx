@@ -1,10 +1,12 @@
 "use client";
 
 import styles from "./personal.module.css";
-import { useEffect, useRef, useState } from "react";
-import { PrimaryButton } from "@/components/Buttons/Buttons";
+import ui from "../../settings.module.css";
+import { useEffect, useState } from "react";
+import { MailCheck, MailWarning } from "lucide-react";
+import { Button, DangerButton, PrimaryButton, SecondaryButton } from "@/components/Buttons/Buttons";
+import { SettingsDialog } from "../../SettingsDialog";
 import { authClient } from "@/lib/auth/client";
-import Image from "next/image";
 import { useRouter } from "next/navigation";
 
 export default function PersonalSettingsPage() {
@@ -128,20 +130,6 @@ export default function PersonalSettingsPage() {
     }
   }
 
-  const fileInputRef = useRef<HTMLInputElement>(null);
-
-  const handleProfileClick = () => {
-    fileInputRef.current?.click();
-  };
-
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      // TODO: Handle file upload when API is ready
-      console.log("Selected file:", file.name);
-    }
-  };
-
   const handleDeleteAccount = async () => {
     setIsDeleting(true);
     try {
@@ -156,140 +144,103 @@ export default function PersonalSettingsPage() {
     }
   };
 
+  const isDirty = username !== originalUsername || email !== originalEmail;
+
   if (isLoading) {
     return (
-      <div className={styles.personalContainer}>
-        <h1>Personal</h1>
-        <hr />
-        <p>Loading...</p>
+      <div className={ui.stack} aria-busy="true">
+        <section className={ui.section}>
+          <h2 className={ui.sectionTitle}>Profile</h2>
+          <p className={ui.hint}>Loading your profile…</p>
+        </section>
       </div>
     );
   }
 
   return (
-    <div className={styles.personalContainer}>
-      <h1>Personal</h1>
-      <hr />
-      <div className={styles.contentWrapper}>
-        <form onSubmit={handleSubmit} className={styles.formSection}>
-          <label>Username</label>
+    <div className={ui.stack}>
+      <form onSubmit={handleSubmit} className={`${ui.section} ${styles.form}`}>
+        <h2 className={ui.sectionTitle}>Profile</h2>
+        <div className={ui.field}>
+          <label className={ui.label} htmlFor="settings-name">Name</label>
           <input
+            id="settings-name"
+            className={ui.input}
             type="text"
+            autoComplete="name"
             value={username}
             onChange={(val) => setUsername(val.target.value)}
           />
-          <label>Email</label>
+        </div>
+        <div className={ui.field}>
+          <label className={ui.label} htmlFor="settings-email">Email</label>
           <input
+            id="settings-email"
+            className={ui.input}
             type="email"
             value={email}
             onChange={(val) => setEmail(val.target.value)}
-            autoComplete="off"
-            data-lpignore="true"
-            data-form-type="other"
+            autoComplete="email"
+            aria-describedby="settings-email-status"
           />
-          <div className={styles.emailStatusRow}>
-            <span className={styles.emailStatus}>
-              {emailVerified ? "Email verified" : "Email not verified"}
+          <div className={styles.emailStatusRow} id="settings-email-status">
+            <span className={emailVerified ? styles.verified : styles.unverified}>
+              {emailVerified ? <MailCheck aria-hidden="true" /> : <MailWarning aria-hidden="true" />}
+              {emailVerified ? "Verified" : "Not verified"}
             </span>
             {!emailVerified && (
-              <button
-                type="button"
-                className={styles.resendButton}
+              <Button
+                size="sm"
+                variant="ghost"
                 onClick={handleResendVerification}
-                disabled={resendCooldown > 0 || isSendingVerification}
+                disabled={resendCooldown > 0}
+                loading={isSendingVerification}
               >
-                {isSendingVerification
-                  ? "Sending..."
-                  : resendCooldown > 0
-                  ? `Resend (${resendCooldown}s)`
-                  : "Resend verification"}
-              </button>
+                {resendCooldown > 0 ? `Resend in ${resendCooldown}s` : "Resend verification email"}
+              </Button>
             )}
           </div>
-          {message && (
-            <p
-              className={
-                message.type === "success" ? styles.success : styles.error
-              }
-            >
-              {message.text}
-            </p>
-          )}
-          <PrimaryButton type="submit" id={styles.submitbutton} disabled={isSaving}>
-            <span className="textGradient">
-              {isSaving ? "Saving..." : "Save"}
-            </span>
-          </PrimaryButton>
-        </form>
-
-        <div className={styles.profileCard}>
-          <div className={styles.profileImageWrapper} onClick={handleProfileClick}>
-            <div className={styles.profileImage}>
-              <Image
-                src="/dashboard/UserIcon.svg"
-                width={2000}
-                height={2000}
-                alt="Profile"
-                className={styles.profilePic}
-              />
-            </div>
-            <div className={styles.profileOverlay}>
-              <Image
-                src="/settings/edit.svg"
-                width={2000}
-                height={2000}
-                alt="Edit"
-                className={styles.editIcon}
-              />
-            </div>
-            <input
-              type="file"
-              ref={fileInputRef}
-              onChange={handleFileChange}
-              accept="image/*"
-              className={styles.fileInput}
-            />
-          </div>
-          <span className={styles.profileUsername}>{username}</span>
         </div>
-      </div>
+        {message && (
+          <p role="status" className={message.type === "success" ? ui.success : ui.error}>
+            {message.text}
+          </p>
+        )}
+        <div className={ui.actions}>
+          <PrimaryButton type="submit" loading={isSaving} disabled={!isDirty}>
+            {isSaving ? "Saving…" : "Save changes"}
+          </PrimaryButton>
+        </div>
+      </form>
 
-      <button
-        type="button"
-        className={styles.deleteAccountButton}
-        onClick={() => setShowDeleteModal(true)}
-      >
-        Delete Account
-      </button>
+      <section className={ui.danger}>
+        <div>
+          <h2 className={ui.sectionTitle}>Delete account</h2>
+          <p className={ui.hint}>Permanently removes your account and your data. This cannot be undone.</p>
+        </div>
+        <div className={ui.actions}>
+          <DangerButton onClick={() => setShowDeleteModal(true)}>Delete account</DangerButton>
+        </div>
+      </section>
 
       {showDeleteModal && (
-        <div className={styles.modalOverlay}>
-          <div className={styles.deleteModal}>
-            <h3>Delete Account?</h3>
-            <p>
-              This action is <strong>permanent</strong> and cannot be undone.
-              All your data will be deleted.
-            </p>
-            <div className={styles.modalButtons}>
-              <button
-                type="button"
-                className={styles.cancelButton}
-                onClick={() => setShowDeleteModal(false)}
-                disabled={isDeleting}
-              >
+        <SettingsDialog
+          title="Delete your account?"
+          busy={isDeleting}
+          onClose={() => setShowDeleteModal(false)}
+          actions={
+            <>
+              <SecondaryButton onClick={() => setShowDeleteModal(false)} disabled={isDeleting}>
                 Cancel
-              </button>
-              <button
-                type="button"
-                className={styles.confirmDeleteButton}
-                onClick={handleDeleteAccount}
-                disabled={isDeleting}
-              >
-                {isDeleting ? "Deleting..." : "Delete Account"}
-              </button>
-            </div>
-          </div>
-        </div>
+              </SecondaryButton>
+              <DangerButton onClick={handleDeleteAccount} loading={isDeleting}>
+                {isDeleting ? "Deleting…" : "Delete account"}
+              </DangerButton>
+            </>
+          }
+        >
+          <p>This is permanent and cannot be undone. All of your data will be deleted.</p>
+        </SettingsDialog>
       )}
     </div>
   );

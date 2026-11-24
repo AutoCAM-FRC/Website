@@ -6,6 +6,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { Users, Wrench, Zap } from "lucide-react";
 import HeroBackground from "@/components/HeroBackground/HeroBackground";
+import { buttonClass } from "@/components/Buttons/Buttons";
 
 
 function DashboardPreview() {
@@ -53,12 +54,21 @@ export default function Home() {
             </span>
           </motion.div>
         </h1>
+        <motion.p
+          className={styles.heroLede}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ delay: 0.25, duration: 0.4 }}
+        >
+          Upload STEP parts, arrange them on plates, and get reviewed Fusion 360
+          toolpaths for your FRC team.
+        </motion.p>
         <motion.div
           initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.3, duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
         >
-          <Link href="/demo" className={styles.heroCta}>
+          <Link href="/demo" className={buttonClass({ variant: "primary", size: "lg" }, styles.heroCta)}>
             Try the demo
           </Link>
         </motion.div>
@@ -88,20 +98,20 @@ export default function Home() {
               integrates seamlessly with Fusion 360, providing instant toolpaths
               for plates, box tubes, and complex parts.
             </p>
-            <div className={styles.aboutFeatures}>
-              <div className={styles.featureItem}>
+            <ul className={styles.aboutFeatures} aria-label="Highlights">
+              <li className={styles.featureItem}>
                 <Zap className={styles.featureIcon} size={18} aria-hidden />
-                <span>Instant Toolpath Generation</span>
-              </div>
-              <div className={styles.featureItem}>
+                <span>Instant toolpath generation</span>
+              </li>
+              <li className={styles.featureItem}>
                 <Users className={styles.featureIcon} size={18} aria-hidden />
-                <span>Team Collaboration</span>
-              </div>
-              <div className={styles.featureItem}>
+                <span>Team collaboration</span>
+              </li>
+              <li className={styles.featureItem}>
                 <Wrench className={styles.featureIcon} size={18} aria-hidden />
-                <span>Fusion 360 Integration</span>
-              </div>
-            </div>
+                <span>Fusion 360 integration</span>
+              </li>
+            </ul>
           </div>
           <div className={styles.aboutImageContainer}>
             <DashboardPreview />

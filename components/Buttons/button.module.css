@@ -82,6 +82,71 @@
   background: rgba(240, 96, 90, 0.1);
 }
 
+/* Sizes: one height per size everywhere. */
+.sm {
+  height: 28px;
+  min-width: 0;
+  padding: 0 var(--space-3);
+  font-size: var(--fs-secondary);
+  gap: 6px;
+}
+
+.md {
+  /* default height comes from .button */
+}
+
+.lg {
+  height: 44px;
+  padding: 0 var(--space-5);
+  font-size: 15px;
+}
+
+.iconOnly {
+  min-width: 0;
+  aspect-ratio: 1;
+  padding: 0;
+}
+
+.block {
+  width: 100%;
+}
+
+.button svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+
+.sm svg {
+  width: 14px;
+  height: 14px;
+}
+
+a.button {
+  text-decoration: none;
+}
+
+.spinner {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  animation: spin 700ms linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation-duration: 2s;
+  }
+}
+
 /* Labels follow the foreground paired with their surface. */
 .button span {
   background-image: none;

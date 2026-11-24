@@ -6,7 +6,7 @@ import AvailableParts from "./AvailableParts/AvailableParts";
 import { Header } from "./header/header";
 import PlatesToCreate from "./PlatesToCreate/PlatesToCreate";
 import { useEffect, useState } from "react";
-import { useAnimate } from "framer-motion";
+import { Button } from "@/components/Buttons/Buttons";
 import { Unassigned } from "./PlateAssignment/Unassigned";
 import { PartsToPlates } from "./PartsToPlates/PartsToPlates";
 import { useRouter } from "next/navigation";
@@ -20,7 +20,6 @@ export default function MaterialThickness({
   pcid: string;
   teamid: string;
 }) {
-  const [scope, animate] = useAnimate();
   const [partcategory, setPartcategory] = useState<PartCategory | null>(null);
   const [teamMaterials, setTeamMaterials] = useState<Material[] | null>(null);
   const [teamTools, setTeamTools] = useState<
@@ -247,30 +246,25 @@ export default function MaterialThickness({
   const hasPlates = plates.length > 0;
   const showPlateSection = hasPlates || platesLoading;
 
-  useEffect(() => {
-    animate(
-      scope.current,
-      { height: hasPlates ? "calc(50vh - 120px)" : "calc(100vh - 120px)" },
-      { duration: 0.5 }
-    );
-  }, [animate, scope, hasPlates]);
   return (
-    <div className={styles.container}>
+    <main className={styles.page}>
       <Header
+        teamid={teamid}
         material={partcategory?.material}
         thickness={partcategory?.thickness}
       />
-      <div className={styles.contentData} ref={scope}>
+      <div className={styles.row}>
         <AvailableParts epicsMap={epicsMap} sectionId="mt-parts" />
         <PlatesToCreate
           plates={plates}
           setPlates={setPlates}
           categoryId={partcategory !== null ? partcategory.id : 0}
+          defaultThickness={partcategory?.thickness}
           sectionId="mt-plates"
         />
       </div>
       {showPlateSection ? (
-        <div className={styles.contentSorting} id="mt-placement">
+        <div className={`${styles.row} ${styles.placementRow}`} id="mt-placement">
           <DemoPlacement categoryId={Number(pcid)}/>
           <Unassigned loading={unassignedLoading} sectionId="mt-unassigned" />
           <PartsToPlates
@@ -307,13 +301,13 @@ export default function MaterialThickness({
                 ) : null}
               </div>
               {isAdminOrOwner ? (
-                <button
-                  className={styles.warningToastButton}
+                <Button
+                  size="sm"
                   onClick={addMissingMaterialAndGo}
-                  disabled={isAddingMaterial}
+                  loading={isAddingMaterial}
                 >
-                  {isAddingMaterial ? "Adding..." : "Add material"}
-                </button>
+                  Add material
+                </Button>
               ) : null}
             </div>
           ) : null}
@@ -331,17 +325,14 @@ export default function MaterialThickness({
                 )}
               </div>
               {isAdminOrOwner ? (
-                <button
-                  className={styles.warningToastButton}
-                  onClick={() => goToTeamSettings("Tools")}
-                >
+                <Button size="sm" onClick={() => goToTeamSettings("Tools")}>
                   Add tools
-                </button>
+                </Button>
               ) : null}
             </div>
           ) : null}
         </div>
       ) : null}
-    </div>
+    </main>
   );
 }

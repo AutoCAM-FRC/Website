@@ -5,7 +5,8 @@ import { and, eq, desc } from 'drizzle-orm';
 import db from '@/lib/db';
 import { TutorialProgress, PracticeWorkspaces } from '@/lib/db/schema/tutorial';
 import { Parts, Jobs, PartCategoryAssignments, PlateJobs } from '@/lib/db/schema/cam';
-import { seedPractice, finishTutorial, TOUR_LAST_STEP, DEMO_EXTRA_TICKET } from '@/lib/tutorial/practice';
+import { seedPractice, finishTutorial, deletePracticeFiles, TOUR_LAST_STEP, DEMO_EXTRA_TICKET } from '@/lib/tutorial/practice';
+import { Teams } from '@/lib/db/schema/core';
 const reply=(data:object,status=200)=>NextResponse.json(data,{status,headers:{'Cache-Control':'no-store'}});
 export async function GET(req:NextRequest) {
  const session=await getAppSession(req.headers);
@@ -39,6 +40,7 @@ export async function POST(req:NextRequest) {
  }
  try {
   if(body.action==='finish') return reply(await finishTutorial(owner));
+  if(body.action==='skip') return reply(await skipTutorial(owner));
   if(body.action!=='step'||!Number.isInteger(body.step)||body.step!<0||body.step!>TOUR_LAST_STEP)return reply({message:'Invalid tutorial step.'},422);
   const progress=await db.query.TutorialProgress.findFirst({where:eq(TutorialProgress.user_id,owner)});
   if(!progress||progress.completed_at||!progress.team_id) return reply({message:'Start the tutorial first.'},409);
@@ -53,4 +55,20 @@ export async function POST(req:NextRequest) {
   if(!changed.length)return reply({message:'The tutorial moved forward. Please try again.'},409);
   return reply({step:body.step});
  }catch(error){return reply({message:error instanceof Error?error.message:'Tutorial could not finish.'},409);}
+}
+
+/** Ends the tour early. Onboarding practice teams are discarded; a demo workspace is kept. */
+async function skipTutorial(owner:string) {
+ const progress=await db.query.TutorialProgress.findFirst({where:eq(TutorialProgress.user_id,owner)});
+ if(!progress||progress.completed_at) return {mode:'onboarding',finished:true};
+ const practice=progress.team_id?await db.query.PracticeWorkspaces.findFirst({where:and(eq(PracticeWorkspaces.team_id,progress.team_id),eq(PracticeWorkspaces.owner,owner))}):null;
+ if(practice?.mode==='onboarding') {
+  await deletePracticeFiles(practice.team_id);
+  await db.transaction(async tx=>{
+   await tx.delete(Jobs).where(eq(Jobs.team_id,practice.team_id));
+   await tx.delete(Teams).where(eq(Teams.id,practice.team_id));
+  });
+ }
+ await db.update(TutorialProgress).set({completed_at:new Date(),team_id:practice?.mode==='demo'?practice.team_id:null}).where(eq(TutorialProgress.user_id,owner));
+ return {mode:practice?.mode??'onboarding',finished:true};
 }

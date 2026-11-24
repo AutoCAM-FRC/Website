@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { PartCategory, Team } from "@/app/types";
 import { useDashboardEvents } from "@/app/dashboard/dashboardTeam";
 import PageSkeleton from "@/components/PageSkeleton/PageSkeleton";
@@ -28,29 +28,15 @@ interface PartCatCardProps {
 }
 
 function PartCatCard({ partcat, teamid }: PartCatCardProps) {
-  const router = useRouter();
   const parts = partcat.parts ?? [];
   const quantity = parts.reduce((sum, { quantity }) => sum + quantity, 0);
-  const open = () => router.push(`/pc/${partcat.id}/${teamid}`);
-
   return (
-    <Card
-      interactive
-      role="link"
-      tabIndex={0}
-      aria-label={`${partcat.material} ${partcat.thickness} inch`}
-      onClick={open}
-      onKeyDown={(e) => {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          open();
-        }
-      }}
-    >
+    <Link href={`/pc/${partcat.id}/${teamid}`} className={styles.cardLink}>
+    <Card interactive>
       <div className={styles.cardHead}>
         <h2 className={styles.material}>{partcat.material}</h2>
         <Badge accent>
-          <span className="num">{partcat.thickness}&Prime;</span>
+          <span className="num">{partcat.thickness} in</span>
         </Badge>
       </div>
       <dl className={styles.stats}>
@@ -64,7 +50,11 @@ function PartCatCard({ partcat, teamid }: PartCatCardProps) {
         </div>
       </dl>
       {parts.length > 0 ? (
-        <ul className={styles.epics}>
+        <ul className={styles.epics} aria-label="Parts by epic">
+          <li className={styles.epicsHead} aria-hidden="true">
+            <span>Epic</span>
+            <span>Parts</span>
+          </li>
           {countPartsByEpic(partcat).map(({ epic, count }) => (
             <li key={epic}>
               <span>{epic}</span>
@@ -76,6 +66,7 @@ function PartCatCard({ partcat, teamid }: PartCatCardProps) {
         <p className={styles.noParts}>No parts yet</p>
       )}
     </Card>
+    </Link>
   );
 }
 

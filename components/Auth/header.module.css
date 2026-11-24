@@ -1,0 +1,47 @@
+.header {
+  position: absolute;
+  inset: 0 0 auto 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  height: 80px;
+  padding: 0 var(--space-6) 0 var(--space-4);
+  box-sizing: border-box;
+}
+
+.logoLink {
+  display: inline-flex;
+  align-items: center;
+  border-radius: var(--radius-control);
+}
+
+.logoLink:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.logo {
+  display: block;
+  width: 56px;
+  height: 56px;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+@media (max-width: 480px) {
+  .header {
+    height: 72px;
+    padding: 0 var(--space-4) 0 var(--space-3);
+  }
+
+  .logo {
+    width: 44px;
+    height: 44px;
+  }
+}

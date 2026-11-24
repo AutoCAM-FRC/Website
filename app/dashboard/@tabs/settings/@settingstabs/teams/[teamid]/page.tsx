@@ -45,7 +45,7 @@ function TeamName({
             onChange={(val) => setTeamName(val.target.value)}
           />
         </div>
-        <PrimaryButton id={styles.teamNameButton}>
+        <PrimaryButton type="submit" id={styles.teamNameButton}>
           <span className="textGradient">{rename ? "Rename" : "Save"}</span>
         </PrimaryButton>
       </div>

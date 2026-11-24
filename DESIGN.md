@@ -14,5 +14,13 @@
 - Scale: 12 meta, 13 secondary, 14 body, 16 section title, 20 dialog title, 24 page title.
 
 ## Components (components/ui)
-PageHeader, Card, EmptyState, Field/Input, Button (primary, secondary, ghost, danger), Badge.
+PageHeader, Card, EmptyState, Field/Input, Button (primary, secondary, ghost, danger), Badge, Stepper.
+
+## Buttons (components/Buttons)
+- Always use `Button` / `PrimaryButton` / `SecondaryButton` / `GhostButton` / `DangerButton`, or `LinkButton` for navigation. Never hand-style a `<button>`; use `buttonClass()` when a non-button element must look like one.
+- Sizes: `sm` 28px (in rows, cards, toolbars), `md` 36px (default, page and form actions), `lg` 44px (landing hero only). `iconOnly` buttons need an `aria-label`.
+- One gold primary per view: the action the page exists for. Everything else is secondary or ghost.
+- Destructive actions use `danger` and confirm before deleting.
+- Labels are sentence case verbs ("Log in", "Add plate", "Use recommended"). No all-caps, no letter-spacing, no gradient text.
+- Default `type` is `button`; form submits pass `type="submit"`.
 Every page renders in normal flow inside the dashboard shell; no absolutely positioned page roots.

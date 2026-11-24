@@ -5,9 +5,11 @@ import PageSkeleton from "@/components/PageSkeleton/PageSkeleton";
 import { Reorder } from "framer-motion";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useDashboardEvents } from "@/app/dashboard/dashboardTeam";
-import { GripVertical } from "lucide-react";
+import { GripVertical, Trash2 } from "lucide-react";
 import { GhostButton, PrimaryButton } from "@/components/Buttons/Buttons";
 import { Card, Page } from "@/components/ui/ui";
+
+const kindLabel = (kind: PlatesJobKind): string => (kind === "cam" ? "CAM" : "arrange");
 import styles from "./queue.module.css";
 
 type ApiPartCategory = {
@@ -203,7 +205,7 @@ export default function QueueTab() {
 
     const items = kind === "arrange" ? arrangeQueue : camQueue;
     if (items.length === 0) {
-      setNotice(`No pending ${kind.toUpperCase()} jobs to reorder.`);
+      setNotice(`No pending ${kindLabel(kind)} jobs to reorder.`);
       return;
     }
     if (kind === "arrange" && !arrangeDirty) {
@@ -216,7 +218,7 @@ export default function QueueTab() {
     }
 
     const confirmed = window.confirm(
-      `Apply new ${kind.toUpperCase()} queue order?\n\nThis will requeue jobs by deleting and recreating all pending ${kind.toUpperCase()} jobs in the new order.`
+      `Apply the new ${kindLabel(kind)} order?\n\nPending ${kindLabel(kind)} jobs are requeued in the order shown.`
     );
     if (!confirmed) return;
 
@@ -283,14 +285,14 @@ export default function QueueTab() {
       await loadQueues(teamId);
       if (skipped.length > 0) {
         setNotice(
-          `Requeued ${kind.toUpperCase()} jobs. Skipped ${skipped.length} job(s) that were no longer pending.`
+          `Requeued ${kindLabel(kind)} jobs. Skipped ${skipped.length} that ${skipped.length === 1 ? "was" : "were"} no longer pending.`
         );
       } else {
-        setNotice(`Requeued ${kind.toUpperCase()} jobs.`);
+        setNotice(`Requeued ${kindLabel(kind)} jobs.`);
       }
     } catch (err) {
       console.error("Failed to apply queue:", err);
-      setError(err instanceof Error ? err.message : "Failed to apply queue");
+      setError(err instanceof Error ? `Could not reorder the queue: ${err.message}` : "Could not reorder the queue. Refresh and try again.");
       await loadQueues(teamId).catch(() => null);
     } finally {
       setIsApplying(null);
@@ -399,9 +401,11 @@ function QueuePanel({
           <h2 className={styles.panelTitle}>{title}</h2>
           <div className={`${styles.panelMeta} num`}>{items.length} pending</div>
         </div>
-        <PrimaryButton onClick={onApply} disabled={disabled || !dirty}>
-          {applying ? "Applying\u2026" : "Apply order"}
-        </PrimaryButton>
+        {dirty || applying ? (
+          <PrimaryButton size="sm" onClick={onApply} disabled={disabled} loading={applying}>
+            {applying ? "Applying\u2026" : "Apply order"}
+          </PrimaryButton>
+        ) : null}
       </div>
       {items.length === 0 ? (
         <div className={styles.empty}>Nothing pending</div>
@@ -414,12 +418,19 @@ function QueuePanel({
               <div className={styles.itemMain}>
                 <div className={styles.itemTitle}>
                   {job.plateName} &middot; {job.material}{" "}
-                  <span className="num">{job.thickness}&Prime;</span>
+                  <span className="num">{job.thickness} in</span>
                 </div>
                 <div className={styles.itemSub}>{describe(job)}</div>
               </div>
-              <GhostButton onClick={() => onDelete(job)} disabled={disabled} aria-label={deleteLabel}>
-                Delete
+              <GhostButton
+                size="sm"
+                iconOnly
+                onClick={() => onDelete(job)}
+                disabled={disabled}
+                aria-label={`${deleteLabel} #${job.id}`}
+                title="Delete job"
+              >
+                <Trash2 aria-hidden />
               </GhostButton>
             </Reorder.Item>
           ))}

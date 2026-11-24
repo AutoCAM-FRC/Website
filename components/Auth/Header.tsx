@@ -1,69 +1,69 @@
 "use client";
-import styles from "@/app/page.module.css";
-import {motion} from "framer-motion";
-import {PrimaryButton,SecondaryButton} from "@/components/Buttons/Buttons";
-import {useRouter} from "next/navigation";
-import {useState,useEffect} from "react";
-import {authClient} from "@/lib/auth/client";
+import styles from "./header.module.css";
+import { motion } from "framer-motion";
+import { LinkButton } from "@/components/Buttons/Buttons";
+import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
+import { authClient } from "@/lib/auth/client";
 import Image from "next/image";
-export function Header({
-  delay = 1,
-  duration = 0.5,
-}: {
+import Link from "next/link";
+
+interface HeaderProps {
   delay?: number;
   duration?: number;
-}) {
-  const router = useRouter();
-  const [session, setSession] = useState<boolean | null>(null);
-  useEffect(() => {
-    authClient.getSession().then((s) => setSession(s.data != null));
-  }, []);
-  if (session === null) return;
-
-  return (
-    <div id={styles.header}>
-      <motion.div
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        transition={{ delay: delay, duration: duration }}
-      >
-        <button id={styles.headerlogoButton} onClick={() => router.push("/")}>
-          <Image
-            src="/index/Document.svg"
-            width={2000}
-            height={2000}
-            alt="logo"
-            id={styles.headerlogo}
-          />
-        </button>
-        <div>
-          {session ? (
-            <PrimaryButton
-              id={styles.loginbutton}
-              onClick={() => router.push("/dashboard")}
-              style={{ right: "10px" }}
-            >
-              <span className={styles.textGradient}>DASHBOARD</span>
-            </PrimaryButton>
-          ) : (
-            <>
-              <SecondaryButton
-                id={styles.loginbutton}
-                onClick={() => router.push("/login")}
-              >
-                <span className={styles.textGradient}>LOGIN</span>
-              </SecondaryButton>
-              <PrimaryButton
-                id={styles.signupbutton}
-                onClick={() => router.push("/signup")}
-              >
-                <span className={styles.textGradient}>SIGNUP</span>
-              </PrimaryButton>
-            </>
-          )}
-        </div>
-      </motion.div>
-    </div>
-  );
 }
 
+/**
+ * Public header for the landing and auth pages. The hero or the form owns the
+ * page's one gold action, so header actions stay secondary/ghost, and the link
+ * to the page you are already on is hidden.
+ */
+export function Header({ delay = 1, duration = 0.5 }: HeaderProps) {
+  const pathname = usePathname();
+  const [session, setSession] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    authClient
+      .getSession()
+      .then((s) => setSession(s.data != null))
+      .catch(() => setSession(false));
+  }, []);
+
+  const onLogin = pathname?.startsWith("/login");
+  const onSignup = pathname?.startsWith("/signup");
+
+  return (
+    <motion.header
+      className={styles.header}
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      transition={{ delay, duration }}
+    >
+      <Link href="/" className={styles.logoLink} aria-label="AutoCAM home">
+        <Image src="/index/Document.svg" width={56} height={56} alt="" className={styles.logo} priority />
+      </Link>
+      {session === null ? null : (
+        <nav className={styles.actions} aria-label="Account">
+          {session ? (
+            <LinkButton href="/dashboard" variant="secondary">
+              Dashboard
+            </LinkButton>
+          ) : (
+            <>
+              {!onLogin && (
+                <LinkButton href="/login" variant={onSignup ? "secondary" : "ghost"}>
+                  Log in
+                </LinkButton>
+              )}
+              {!onSignup && (
+                <LinkButton href="/signup" variant="secondary">
+                  Sign up
+                </LinkButton>
+              )}
+            </>
+          )}
+        </nav>
+      )}
+    </motion.header>
+  );
+}

@@ -11,7 +11,10 @@ import { authClient } from "@/lib/auth/client";
 import trpcClient from '@/lib/trpc/client';
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
-import { motion, AnimatePresence, useAnimate } from "framer-motion";
+import { motion, AnimatePresence } from "framer-motion";
+import Link from "next/link";
+import { Check, ChevronsUpDown, LogOut, PanelLeft, Plus, Search, TriangleAlert, UserPlus, UserRound, X } from "lucide-react";
+import { GhostButton, PrimaryButton, SecondaryButton } from "@/components/Buttons/Buttons";
 import { useSelectedLayoutSegment, usePathname } from "next/navigation";
 import { inferRouterOutputs } from "@trpc/server";
 import { AppRouter } from "@/lib/api";
@@ -42,10 +45,12 @@ function useCurrentTab() {
 }
 
 function TeamDropdown() {
-  const [teamDropdownOpen, setTeamDropdownOpen] = useState(false);
+  const [open, setOpen] = useState(false);
   const { team, teamsLoaded, markTeamsLoaded, setTeam, teamsRefreshCount } = useDashboardEvents();
   const [teams, setTeams] = useState<TeamList>([]);
-  const dropdownTeamRef = useRef<HTMLDivElement>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
   const { isCollapsed } = useSidebar();
 
   useEffect(() => {
@@ -73,68 +78,109 @@ function TeamDropdown() {
   }, [setTeam, markTeamsLoaded, teamsRefreshCount, team]);
 
   useEffect(() => {
-    function handleClickOutside(e: MouseEvent) {
-      if (
-        dropdownTeamRef.current &&
-        !dropdownTeamRef.current.contains(e.target as Node)
-      ) {
-        setTeamDropdownOpen(false);
+    if (!open) return;
+    const items = () => Array.from(menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitemradio"],[role="menuitem"]') ?? []);
+    items().find(item => item.getAttribute("aria-checked") === "true")?.focus() ?? items()[0]?.focus();
+
+    function onPointer(e: MouseEvent) {
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) setOpen(false);
+    }
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        setOpen(false);
+        triggerRef.current?.focus();
+        return;
       }
+      if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+      e.preventDefault();
+      const list = items();
+      const index = list.indexOf(document.activeElement as HTMLElement);
+      const nextIndex = e.key === "ArrowDown" ? (index + 1) % list.length : (index - 1 + list.length) % list.length;
+      list[nextIndex]?.focus();
     }
-
-    if (teamDropdownOpen) {
-      document.addEventListener("mousedown", handleClickOutside);
-    }
-
+    document.addEventListener("mousedown", onPointer);
+    document.addEventListener("keydown", onKey);
     return () => {
-      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("mousedown", onPointer);
+      document.removeEventListener("keydown", onKey);
     };
-  }, [teamDropdownOpen]);
+  }, [open]);
 
-  if (isCollapsed) {
-    return null; // Hide team dropdown when collapsed
-  }
+  if (isCollapsed) return null;
+
+  const label = team?.name || (teamsLoaded ? "No team" : "Loading…");
 
   return (
-    <div className={styles.teamDropdownContainer}>
-      <div
-        id={styles.teamdropdown}
-        onClick={() => setTeamDropdownOpen(!teamDropdownOpen)}
+    <div className={styles.teamDropdownContainer} ref={containerRef}>
+      <button
+        type="button"
+        ref={triggerRef}
+        className={styles.teamTrigger}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label={`Team: ${label}. Switch team`}
+        title={team?.name}
+        onClick={() => setOpen(value => !value)}
       >
-        <span id={styles.dropdownSelectedText}>
-          {team?.name || (teamsLoaded ? "No Teams Found" : "Loading…")}
-        </span>
-        <Image
-          loading="eager"
-          src="/dashboard/dropdownTeam.svg"
-          width={2000}
-          height={2000}
-          className={styles.teamdropdownIcon}
-          alt="dropdown arrow"
-        />
-      </div>
+        <span className={styles.teamTriggerText}>{label}</span>
+        <ChevronsUpDown aria-hidden className={styles.teamTriggerIcon} />
+      </button>
       <AnimatePresence>
-        {teamDropdownOpen && (
+        {open && (
           <motion.div
-            initial={{ opacity: 0, y: -10 }}
+            initial={{ opacity: 0, y: -4 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -10 }}
-            transition={{ duration: 0.2 }}
-            id={styles.teamdropdownMenu}
-            ref={dropdownTeamRef}
+            exit={{ opacity: 0, y: -4 }}
+            transition={{ duration: 0.14, ease: [0.22, 1, 0.36, 1] }}
+            className={styles.teamMenu}
+            role="menu"
+            aria-label="Teams"
+            ref={menuRef}
           >
-            {teams.map((t, index) => (
-              <div
-                key={index}
-                className={styles.teamdropdownItem}
-                onClick={() => {
-                  setTeam(t);
-                  setTeamDropdownOpen(false);
-                }}
-              >
-                <span>{t.name}</span>
-              </div>
-            ))}
+            {teams.length > 0 && <div className={styles.menuLabel}>Teams</div>}
+            {teams.map(t => {
+              const current = t.id === team?.id;
+              return (
+                <button
+                  type="button"
+                  key={t.id}
+                  role="menuitemradio"
+                  aria-checked={current}
+                  tabIndex={-1}
+                  className={styles.menuItem}
+                  title={t.name}
+                  onClick={() => {
+                    setTeam(t);
+                    setOpen(false);
+                    triggerRef.current?.focus();
+                  }}
+                >
+                  <span className={styles.menuItemText}>{t.name}</span>
+                  {current ? <Check aria-hidden className={styles.menuCheck} /> : null}
+                </button>
+              );
+            })}
+            {teams.length > 0 && <div className={styles.menuDivider} role="separator" />}
+            <Link
+              href="/dashboard/settings/newteam"
+              role="menuitem"
+              tabIndex={-1}
+              className={styles.menuItem}
+              onClick={() => setOpen(false)}
+            >
+              <Plus aria-hidden className={styles.menuIcon} />
+              <span className={styles.menuItemText}>New team…</span>
+            </Link>
+            <Link
+              href="/dashboard/settings/jointeam"
+              role="menuitem"
+              tabIndex={-1}
+              className={styles.menuItem}
+              onClick={() => setOpen(false)}
+            >
+              <UserPlus aria-hidden className={styles.menuIcon} />
+              <span className={styles.menuItemText}>Join a team…</span>
+            </Link>
           </motion.div>
         )}
       </AnimatePresence>
@@ -285,22 +331,17 @@ function SidebarSearch() {
   return (
     <div className={styles.sidebarSearchContainer} ref={containerRef}>
       <div className={styles.sidebarSearchInput}>
-        <Image
-          loading="eager"
-          src="/settings/teams/search.svg"
-          width={14}
-          height={14}
-          alt="Search"
-          className={styles.sidebarSearchIcon}
-        />
+        <Search aria-hidden className={styles.sidebarSearchIcon} />
         <input
+          type="search"
+          aria-label="Search parts, box tubes and categories"
           value={query}
           onChange={(e) => {
             setQuery(e.target.value);
             setIsOpen(true);
           }}
           onFocus={() => setIsOpen(true)}
-          placeholder={team ? "Search parts, box tubes, categories" : "Select a team"}
+          placeholder={team ? "Search" : "Select a team first"}
           disabled={!team}
         />
         {query.length > 0 && (
@@ -310,7 +351,7 @@ function SidebarSearch() {
             onClick={closeAndClear}
             aria-label="Clear search"
           >
-            ×
+            <X aria-hidden />
           </button>
         )}
       </div>
@@ -341,7 +382,12 @@ function SidebarSearch() {
                       <div
                         key={`part-${p.id}`}
                         className={styles.sidebarSearchResultRow}
+                        role="button"
+                        tabIndex={0}
                         onClick={() => openCategory(p.category.id)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") openCategory(p.category.id);
+                        }}
                       >
                         <div className={styles.sidebarSearchResultMain}>
                           <div className={styles.sidebarSearchResultTitle}>
@@ -360,7 +406,7 @@ function SidebarSearch() {
                           }}
                           title="Open part category"
                         >
-                          {p.category.material} · {p.category.thickness}
+                          {p.category.material} · {p.category.thickness} in
                         </button>
                       </div>
                     ))}
@@ -370,20 +416,25 @@ function SidebarSearch() {
                 {partCategories.length > 0 && (
                   <div>
                     <div className={styles.sidebarSearchSectionHeader}>
-                      Part Categories
+                      Plates
                     </div>
                     {partCategories.map((c) => (
                       <div
                         key={`cat-${c.id}`}
                         className={styles.sidebarSearchResultRow}
+                        role="button"
+                        tabIndex={0}
                         onClick={() => openCategory(c.id)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") openCategory(c.id);
+                        }}
                       >
                         <div className={styles.sidebarSearchResultMain}>
                           <div className={styles.sidebarSearchResultTitle}>
                             {c.material}
                           </div>
                           <div className={styles.sidebarSearchResultMeta}>
-                            Thickness {c.thickness}
+                            {c.thickness} in
                           </div>
                         </div>
                       </div>
@@ -400,7 +451,12 @@ function SidebarSearch() {
                       <div
                         key={`bt-${bt.id}`}
                         className={styles.sidebarSearchResultRow}
+                        role="button"
+                        tabIndex={0}
                         onClick={openBoxTubes}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") openBoxTubes();
+                        }}
                       >
                         <div className={styles.sidebarSearchResultMain}>
                           <div className={styles.sidebarSearchResultTitle}>
@@ -423,111 +479,191 @@ function SidebarSearch() {
   );
 }
 
-function Sidebar() {
+interface NavItem {
+  key: string;
+  href: string;
+  label: string;
+  icon: string;
+}
+
+const PRIMARY_NAV: NavItem[] = [
+  { key: "plates", href: "/dashboard/plates", label: "Plates", icon: "/dashboard/Sidebar/Plates.svg" },
+  { key: "boxtubes", href: "/dashboard/boxtubes", label: "Box tubes", icon: "/dashboard/Sidebar/boxtubes.svg" },
+  { key: "queue", href: "/dashboard/queue", label: "Queue", icon: "/dashboard/Sidebar/Queue.svg" },
+  { key: "upload", href: "/dashboard/upload", label: "Upload", icon: "/dashboard/Sidebar/Upload.svg" },
+  { key: "drafts", href: "/dashboard/drafts", label: "Drafts", icon: "/dashboard/Sidebar/Drafts.svg" },
+];
+
+const SECONDARY_NAV: NavItem[] = [
+  { key: "quantities", href: "/dashboard/quantities", label: "Quantities", icon: "/dashboard/Sidebar/quantities.svg" },
+  { key: "settings", href: "/dashboard/settings/personal", label: "Settings", icon: "/dashboard/Sidebar/settings.svg" },
+];
+
+function NavLink({ item, active, collapsed, badge }: { item: NavItem; active: boolean; collapsed: boolean; badge?: number }) {
+  const badgeLabel = badge ? `${badge} ${item.label.toLowerCase().replace(/s$/, "")}${badge === 1 ? "" : "s"}` : "";
+  return (
+    <Link
+      href={item.href}
+      className={`${styles.sidebarItem} ${active ? styles.sidebarItemActive : ""}`}
+      aria-current={active ? "page" : undefined}
+      aria-label={collapsed ? (badge ? `${item.label}, ${badgeLabel}` : item.label) : undefined}
+      title={collapsed ? item.label : undefined}
+    >
+      <Image loading="eager" src={item.icon} width={16} height={16} alt="" aria-hidden className={styles.sidebaricon} />
+      {!collapsed && <span className={styles.sidebarLabel}>{item.label}</span>}
+      {badge ? (
+        <span className={collapsed ? styles.draftBadgeCollapsed : styles.draftBadge} aria-label={collapsed ? undefined : badgeLabel}>
+          <span aria-hidden={collapsed || undefined}>{badge}</span>
+        </span>
+      ) : null}
+    </Link>
+  );
+}
+
+function ProfileMenu({ collapsed }: { collapsed: boolean }) {
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
-  const itemsRef = useRef<{ [key: string]: HTMLDivElement | null }>({});
-  const [scope, animate] = useAnimate();
+  const [open, setOpen] = useState(false);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
   const router = useRouter();
-  const tab = useCurrentTab();
-  const { isCollapsed, toggleSidebar } = useSidebar();
-  const { draftCount } = useDashboardEvents();
-
-  const placedOnce = useRef(false);
-
-  // Keep the active-item marker aligned with its row, including after the
-  // sidebar reflows (fonts, badges, team name, window size).
-  useEffect(() => {
-    const element = itemsRef.current[tab];
-    if (!element || !scope.current) return;
-
-    const place = (animated: boolean) => {
-      const rect = element.getBoundingClientRect();
-      animate(
-        scope.current,
-        { top: rect.top, height: rect.height },
-        { duration: animated ? 0.28 : 0, ease: [0.22, 1, 0.36, 1] }
-      );
-    };
-
-    place(placedOnce.current);
-    placedOnce.current = true;
-
-    const observer = new ResizeObserver(() => place(false));
-    observer.observe(element);
-    if (element.parentElement) observer.observe(element.parentElement);
-    const onResize = () => place(false);
-    window.addEventListener("resize", onResize);
-    document.fonts?.ready.then(onResize);
-
-    return () => {
-      observer.disconnect();
-      window.removeEventListener("resize", onResize);
-    };
-  }, [tab, animate, scope, isCollapsed]);
 
   useEffect(() => {
     let cancelled = false;
-
     async function fetchSession() {
       try {
         const { data, error } = await authClient.getSession();
-
         if (cancelled) return;
         if (error || !data?.user) {
           setUsername("");
           setEmail("");
           return;
         }
-
         setUsername(data.user.name ?? "");
         setEmail(data.user.email?.endsWith("@demo.invalid") ? "Guest session" : data.user.email ?? "");
       } catch (err) {
         if (!cancelled) console.error("Failed to fetch session:", err);
       }
     }
-
     fetchSession();
     return () => {
       cancelled = true;
     };
   }, []);
 
+  useEffect(() => {
+    if (!open) return;
+    const items = () => Array.from(menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? []);
+    items()[0]?.focus();
+    function onPointer(e: MouseEvent) {
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) setOpen(false);
+    }
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        setOpen(false);
+        triggerRef.current?.focus();
+        return;
+      }
+      if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+      e.preventDefault();
+      const list = items();
+      const index = list.indexOf(document.activeElement as HTMLElement);
+      list[e.key === "ArrowDown" ? (index + 1) % list.length : (index - 1 + list.length) % list.length]?.focus();
+    }
+    document.addEventListener("mousedown", onPointer);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onPointer);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  async function logOut() {
+    setOpen(false);
+    await authClient.signOut();
+    router.push("/login");
+  }
+
   return (
-    <div
-      className={`${styles.sidebar} ${
-        isCollapsed ? styles.sidebarCollapsed : ""
-      }`}
+    <div className={styles.profile} ref={containerRef}>
+      <AnimatePresence>
+        {open && (
+          <motion.div
+            initial={{ opacity: 0, y: 4 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 4 }}
+            transition={{ duration: 0.14, ease: [0.22, 1, 0.36, 1] }}
+            className={`${styles.profileMenu} ${collapsed ? styles.profileMenuCollapsed : ""}`}
+            role="menu"
+            aria-label="Account"
+            ref={menuRef}
+          >
+            <Link
+              href="/dashboard/settings/personal"
+              role="menuitem"
+              tabIndex={-1}
+              className={styles.menuItem}
+              onClick={() => setOpen(false)}
+            >
+              <UserRound aria-hidden className={styles.menuIcon} />
+              <span className={styles.menuItemText}>Account settings</span>
+            </Link>
+            <button type="button" role="menuitem" tabIndex={-1} className={styles.menuItem} onClick={() => void logOut()}>
+              <LogOut aria-hidden className={styles.menuIcon} />
+              <span className={styles.menuItemText}>Log out</span>
+            </button>
+          </motion.div>
+        )}
+      </AnimatePresence>
+      <button
+        type="button"
+        ref={triggerRef}
+        id={styles.profileContainer}
+        className={collapsed ? styles.profileCollapsed : ""}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label={`Account: ${username || email || "you"}`}
+        onClick={() => setOpen(value => !value)}
+      >
+        <Image loading="eager" src="/dashboard/UserIcon.svg" width={32} height={32} alt="" aria-hidden id={styles.profileicon} />
+        {!collapsed && (
+          <span id={styles.profileinfo}>
+            <span id={styles.username}>{username}</span>
+            <span id={styles.email} title={email}>{email}</span>
+          </span>
+        )}
+        {!collapsed && <ChevronsUpDown aria-hidden className={styles.profileChevron} />}
+      </button>
+    </div>
+  );
+}
+
+function Sidebar() {
+  const tab = useCurrentTab();
+  const { isCollapsed, toggleSidebar } = useSidebar();
+  const { draftCount } = useDashboardEvents();
+
+  return (
+    <aside
+      className={`${styles.sidebar} ${isCollapsed ? styles.sidebarCollapsed : ""}`}
+      aria-label="Sidebar"
     >
-      <div className={styles.sidebarSelected} ref={scope}>
-        <span className={styles.selectedYellow} />
-        <span className={styles.selectedHighlight} />
-      </div>
       <div className={styles.topSidebar}>
-        <Image
-          loading="eager"
-          src="/dashboard/Sidebar/Hamburger.svg"
-          width={2000}
-          height={2000}
-          alt="toggle sidebar icon"
-          className={styles.Hamburgericon}
+        <button
+          type="button"
+          className={styles.menuToggle}
           onClick={toggleSidebar}
-        />
+          aria-label={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+          aria-expanded={!isCollapsed}
+        >
+          <PanelLeft aria-hidden />
+        </button>
         {!isCollapsed && (
-          <>
-            <Image
-          loading="eager"
-              src="/index/Document.svg"
-              width={2000}
-              height={2000}
-              alt="Logo icon"
-              onClick={() => router.push("/")}
-              className={styles.logoicon}
-            />
-            <span className={styles.logoText + " secondarytextGradient"}>
-              AutoCAM
-            </span>
-          </>
+          <Link href="/" className={styles.brand} aria-label="AutoCAM home">
+            <Image loading="eager" src="/index/Document.svg" width={28} height={28} alt="" aria-hidden className={styles.logoicon} />
+            <span className={styles.logoText + " secondarytextGradient"}>AutoCAM</span>
+          </Link>
         )}
       </div>
       <div className={styles.teamDropdownWrapper}>
@@ -538,223 +674,29 @@ function Sidebar() {
           <SidebarSearch />
         </div>
       )}
-      {!isCollapsed && <hr id={styles.sidebarDivider} />}
-      <div className={styles.sidebarItems}>
-        <div>
-          <div
-            className={styles.sidebarItem}
-            ref={(el) => {
-              itemsRef.current["plates"] = el;
-            }}
-            onClick={() => {
-              router.push("/dashboard/plates");
-            }}
-            title="Plates"
-          >
-            <Image
-          loading="eager"
-              src="/dashboard/Sidebar/Plates.svg"
-              width={2000}
-              height={2000}
-              alt="Plates icon"
-              className={styles.sidebaricon}
-            />
-            {!isCollapsed && <span>Plates</span>}
-          </div>
-          <div
-            className={styles.sidebarItem}
-            ref={(el) => {
-              itemsRef.current["boxtubes"] = el;
-            }}
-            onClick={() => {
-              router.push("/dashboard/boxtubes");
-            }}
-            title="Box Tubes"
-          >
-            <Image
-          loading="eager"
-              src="/dashboard/Sidebar/boxtubes.svg"
-              width={2000}
-              height={2000}
-              alt="Box Tubes icon"
-              className={styles.sidebaricon}
-            />
-            {!isCollapsed && <span>Box Tubes</span>}
-          </div>
-          {/* <div
-            className={styles.sidebarItem}
-            ref={(el) => {
-              itemsRef.current["jobs"] = el;
-            }}
-            onClick={() => {
-              router.push("/dashboard/jobs");
-            }}
-            title="Jobs"
-          >
-            <Image
-          loading="eager"
-              src="/dashboard/Sidebar/Jobs.svg"
-              width={2000}
-              height={2000}
-              alt="Jobs icon"
-              className={styles.sidebaricon}
-            />
-            {!isCollapsed && <span>Jobs</span>}
-          </div> */}
-          <div
-            className={styles.sidebarItem}
-            ref={(el) => {
-              itemsRef.current["queue"] = el;
-            }}
-            onClick={() => {
-              router.push("/dashboard/queue");
-            }}
-            title="Queue Manager"
-          >
-            <Image
-          loading="eager"
-              src="/dashboard/Sidebar/Queue.svg"
-              width={2000}
-              height={2000}
-              alt="Queue icon"
-              className={styles.sidebaricon}
-            />
-            {!isCollapsed && <span>Queue</span>}
-          </div>
-          <div
-            className={styles.sidebarItem}
-            ref={(el) => {
-              itemsRef.current["upload"] = el;
-            }}
-            onClick={() => {
-              router.push("/dashboard/upload");
-            }}
-            title="Upload"
-          >
-            <Image
-          loading="eager"
-              src="/dashboard/Sidebar/Upload.svg"
-              width={2000}
-              height={2000}
-              alt="Upload icon"
-              className={styles.sidebaricon}
-            />
-            {!isCollapsed && <span>Upload</span>}
-          </div>
-          <div
-            className={styles.sidebarItem}
-            ref={(el) => {
-              itemsRef.current["drafts"] = el;
-            }}
-            onClick={() => {
-              router.push("/dashboard/drafts");
-            }}
-            title="Drafts"
-          >
-            <Image
-          loading="eager"
-              src="/dashboard/Sidebar/Drafts.svg"
-              width={2000}
-              height={2000}
-              alt="Drafts icon"
-              className={styles.sidebaricon}
-            />
-            {!isCollapsed && (
-              <div className={styles.sidebarItemWithBadge}>
-                <span>Drafts</span>
-                {draftCount > 0 && (
-                  <span className={styles.draftBadge}>{draftCount}</span>
-                )}
-              </div>
-            )}
-            {isCollapsed && draftCount > 0 && (
-              <span className={styles.draftBadgeCollapsed}>{draftCount}</span>
-            )}
-          </div>
-        </div>
-        <div>
-          <div
-            className={styles.sidebarItem}
-            ref={(el) => {
-              itemsRef.current["quantities"] = el;
-            }}
-            onClick={() => {
-              router.push("/dashboard/quantities");
-            }}
-            title="Adjust Quantities"
-          >
-            <Image
-          loading="eager"
-              src="/dashboard/Sidebar/quantities.svg"
-              width={2000}
-              height={2000}
-              alt="Adjust Quantities icon"
-              className={styles.sidebaricon}
-            />
-            {!isCollapsed && <span>Adjust Quantities</span>}
-          </div>
-          <div
-            className={styles.sidebarItem}
-            ref={(el) => {
-              itemsRef.current["settings"] = el;
-            }}
-            onClick={() => {
-              router.push("/dashboard/settings/personal");
-            }}
-            title="Settings"
-          >
-            <Image
-          loading="eager"
-              src="/dashboard/Sidebar/settings.svg"
-              width={2000}
-              height={2000}
-              alt="Settings icon"
-              className={styles.sidebaricon}
-            />
-            {!isCollapsed && <span>Settings</span>}
-          </div>
-          <div
-            className={styles.sidebarItem}
-            onClick={async () => {
-              await authClient.signOut();
-              router.push("/login");
-            }}
-            title="Logout"
-          >
-            <Image
-          loading="eager"
-              src="/dashboard/Sidebar/logout.svg"
-              width={2000}
-              height={2000}
-              alt="Logout icon"
-              className={styles.sidebaricon}
-            />
-            {!isCollapsed && <span id={styles.logout}>Logout</span>}
-          </div>
-        </div>
-      </div>
-      <div className={styles.profile}>
-        <div
-          id={styles.profileContainer}
-          className={isCollapsed ? styles.profileCollapsed : ""}
-        >
-          <Image
-          loading="eager"
-            src="/dashboard/UserIcon.svg"
-            width={2000}
-            height={2000}
-            alt="user icon"
-            id={styles.profileicon}
-          />
-          {!isCollapsed && (
-            <div id={styles.profileinfo}>
-              <span id={styles.username}>{username}</span>
-              <span id={styles.email}>{email}</span>
-            </div>
-          )}
-        </div>
-      </div>
-    </div>
+      <nav className={styles.sidebarItems} aria-label="Main">
+        <ul className={styles.navList}>
+          {PRIMARY_NAV.map(item => (
+            <li key={item.key}>
+              <NavLink
+                item={item}
+                active={tab === item.key}
+                collapsed={isCollapsed}
+                badge={item.key === "drafts" && draftCount > 0 ? draftCount : undefined}
+              />
+            </li>
+          ))}
+        </ul>
+        <ul className={styles.navList}>
+          {SECONDARY_NAV.map(item => (
+            <li key={item.key}>
+              <NavLink item={item} active={tab === item.key} collapsed={isCollapsed} />
+            </li>
+          ))}
+        </ul>
+      </nav>
+      <ProfileMenu collapsed={isCollapsed} />
+    </aside>
   );
 }
 
@@ -822,14 +764,9 @@ function EmailVerificationModal() {
           <div className={styles.verificationModalTitle}>
             Verify your email
           </div>
-          <button
-            type="button"
-            className={styles.verificationModalClose}
-            onClick={close}
-            aria-label="Close"
-          >
-            ×
-          </button>
+          <GhostButton size="sm" iconOnly onClick={close} aria-label="Close">
+            <X aria-hidden />
+          </GhostButton>
         </div>
         <div className={styles.verificationModalBody}>
           <p className={styles.verificationModalText}>
@@ -837,27 +774,19 @@ function EmailVerificationModal() {
             <span className={styles.verificationModalEmail}>
               {userEmail ?? "your email"}
             </span>
-            . Please check your inbox (and spam) to verify your account.
+            . Open it to verify your account, or check your spam folder if it hasn’t arrived.
           </p>
         </div>
         <div className={styles.verificationModalActions}>
-          <button
-            type="button"
-            className={styles.verificationModalSecondary}
-            onClick={close}
-          >
-            Not now
-          </button>
-          <button
-            type="button"
-            className={styles.verificationModalPrimary}
+          <SecondaryButton onClick={close}>Not now</SecondaryButton>
+          <PrimaryButton
             onClick={() => {
               close();
               router.push("/dashboard/settings/personal");
             }}
           >
-            Go to verification →
-          </button>
+            Verify email
+          </PrimaryButton>
         </div>
       </div>
     </div>
@@ -866,32 +795,21 @@ function EmailVerificationModal() {
 
 function EmailVerificationWarning() {
   const { emailVerified, guest, isLoadingAuth } = useDashboardEvents();
-  const router = useRouter();
 
   if (isLoadingAuth || emailVerified || guest) {
     return null;
   }
 
   return (
-    <div className={styles.verificationWarning}>
-      <Image
-          loading="eager"
-        src="/auth/Warning.svg"
-        alt="Warning"
-        width={20}
-        height={20}
-        className={styles.warningIcon}
-      />
+    <div className={styles.verificationWarning} role="status">
+      <TriangleAlert aria-hidden className={styles.warningIcon} />
       <div className={styles.warningContent}>
         <span className={styles.warningText}>
           Email not verified. Some features are disabled.
         </span>
-        <button
-          className={styles.warningLink}
-          onClick={() => router.push("/dashboard/settings/personal")}
-        >
-          Verify now →
-        </button>
+        <Link className={styles.warningLink} href="/dashboard/settings/personal">
+          Verify now
+        </Link>
       </div>
     </div>
   );

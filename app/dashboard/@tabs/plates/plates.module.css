@@ -57,3 +57,24 @@
   font-size: var(--fs-secondary);
   color: var(--muted);
 }
+
+.epicsHead {
+  font-size: var(--fs-meta);
+  color: var(--muted);
+}
+
+.epics li.epicsHead {
+  color: var(--muted);
+}
+
+.cardLink {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+  border-radius: var(--radius-card);
+}
+
+.cardLink:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}

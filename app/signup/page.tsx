@@ -1,6 +1,8 @@
 "use client";
 import {Alert,RobotPic} from "@/components/Auth/AuthVisuals";
 import styles from "./signup.module.css";
+import form from "@/components/Auth/authForm.module.css";
+import Link from "next/link";
 import { motion, useAnimate } from "framer-motion";
 import { PrimaryButton } from "@/components/Buttons/Buttons";
 import { Header } from "@/components/Auth/Header";
@@ -142,44 +144,44 @@ function SignupContainer({
         transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
         id={styles.signupcontainer}
       >
-        <h1 id={styles.signupheader}>
-          <span className={styles.secondarytextGradient}>Sign Up</span>
-        </h1>
-        <hr id={styles.horizontalrule} />
+        <h1 className={form.heading}>Sign up</h1>
+        <hr className={form.rule} />
         <form onSubmit={signup}>
-          <label className={styles.inputLabel}>Email</label>
-          <br />
-          <input
-            type="email"
-            placeholder="Enter your email"
-            name="email"
-            autoComplete="email"
-            required
-            className={styles.input}
-          />
+          <div className={form.field}>
+            <label className={form.label} htmlFor="signup-email">Email</label>
+            <input
+              id="signup-email"
+              type="email"
+              placeholder="you@team.org"
+              name="email"
+              autoComplete="email"
+              required
+              className={form.input}
+            />
+          </div>
+          <Alert open={userExists}>
+            An account with this email already exists. <Link href="/login">Log in</Link> instead.
+          </Alert>
+          <Alert message="Enter a valid email address." open={invalidEmail} />
+          <div className={form.field}>
+            <label className={form.label} htmlFor="signup-password">Password</label>
+            <input
+              id="signup-password"
+              type="password"
+              placeholder="At least 8 characters"
+              name="password"
+              autoComplete="new-password"
+              minLength={8}
+              required
+              aria-describedby="signup-password-rules"
+              className={form.input}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            />
+          </div>
           <Alert
-            message="User with this email already exists!"
-            open={userExists}
-          />
-          <Alert message="Invalid email" open={invalidEmail} />
-          <label className={styles.inputLabel}>Password</label>
-          <br />
-          <input
-            type="password"
-            placeholder="Enter your Password"
-            name="password"
-            autoComplete="new-password"
-            minLength={8}
-            required
-            className={styles.input}
-            style={{ marginBottom: "5px" }}
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-          />
-          <Alert
-            message="Password isn't secure!"
+            message="Use a stronger password: meet all four rules below."
             open={insecure}
-            className={styles.insecure}
           />
           <div id={styles.passwordMeter}>
             <div className={styles.meters}>
@@ -195,7 +197,7 @@ function SignupContainer({
               <div className={styles.meterFill} ref={scope4} />
             </div>
           </div>
-          <div>
+          <div id="signup-password-rules">
             <div className={styles.passwordCriteria}>
               <span>8 characters</span>
               <span>1 uppercase</span>
@@ -205,32 +207,26 @@ function SignupContainer({
               <span>1 special character</span>
             </div>
           </div>
-          <br />
-          <label className={styles.inputLabel}>Confirm Password</label>
-          <br />
-          <input
-            type="password"
-            placeholder="Enter your Password"
-            name="confirmPassword"
-            autoComplete="new-password"
-            required
-            className={styles.input}
-          />
-          <Alert message="Password's aren't matching!" open={mismatch} />
-          <PrimaryButton id={styles.signupbutton} type="submit">
-            <span
-              className={styles.signupbuttontext + " " + styles.textGradient}
-            >
-              SIGN UP
-            </span>
+          <div className={form.field} style={{ marginTop: "var(--space-4)" }}>
+            <label className={form.label} htmlFor="signup-confirm">Confirm password</label>
+            <input
+              id="signup-confirm"
+              type="password"
+              placeholder="Repeat your password"
+              name="confirmPassword"
+              autoComplete="new-password"
+              required
+              className={form.input}
+            />
+          </div>
+          <Alert message="The passwords don't match." open={mismatch} />
+          <PrimaryButton className={form.submit} type="submit" size="lg" block>
+            Sign up
           </PrimaryButton>
         </form>
-        <div>
-          <span id={styles.alreadyHaveAccount}>Already have an account?</span>
-          <a href="/login" id={styles.login}>
-            Log In
-          </a>
-        </div>
+        <p className={form.switchPrompt}>
+          Already have an account? <Link href="/login">Log in</Link>
+        </p>
       </motion.div>
     </>
   );
