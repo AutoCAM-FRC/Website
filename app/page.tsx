@@ -2,31 +2,85 @@
 import {Header} from "@/components/Auth/Header";
 import styles from "./page.module.css";
 import { motion } from "framer-motion";
-import Image from "next/image";
-import Link from "next/link";
-import { Users, Wrench, Zap } from "lucide-react";
 import HeroBackground from "@/components/HeroBackground/HeroBackground";
-import { buttonClass } from "@/components/Buttons/Buttons";
+import localFont from "next/font/local";
+import { Roboto } from "next/font/google";
 
+const zalando = localFont({
+  src: "../public/index/ZalandoSansExpanded-VariableFont_wght.ttf",
+  variable: "--font-zalando",
+});
+const roboto = Roboto({
+  subsets: ["latin"],
+  variable: "--font-roboto",
+  display: "swap",
+});
 
 function DashboardPreview() {
   return (
-    <div className={styles.previewFrame}>
-      <Image
-        src="/index/workspace-parts.png"
-        alt="The AutoCAM workspace: parts, plates, and assignment panels"
-        width={700}
-        height={340}
-        sizes="(max-width: 900px) 90vw, 560px"
-        className={styles.previewImage}
-      />
+    <div className={styles.dashboardPreview}>
+      {/* Window chrome */}
+      <div className={styles.previewChrome}>
+        <div className={styles.previewDots}>
+          <span className={styles.dotRed} />
+          <span className={styles.dotYellow} />
+          <span className={styles.dotGreen} />
+        </div>
+        <span className={styles.previewUrl}>autocam.app/dashboard</span>
+      </div>
+
+      {/* Dashboard content */}
+      <div className={styles.previewContent}>
+        {/* Sidebar */}
+        <div className={styles.previewSidebar}>
+          <div className={styles.previewLogo} />
+          <div className={styles.previewNavItem} />
+          <div className={styles.previewNavItem} />
+          <div className={styles.previewNavItem} />
+          <div className={styles.previewNavItem} />
+        </div>
+
+        {/* Main area */}
+        <div className={styles.previewMain}>
+          {/* Cards grid */}
+          <div className={styles.previewCards}>
+            <div className={styles.previewCard}>
+              <div className={styles.previewCardHeader} />
+              <div className={styles.previewCardBody}>
+                <div className={styles.previewLine} />
+                <div className={styles.previewLine} />
+              </div>
+              <div className={styles.previewCardButton} />
+            </div>
+            <div className={styles.previewCard}>
+              <div className={styles.previewCardHeader} />
+              <div className={styles.previewCardBody}>
+                <div className={styles.previewLine} />
+                <div className={styles.previewLine} />
+              </div>
+              <div className={styles.previewCardButton} />
+            </div>
+            <div className={styles.previewCard}>
+              <div className={styles.previewCardHeader} />
+              <div className={styles.previewCardBody}>
+                <div className={styles.previewLine} />
+                <div className={styles.previewLine} />
+              </div>
+              <div className={styles.previewCardButton} />
+            </div>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }
 
 export default function Home() {
   return (
-    <div id={styles.container}>
+    <div
+      className={zalando.variable + " " + roboto.variable}
+      id={styles.container}
+    >
       <HeroBackground />
 
       <Header />
@@ -37,7 +91,7 @@ export default function Home() {
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
-            transition={{ duration: 0.4 }}
+            transition={{ duration: 0.5 }}
           >
             the <span className={styles.mainHeadingLargeText}>Future</span> of{" "}
             <span className={styles.mainHeadingLargeText}>FRC&apos;s</span>
@@ -47,40 +101,22 @@ export default function Home() {
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
-            transition={{ delay: 0.15, duration: 0.4 }}
+            transition={{ delay: 0.5, duration: 0.5 }}
           >
             <span className={styles.secondarytextGradient}>
               Computer-Aided Manufacturing
             </span>
           </motion.div>
         </h1>
-        <motion.p
-          className={styles.heroLede}
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ delay: 0.25, duration: 0.4 }}
-        >
-          Upload STEP parts, arrange them on plates, and get reviewed Fusion 360
-          toolpaths for your FRC team.
-        </motion.p>
-        <motion.div
-          initial={{ opacity: 0, y: 8 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.3, duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
-        >
-          <Link href="/demo" className={buttonClass({ variant: "primary", size: "lg" }, styles.heroCta)}>
-            Try the demo
-          </Link>
-        </motion.div>
       </section>
 
       {/* About Section */}
       <section id={styles.aboutSection}>
         <motion.div
-          initial={{ opacity: 0, y: 16 }}
+          initial={{ opacity: 0, y: 50 }}
           whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, amount: 0.2 }}
-          transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
+          viewport={{ once: false, amount: 0.3 }}
+          transition={{ duration: 0.6 }}
           className={styles.aboutContent}
         >
           <div className={styles.aboutText}>
@@ -98,20 +134,20 @@ export default function Home() {
               integrates seamlessly with Fusion 360, providing instant toolpaths
               for plates, box tubes, and complex parts.
             </p>
-            <ul className={styles.aboutFeatures} aria-label="Highlights">
-              <li className={styles.featureItem}>
-                <Zap className={styles.featureIcon} size={18} aria-hidden />
-                <span>Instant toolpath generation</span>
-              </li>
-              <li className={styles.featureItem}>
-                <Users className={styles.featureIcon} size={18} aria-hidden />
-                <span>Team collaboration</span>
-              </li>
-              <li className={styles.featureItem}>
-                <Wrench className={styles.featureIcon} size={18} aria-hidden />
-                <span>Fusion 360 integration</span>
-              </li>
-            </ul>
+            <div className={styles.aboutFeatures}>
+              <div className={styles.featureItem}>
+                <span className={styles.featureIcon}>⚡</span>
+                <span>Instant Toolpath Generation</span>
+              </div>
+              <div className={styles.featureItem}>
+                <span className={styles.featureIcon}>🤝</span>
+                <span>Team Collaboration</span>
+              </div>
+              <div className={styles.featureItem}>
+                <span className={styles.featureIcon}>🔧</span>
+                <span>Fusion 360 Integration</span>
+              </div>
+            </div>
           </div>
           <div className={styles.aboutImageContainer}>
             <DashboardPreview />
@@ -124,19 +160,20 @@ export default function Home() {
         <motion.div
           initial={{ opacity: 0 }}
           whileInView={{ opacity: 1 }}
-          viewport={{ once: true, amount: 0.3 }}
-          transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
+          viewport={{ once: false, amount: 0.5 }}
+          transition={{ duration: 0.6 }}
         >
           <h2 className={styles.sectionTitle}>Meet the Team</h2>
+          <p className={styles.teamSubtitle}>The developers behind AutoCAM</p>
         </motion.div>
 
         <div className={styles.teamGrid}>
           {/* Zachariah Sharma */}
           <motion.div
-            initial={{ opacity: 0, y: 12 }}
+            initial={{ opacity: 0, y: 30 }}
             whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, amount: 0.2 }}
-            transition={{ duration: 0.4, delay: 0.05, ease: [0.22, 1, 0.36, 1] }}
+            viewport={{ once: false, amount: 0.3 }}
+            transition={{ duration: 0.5, delay: 0.1 }}
             className={styles.teamCard}
           >
             <div className={styles.teamImageContainer}>
@@ -161,10 +198,10 @@ export default function Home() {
 
           {/* Ishan Karmakar */}
           <motion.div
-            initial={{ opacity: 0, y: 12 }}
+            initial={{ opacity: 0, y: 30 }}
             whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, amount: 0.2 }}
-            transition={{ duration: 0.4, delay: 0.1, ease: [0.22, 1, 0.36, 1] }}
+            viewport={{ once: false, amount: 0.3 }}
+            transition={{ duration: 0.5, delay: 0.2 }}
             className={styles.teamCard}
           >
             <div className={styles.teamImageContainer}>
@@ -188,7 +225,7 @@ export default function Home() {
 
       {/* Footer */}
       <footer id={styles.footer}>
-        <p>© {new Date().getFullYear()} AutoCAM. Built for the FRC community.</p>
+        <p>© 2025 AutoCAM. Built for the FRC community.</p>
       </footer>
     </div>
   );

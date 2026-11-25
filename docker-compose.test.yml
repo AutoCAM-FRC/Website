@@ -1,0 +1,45 @@
+# Local test environment: Postgres, an S3 stand-in and a mail catcher.
+# Driven by scripts/test-env.sh; ports are offset so it never clashes with a
+# dev database on 5432 or another S3 mock on 9000.
+name: autocam-test
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: autocam
+      POSTGRES_PASSWORD: autocam
+      POSTGRES_DB: autocam_test
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U autocam -d autocam_test"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  s3:
+    image: adobe/s3mock:latest
+    # The named volume is root-owned; this local-only container writes to it.
+    user: root
+    environment:
+      COM_ADOBE_TESTING_S3MOCK_STORE_INITIAL_BUCKETS: autocam-test
+      # Keep stored files across restarts so they stay in step with Postgres.
+      COM_ADOBE_TESTING_S3MOCK_STORE_ROOT: /s3data
+      COM_ADOBE_TESTING_S3MOCK_STORE_RETAIN_FILES_ON_EXIT: "true"
+    ports:
+      - "127.0.0.1:9100:9090"
+    volumes:
+      - s3data:/s3data
+
+  mail:
+    image: axllent/mailpit:latest
+    ports:
+      - "127.0.0.1:1125:1025"
+      - "127.0.0.1:8125:8025"
+
+volumes:
+  pgdata:
+  s3data:
