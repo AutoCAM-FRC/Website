@@ -1,7 +1,6 @@
 "use client";
 import styles from "./header.module.css";
 import { motion } from "framer-motion";
-import { LinkButton } from "@/components/Buttons/Buttons";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { authClient } from "@/lib/auth/client";
@@ -13,14 +12,18 @@ interface HeaderProps {
   duration?: number;
 }
 
+/** Scroll distance after which the bar gains its frosted backing. */
+const SOLID_AFTER_PX = 12;
+
 /**
- * Public header for the landing and auth pages. The hero or the form owns the
- * page's one gold action, so header actions stay secondary/ghost, and the link
- * to the page you are already on is hidden.
+ * Public header for the landing and auth pages: the wordmark on the left, a
+ * quiet "Log in" link and one gold "Sign up" pill on the right. The link to the
+ * page you are already on is hidden.
  */
 export function Header({ delay = 1, duration = 0.5 }: HeaderProps) {
   const pathname = usePathname();
   const [session, setSession] = useState<boolean | null>(null);
+  const [isSolid, setIsSolid] = useState(false);
 
   useEffect(() => {
     authClient
@@ -29,36 +32,44 @@ export function Header({ delay = 1, duration = 0.5 }: HeaderProps) {
       .catch(() => setSession(false));
   }, []);
 
+  useEffect(() => {
+    const update = () => setIsSolid(window.scrollY > SOLID_AFTER_PX);
+    update();
+    window.addEventListener("scroll", update, { passive: true });
+    return () => window.removeEventListener("scroll", update);
+  }, []);
+
   const onLogin = pathname?.startsWith("/login");
   const onSignup = pathname?.startsWith("/signup");
 
   return (
     <motion.header
-      className={styles.header}
+      className={`${styles.header} ${isSolid ? styles.solid : ""}`}
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       transition={{ delay, duration }}
     >
-      <Link href="/" className={styles.logoLink} aria-label="AutoCAM home">
-        <Image src="/index/Document.svg" width={56} height={56} alt="" className={styles.logo} priority />
+      <Link href="/" className={styles.brand} aria-label="AutoCAM home">
+        <Image src="/index/Document.svg" width={30} height={30} alt="" className={styles.logo} priority />
+        <span className={`${styles.wordmark} secondarytextGradient`}>AutoCAM</span>
       </Link>
       {session === null ? null : (
         <nav className={styles.actions} aria-label="Account">
           {session ? (
-            <LinkButton href="/dashboard" variant="secondary">
-              Dashboard
-            </LinkButton>
+            <Link href="/dashboard" className={styles.pill}>
+              Open dashboard
+            </Link>
           ) : (
             <>
               {!onLogin && (
-                <LinkButton href="/login" variant={onSignup ? "secondary" : "ghost"}>
+                <Link href="/login" className={styles.textLink}>
                   Log in
-                </LinkButton>
+                </Link>
               )}
               {!onSignup && (
-                <LinkButton href="/signup" variant="secondary">
+                <Link href="/signup" className={styles.pill}>
                   Sign up
-                </LinkButton>
+                </Link>
               )}
             </>
           )}

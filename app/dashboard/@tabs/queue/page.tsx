@@ -410,7 +410,6 @@ function QueuePanel({
       {items.length === 0 ? (
         <div className={styles.empty}>
           <p className={styles.emptyTitle}>Nothing pending</p>
-          <p>{title === "CAM" ? "Plates you send to CAM wait here until a Fusion server picks them up." : "Plates you arrange wait here until a runner lays out the parts."}</p>
         </div>
       ) : (
         <Reorder.Group axis="y" values={items} onReorder={onReorder} className={styles.list}>

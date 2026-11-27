@@ -40,7 +40,7 @@ export async function POST(req:NextRequest) {
  }
  try {
   if(body.action==='finish') return reply(await finishTutorial(owner));
-  if(body.action==='skip') return reply(await skipTutorial(owner));
+  if(body.action==='skip') return reply(await skipTutorial(owner,session.guest));
   if(body.action!=='step'||!Number.isInteger(body.step)||body.step!<0||body.step!>TOUR_LAST_STEP)return reply({message:'Invalid tutorial step.'},422);
   const progress=await db.query.TutorialProgress.findFirst({where:eq(TutorialProgress.user_id,owner)});
   if(!progress||progress.completed_at||!progress.team_id) return reply({message:'Start the tutorial first.'},409);
@@ -57,18 +57,22 @@ export async function POST(req:NextRequest) {
  }catch(error){return reply({message:error instanceof Error?error.message:'Tutorial could not finish.'},409);}
 }
 
-/** Ends the tour early. Onboarding practice teams are discarded; a demo workspace is kept. */
-async function skipTutorial(owner:string) {
+/**
+ * Ends the tour early and discards the practice workspace, so a signed-in user
+ * goes on to create their own team. Guests keep the demo: it is all they have.
+ */
+async function skipTutorial(owner:string,guest:boolean) {
  const progress=await db.query.TutorialProgress.findFirst({where:eq(TutorialProgress.user_id,owner)});
- if(!progress||progress.completed_at) return {mode:'onboarding',finished:true};
+ if(!progress||progress.completed_at) return {mode:'onboarding',finished:true,kept:false};
  const practice=progress.team_id?await db.query.PracticeWorkspaces.findFirst({where:and(eq(PracticeWorkspaces.team_id,progress.team_id),eq(PracticeWorkspaces.owner,owner))}):null;
- if(practice?.mode==='onboarding') {
+ const keep=guest&&practice?.mode==='demo';
+ if(practice&&!keep) {
   await deletePracticeFiles(practice.team_id);
   await db.transaction(async tx=>{
    await tx.delete(Jobs).where(eq(Jobs.team_id,practice.team_id));
    await tx.delete(Teams).where(eq(Teams.id,practice.team_id));
   });
  }
- await db.update(TutorialProgress).set({completed_at:new Date(),team_id:practice?.mode==='demo'?practice.team_id:null}).where(eq(TutorialProgress.user_id,owner));
- return {mode:practice?.mode??'onboarding',finished:true};
+ await db.update(TutorialProgress).set({completed_at:new Date(),team_id:keep?practice!.team_id:null}).where(eq(TutorialProgress.user_id,owner));
+ return {mode:practice?.mode??'onboarding',finished:true,kept:keep};
 }

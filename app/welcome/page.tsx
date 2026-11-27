@@ -1,4 +1,20 @@
-import Link from 'next/link';
-import { buttonClass } from '@/components/Buttons/Buttons';
-import styles from '../demo/demo.module.css';
-export default function Welcome(){return <main className={`${styles.page} ${styles.setup}`}><h1>Make room for your own work.</h1><p>The temporary tutorial team has been removed. Your account is ready.</p><section className={styles.panel}><h2>Create a workspace</h2><p>Set up your team’s materials, tools, machine, and Fusion runner.</p><Link className={buttonClass({variant:'primary'})} href="/dashboard/settings/newteam">Create my workspace</Link></section><section className={styles.panel}><h2>Joining a teammate?</h2><p>You can cancel workspace creation. Open the invitation your teammate sent, or sign in and accept it from team settings.</p><Link className={buttonClass({variant:'secondary'})} href="/dashboard/settings/jointeam">Join a team instead</Link></section></main>}
+import Image from 'next/image';
+import { LinkButton } from '@/components/Buttons/Buttons';
+import styles from './welcome.module.css';
+
+/** Shown after the tour ends: the practice workspace is gone, so the user picks a team. */
+export default function Welcome() {
+  return (
+    <main className={styles.backdrop}>
+      <section className={styles.dialog} role="dialog" aria-modal="true" aria-labelledby="welcome-title">
+        <Image src="/index/Document.svg" width={36} height={36} alt="" className={styles.mark} />
+        <h1 id="welcome-title" className={styles.title}>Set up your team</h1>
+        <p className={styles.body}>Create a workspace for your shop, or join one a teammate invited you to.</p>
+        <div className={styles.actions}>
+          <LinkButton href="/dashboard/settings/newteam" variant="primary" block>Create a team</LinkButton>
+          <LinkButton href="/dashboard/settings/jointeam" variant="secondary" block>Join a team</LinkButton>
+        </div>
+      </section>
+    </main>
+  );
+}

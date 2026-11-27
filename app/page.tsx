@@ -113,10 +113,10 @@ export default function Home() {
       {/* About Section */}
       <section id={styles.aboutSection}>
         <motion.div
-          initial={{ opacity: 0, y: 50 }}
+          initial={{ opacity: 0, y: 24 }}
           whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: false, amount: 0.3 }}
-          transition={{ duration: 0.6 }}
+          viewport={{ once: true, amount: 0.1 }}
+          transition={{ duration: 0.4 }}
           className={styles.aboutContent}
         >
           <div className={styles.aboutText}>
@@ -160,8 +160,8 @@ export default function Home() {
         <motion.div
           initial={{ opacity: 0 }}
           whileInView={{ opacity: 1 }}
-          viewport={{ once: false, amount: 0.5 }}
-          transition={{ duration: 0.6 }}
+          viewport={{ once: true, amount: 0.1 }}
+          transition={{ duration: 0.4 }}
         >
           <h2 className={styles.sectionTitle}>Meet the Team</h2>
           <p className={styles.teamSubtitle}>The developers behind AutoCAM</p>
@@ -170,9 +170,9 @@ export default function Home() {
         <div className={styles.teamGrid}>
           {/* Zachariah Sharma */}
           <motion.div
-            initial={{ opacity: 0, y: 30 }}
+            initial={{ opacity: 0, y: 16 }}
             whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: false, amount: 0.3 }}
+            viewport={{ once: true, amount: 0.1 }}
             transition={{ duration: 0.5, delay: 0.1 }}
             className={styles.teamCard}
           >
@@ -198,9 +198,9 @@ export default function Home() {
 
           {/* Ishan Karmakar */}
           <motion.div
-            initial={{ opacity: 0, y: 30 }}
+            initial={{ opacity: 0, y: 16 }}
             whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: false, amount: 0.3 }}
+            viewport={{ once: true, amount: 0.1 }}
             transition={{ duration: 0.5, delay: 0.2 }}
             className={styles.teamCard}
           >

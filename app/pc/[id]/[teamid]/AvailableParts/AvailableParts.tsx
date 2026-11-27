@@ -130,7 +130,7 @@ export default function AvailableParts({
         </h2>
         {epics.length > 0 ? (
           <Button size="sm" onClick={applyRecommended}>
-            Use recommended
+            Select all
           </Button>
         ) : null}
       </div>
@@ -146,12 +146,14 @@ export default function AvailableParts({
                 <div className={styles.partDetails}>
                   <span className={styles.partName}>{part.name}</span>
                   <span className={styles.recommended}>
-                    Recommended <span className="num">{part.quantity}</span>
+                    <span className="num">{part.quantity}</span> left to cut
                   </span>
                 </div>
                 <Stepper
                   label={part.name}
                   value={selectedParts[part.id] || 0}
+                  // The server only places parts that are still left to cut.
+                  max={part.quantity}
                   onChange={(value) => setQuantity(part.id, value)}
                 />
               </li>

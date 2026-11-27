@@ -1,0 +1,394 @@
+/* One framed panel: a grouped list on the left, the chosen item's settings on the right. */
+.shell {
+  display: grid;
+  grid-template-columns: 248px minmax(0, 1fr);
+  min-height: 360px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--surface-2);
+  overflow: hidden;
+}
+
+/* ---------- List ---------- */
+.list {
+  display: grid;
+  align-content: start;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-2) var(--space-4);
+  border-right: 1px solid var(--border);
+  background: var(--surface-1);
+}
+
+.group {
+  display: grid;
+  gap: 1px;
+}
+
+.groupHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 28px;
+  padding: 0 var(--space-1) 0 var(--space-2);
+  color: var(--muted);
+  font-size: var(--fs-meta);
+  font-weight: 500;
+}
+
+.addIcon {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
+}
+
+.addIcon:hover {
+  background: var(--surface-3);
+  color: var(--text-strong);
+}
+
+.addIcon svg {
+  width: 15px;
+  height: 15px;
+}
+
+.groupEmpty {
+  margin: 0;
+  padding: 4px var(--space-2) 6px;
+  color: var(--muted);
+  font-size: var(--fs-secondary);
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-width: 0;
+  height: 32px;
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--fs-secondary);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease-out);
+}
+
+.item svg {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  color: var(--muted);
+}
+
+.item:hover {
+  background: var(--surface-2);
+}
+
+/* Current item: raised row, strong label, gold icon, as in the sidebar. */
+.item[aria-current="true"] {
+  background: var(--surface-3);
+  color: var(--text-strong);
+}
+
+.item[aria-current="true"] svg {
+  color: var(--accent);
+}
+
+.itemName {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.itemMeta,
+.itemWarn {
+  flex: none;
+  font-size: var(--fs-meta);
+  color: var(--muted);
+}
+
+.itemWarn {
+  color: #d9a441;
+}
+
+.skeleton {
+  height: 32px;
+  margin: 2px 0;
+  border-radius: 6px;
+  background: var(--surface-2);
+}
+
+/* ---------- Detail ---------- */
+.detail {
+  min-width: 0;
+  margin: 0;
+  padding: var(--space-4) var(--space-5) var(--space-5);
+  border: 0;
+}
+
+.detailHead {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding-bottom: var(--space-3);
+}
+
+.nameInput {
+  flex: 1;
+  min-width: 0;
+  height: 40px;
+  margin-left: calc(-1 * var(--space-2));
+  padding: 0 var(--space-2);
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text-strong);
+  font: inherit;
+  font-size: var(--fs-dialog);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  outline: none;
+  transition: border-color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out);
+}
+
+.nameInput:hover:not(:disabled) {
+  border-color: var(--border);
+}
+
+.nameInput:focus {
+  border-color: var(--border-strong);
+  background: var(--surface-1);
+}
+
+.nameInput::placeholder {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.deleteButton {
+  flex: none;
+  color: var(--muted);
+}
+
+.deleteButton:hover {
+  color: var(--danger);
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 168px minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-4);
+  min-height: 56px;
+  padding: var(--space-3) 0;
+  border-top: 1px solid var(--border);
+}
+
+.rowLabel {
+  display: grid;
+  gap: 2px;
+  color: var(--text);
+  font-size: var(--fs-secondary);
+}
+
+.rowLabel small {
+  color: var(--muted);
+  font-size: var(--fs-meta);
+  line-height: 1.35;
+}
+
+.rowControl {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.toggles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 30px;
+  padding: 0 var(--space-3) 0 var(--space-2);
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--fs-secondary);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
+}
+
+.toggle:hover:not(:disabled) {
+  border-color: #4a4a4a;
+}
+
+.toggle[aria-pressed="true"] {
+  border-color: #4a4a4a;
+  background: var(--surface-3);
+  color: var(--text-strong);
+}
+
+.toggleBox {
+  display: inline-grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+}
+
+.toggle[aria-pressed="true"] .toggleBox {
+  border-color: var(--text-strong);
+  background: var(--text-strong);
+  color: var(--surface-2);
+}
+
+.toggleBox svg {
+  width: 11px;
+  height: 11px;
+  stroke-width: 3;
+}
+
+.segmented {
+  display: inline-flex;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--surface-1);
+}
+
+.segmented button {
+  height: 26px;
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: var(--fs-secondary);
+  cursor: pointer;
+}
+
+.segmented button[aria-pressed="true"] {
+  background: var(--surface-3);
+  color: var(--text-strong);
+}
+
+.quiet {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--fs-secondary);
+}
+
+.blank {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2);
+  padding-top: var(--space-2);
+}
+
+.blankTitle {
+  margin: 0;
+  color: var(--text-strong);
+  font-size: var(--fs-section);
+  font-weight: 600;
+}
+
+.blank button {
+  margin-top: var(--space-2);
+}
+
+.error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin: 0 0 var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid rgba(240, 96, 90, 0.4);
+  border-radius: var(--radius-control);
+  background: rgba(240, 96, 90, 0.08);
+  color: var(--text-strong);
+  font-size: var(--fs-secondary);
+}
+
+.error button {
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+.item:focus-visible,
+.addIcon:focus-visible,
+.toggle:focus-visible,
+.segmented button:focus-visible,
+.error button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+/* Read-only (demo guests): values stay readable, editing affordances go. */
+.detail:disabled .nameInput,
+.detail:disabled .toggle,
+.detail:disabled .segmented button {
+  cursor: default;
+  -webkit-text-fill-color: currentColor;
+}
+
+.detail:disabled .deleteButton {
+  display: none;
+}
+
+@media (max-width: 720px) {
+  .shell {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .list {
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .detail {
+    padding: var(--space-3) var(--space-4) var(--space-4);
+  }
+
+  .row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-2);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .item,
+  .addIcon,
+  .toggle,
+  .nameInput {
+    transition: none;
+  }
+}

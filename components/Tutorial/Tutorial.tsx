@@ -280,7 +280,7 @@ export default function Tutorial() {
       const result = await tutorialAction({ action: 'skip' });
       setState((previous) => (previous ? { ...previous, required: false } : previous));
       setConfirmingSkip(false);
-      router.replace(result.mode === 'demo' && practice ? `/dashboard/plates?team=${practice.team_id}` : '/welcome');
+      router.replace(result.kept && practice ? `/dashboard/plates?team=${practice.team_id}` : '/welcome');
     } catch (e) {
       setError(e instanceof Error ? e.message : 'The tour could not end. Try again.');
     } finally {
