@@ -1,11 +1,20 @@
-import type { Metadata } from "next";
+import DemoAccess from '@/components/DemoAccess/DemoAccess';
+import type { Metadata, Viewport } from "next";
 import "./globals.css";
+import Tutorial from "@/components/Tutorial/Tutorial";
 import localFont from "next/font/local";
-import { Roboto } from "next/font/google";
+import { IBM_Plex_Sans, IBM_Plex_Mono } from "next/font/google";
 
-const roboto = Roboto({
+const plexSans = IBM_Plex_Sans({
   subsets: ["latin"],
-  variable: "--font-roboto",
+  weight: ["400", "500", "600"],
+  variable: "--font-ui",
+  display: "swap",
+});
+const plexMono = IBM_Plex_Mono({
+  subsets: ["latin"],
+  weight: ["400", "500"],
+  variable: "--font-mono",
   display: "swap",
 });
 const zalando = localFont({
@@ -13,6 +22,8 @@ const zalando = localFont({
   variable: "--font-zalando",
   display: "swap",
 });
+
+export const viewport: Viewport = { themeColor: "#000000", colorScheme: "dark" };
 
 export const metadata: Metadata = {
   title: "AutoCAM",
@@ -25,19 +36,22 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en">
+    <html
+      lang="en"
+      data-bs-theme="dark"
+      data-scroll-behavior="smooth"
+      className={zalando.variable + " " + plexSans.variable + " " + plexMono.variable}
+    >
       <head>
         <link
           rel="stylesheet"
           href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
         />
       </head>
-      <body
-        className={
-          "text-foreground " + zalando.variable + " " + roboto.variable
-        }
-      >
+      <body className="text-foreground">
         {children}
+        <Tutorial />
+        <DemoAccess />
       </body>
     </html>
   );

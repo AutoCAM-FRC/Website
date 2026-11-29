@@ -1,47 +1,44 @@
-import Image from "next/image";
+import { LayoutGrid, Trash2 } from "lucide-react";
+import { Button } from "@/components/Buttons/Buttons";
 import styles from "../partstoplates.module.css";
 import { PartsCard } from "./PartsCard";
+
+type PlateDimensions = { width: number; length: number; depth: number };
 
 type PlatePartsSectionProps = {
   plateId: number | null | undefined;
   plateIndex: number;
+  dimensions: PlateDimensions | null;
   parts: { partId: number; quantity: number }[];
   onDeletePlate: (plateId: number) => void;
   onArrange: () => void;
   arrangeLoading?: boolean;
   loading?: boolean;
   onReceive: (data: { partId: number; quantity: number; from?: number }) => void;
-  trueDepthValue: string;
-  trueDepthStatus: "idle" | "saving" | "saved" | "error";
-  onTrueDepthChange: (value: string) => void;
 };
+
+const format = (value: number) => (Number.isFinite(value) ? String(value) : "–");
 
 export function PlatePartsSection({
   plateId,
   plateIndex,
+  dimensions,
   parts,
   onDeletePlate,
   onArrange,
   arrangeLoading,
   loading,
   onReceive,
-  trueDepthValue,
-  trueDepthStatus,
-  onTrueDepthChange,
 }: PlatePartsSectionProps) {
-  const trueDepthStatusText =
-    trueDepthStatus === "saving"
-      ? "Saving..."
-      : trueDepthStatus === "saved"
-      ? "Auto Saved"
-      : trueDepthStatus === "error"
-      ? "Save failed"
-      : "";
   const visibleParts = parts.filter((part) => part.quantity > 0);
+  const label = `Plate ${plateIndex + 1}`;
+  const canArrange = visibleParts.length > 0 && !loading;
 
   return (
     <div
       className={styles.cardPlate}
+      data-tour="plate-drop"
+      data-plate-id={plateId}
       onDragOver={(e) => {
         e.preventDefault();
         e.dataTransfer.dropEffect = "move";
@@ -54,89 +51,69 @@ export function PlatePartsSection({
         onReceive(data);
       }}
     >
-      <div id={styles.plateName}>Plate {plateIndex + 1}</div>
-      {plateId != null ? (
-        <div className={styles.plateMetaRow}>
-          <span className={styles.plateMetaLabel}>True Depth</span>
-          <input
-            type="number"
-            min="0"
-            step="0.001"
-            className={styles.plateMetaInput}
-            value={trueDepthValue}
-            onChange={(e) => onTrueDepthChange(e.target.value)}
-          />
-          {trueDepthStatusText ? (
-            <span
-              className={`${styles.plateMetaStatus} ${
-                trueDepthStatus === "saved"
-                  ? styles.plateMetaStatusSaved
-                  : trueDepthStatus === "error"
-                  ? styles.plateMetaStatusError
-                  : ""
-              }`}
-            >
-              {trueDepthStatusText}
+      <div className={styles.plateHeader}>
+        <div className={styles.plateHeading}>
+          <h3 className={styles.plateName}>{label}</h3>
+          {dimensions ? (
+            <span className={styles.plateDims}>
+              <span className="num">
+                {format(dimensions.width)} × {format(dimensions.length)} × {format(dimensions.depth)}
+              </span>{" "}
+              in
             </span>
           ) : null}
         </div>
-      ) : null}
-      {plateId != null ? (
-        <button
-          type="button"
-          className={styles.plateDeleteButton}
-          onClick={() => onDeletePlate(plateId)}
-          aria-label="Delete plate"
-        >
-          <Image
-            src="/dashboard/delete.svg"
-            alt="Delete plate"
-            width={14}
-            height={14}
-            className={styles.plateDeleteIcon}
-          />
-        </button>
-      ) : null}
+        {plateId != null ? (
+          <Button
+            variant="ghost"
+            size="sm"
+            iconOnly
+            className={styles.dangerGhost}
+            aria-label={`Delete ${label.toLowerCase()}`}
+            onClick={() => onDeletePlate(plateId)}
+          >
+            <Trash2 aria-hidden="true" />
+          </Button>
+        ) : null}
+      </div>
       {plateId != null ? (
         loading ? (
           <div className={styles.partsSkeletonList} aria-hidden>
-            <div
-              className={`${styles.skeletonBlock} ${styles.partSkeletonRow}`}
-            />
+            <div className={`${styles.skeletonBlock} ${styles.partSkeletonRow}`} />
             <div
               className={`${styles.skeletonBlock} ${styles.partSkeletonRow} ${styles.partSkeletonRowShort}`}
             />
-            <div
-              className={`${styles.skeletonBlock} ${styles.partSkeletonRow}`}
-            />
+            <div className={`${styles.skeletonBlock} ${styles.partSkeletonRow}`} />
           </div>
         ) : visibleParts.length > 0 ? (
-          visibleParts.map((part, index) => (
-            <PartsCard
-              key={`${part.partId}-${index}`}
-              partId={part.partId}
-              quantity={part.quantity}
-              plateId={plateId}
-            />
-          ))
+          <div className={styles.plateParts}>
+            {visibleParts.map((part, index) => (
+              <PartsCard
+                key={`${part.partId}-${index}`}
+                partId={part.partId}
+                quantity={part.quantity}
+                plateId={plateId}
+              />
+            ))}
+          </div>
         ) : (
-          <div className={styles.emptyPlatePlaceholder}>Drag parts here</div>
+          <div className={styles.emptyPlatePlaceholder}>Drag parts from Unassigned onto this plate</div>
         )
       ) : null}
-      <button
-        className={styles.arrangeButton}
-        onClick={onArrange}
-        disabled={Boolean(arrangeLoading)}
-      >
-        <span>Arrange</span>
-        <Image
-          src="/mat_thickness/Arrange.svg"
-          alt="Arrange"
-          width={2000}
-          height={2000}
-          className={styles.arrangeIcon}
-        />
-      </button>
+      <div className={styles.plateActions}>
+        <Button
+          size="sm"
+          data-tour="arrange-action"
+          data-plate-id={plateId ?? undefined}
+          onClick={onArrange}
+          disabled={!canArrange}
+          loading={Boolean(arrangeLoading)}
+          title={canArrange ? undefined : "Add parts to this plate first"}
+        >
+          {arrangeLoading ? null : <LayoutGrid aria-hidden="true" />}
+          {arrangeLoading ? "Arranging…" : "Arrange"}
+        </Button>
+      </div>
     </div>
   );
 }

@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "gradient-text",
+        "value": "*",
+        "files": [
+          "app/page.module.css"
+        ],
+        "createdAt": "2026-11-25T02:14:49.507Z",
+        "reason": "user asked to restore the original home page; gradient headline is part of that original design"
+      }
+    ]
+  }
+}

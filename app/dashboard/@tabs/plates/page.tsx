@@ -1,78 +1,72 @@
 "use client";
 
-import { motion } from "framer-motion";
-import styles from "./partcat.module.css";
-import { PartCategory, Team } from "@/app/types";
-import { useRouter } from "next/navigation";
-import Image from "next/image";
 import { useEffect, useState } from "react";
+import Link from "next/link";
+import { PartCategory, Team } from "@/app/types";
 import { useDashboardEvents } from "@/app/dashboard/dashboardTeam";
-import { PrimaryButton, SecondaryButton } from "@/components/Buttons/Buttons";
-function countUniquePartsByEpicArray(category: PartCategory) {
-  const map = category.parts!.reduce<Map<string, number>>((acc, part) => {
-    acc.set(part.epic, (acc.get(part.epic) ?? 0) + 1);
-    return acc;
-  }, new Map());
+import PageSkeleton from "@/components/PageSkeleton/PageSkeleton";
+import { NoTeam } from "@/components/ui/NoTeam";
+import { Badge, Card, CardGrid, EmptyState, Page } from "@/components/ui/ui";
+import styles from "./plates.module.css";
 
-  return Array.from(map, ([epic, count]) => ({ epic, count }));
+interface EpicCount {
+  epic: string;
+  count: number;
 }
 
-function PartCatCard({
-  partcat,
-  delay,
-  teamid,
-}: {
+function countPartsByEpic(category: PartCategory): EpicCount[] {
+  const counts = new Map<string, number>();
+  for (const part of category.parts ?? []) {
+    counts.set(part.epic, (counts.get(part.epic) ?? 0) + 1);
+  }
+  return Array.from(counts, ([epic, count]) => ({ epic, count }));
+}
+
+interface PartCatCardProps {
   partcat: PartCategory;
-  delay: number;
   teamid: number;
-}) {
-  const router = useRouter();
+}
+
+function PartCatCard({ partcat, teamid }: PartCatCardProps) {
+  const parts = partcat.parts ?? [];
+  const quantity = parts.reduce((sum, { quantity }) => sum + quantity, 0);
   return (
-    <motion.div
-      initial={{ opacity: 0, scale: 0.9 }}
-      animate={{ opacity: 1, scale: 1 }}
-      transition={{ delay: delay, duration: 0.3 }}
-      className={styles.platecard}
-      onClick={() => router.push(`/pc/${partcat.id}/${teamid}`)}
-    >
-      <div id={styles.platecardheader}>
-        <span>{partcat.material}</span>{" "}
-        <span id={styles.partcardheaderthickness}>{partcat.thickness}</span>
+    <Link href={`/pc/${partcat.id}/${teamid}`} className={styles.cardLink}>
+    <Card interactive>
+      <div className={styles.cardHead}>
+        <h2 className={styles.material}>{partcat.material}</h2>
+        <Badge>
+          <span className="num">{partcat.thickness} in</span>
+        </Badge>
       </div>
-      <div id={styles.platecardinfo}>
-        <p id={styles.platecardquantity}>
-          Quantity:
-          {partcat.parts!.reduce((sum, { quantity }) => sum + quantity, 0)}
-        </p>
-        <p id={styles.platecardunique}>Unique: {partcat.parts!.length}</p>
-      </div>
-      <hr id={styles.horizontalrule} />
-      <div>
-        {partcat.parts!.length > 0 ? (
-          <table id={styles.platecardpartstable}>
-            <tbody>
-              {countUniquePartsByEpicArray(partcat).map((part, index) => (
-                <tr key={index}>
-                  <td>{part.epic}</td>
-                  <td>{part.count}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        ) : (
-          <p id={styles.noparts}>No parts in this category.</p>
-        )}
-      </div>
-      <div id={styles.openiconcontainer}>
-        <Image
-          src="/dashboard/Open.svg"
-          width={2000}
-          height={2000}
-          alt="user icon"
-          id={styles.openicon}
-        />
-      </div>
-    </motion.div>
+      <dl className={styles.stats}>
+        <div>
+          <dt>Quantity</dt>
+          <dd className="num">{quantity}</dd>
+        </div>
+        <div>
+          <dt>Unique parts</dt>
+          <dd className="num">{parts.length}</dd>
+        </div>
+      </dl>
+      {parts.length > 0 ? (
+        <ul className={styles.epics} aria-label="Parts by subsystem">
+          <li className={styles.epicsHead} aria-hidden="true">
+            <span>Subsystem</span>
+            <span>Parts</span>
+          </li>
+          {countPartsByEpic(partcat).map(({ epic, count }) => (
+            <li key={epic}>
+              <span>{epic}</span>
+              <span className="num">{count}</span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className={styles.noParts}>No parts yet</p>
+      )}
+    </Card>
+    </Link>
   );
 }
 
@@ -110,83 +104,44 @@ async function fetchPartCategories({
   }
 }
 
-function NoTeamCard() {
-  const router = useRouter();
-  return (
-    <div className={styles.noTeamContainer}>
-      <motion.div
-        initial={{ opacity: 0, scale: 0.9 }}
-        animate={{ opacity: 1, scale: 1 }}
-        transition={{ duration: 0.3 }}
-        className={styles.noTeamCard}
-      >
-        <h2>No Team Found</h2>
-        <p>You need to be part of a team to view plates and part categories.</p>
-        <div className={styles.noTeamButtons}>
-          <PrimaryButton onClick={() => router.push("/dashboard/settings/newteam")}>
-            <span className="textGradient">Create a Team</span>
-          </PrimaryButton>
-          <SecondaryButton onClick={() => router.push("/dashboard/settings/jointeam")}>
-            <span className="textGradient">Join a Team</span>
-          </SecondaryButton>
-        </div>
-      </motion.div>
-    </div>
-  );
-}
-
 export default function Plates() {
-  const { team } = useDashboardEvents();
+  const { team, teamsLoaded } = useDashboardEvents();
   const [partcats, setCategories] = useState<PartCategory[]>([]);
   const [isLoading, setIsLoading] = useState(false);
-  
+
   useEffect(() => {
     let mounted = true;
-    if (!team) return () => {
-      mounted = false;
-    };
+    if (!team) {
+      return () => {
+        mounted = false;
+      };
+    }
     const load = async () => {
       setIsLoading(true);
       const categories = await fetchPartCategories({ team });
-      if (mounted && categories)
-        setCategories(categories);
-      if (mounted) {
-        setIsLoading(false);
-      }
+      if (mounted && categories) setCategories(categories);
+      if (mounted) setIsLoading(false);
     };
-    if (team) {
-      load();
-    }
+    load();
     return () => {
       mounted = false;
     };
   }, [team]);
 
-  // Show no team card if user has no team
-  if (!team && !isLoading) {
-    return <NoTeamCard />;
-  }
+  if (!team && teamsLoaded) return <NoTeam />;
+  if (!team || isLoading) return <PageSkeleton />;
 
   return (
-    <>
-      {isLoading ? (
-        <div id={styles.loadingContainer}>
-          <span id={styles.loadingSpinner} />
-        </div>
-      ) : partcats.length === 0 ? (
-        <p id={styles.nopartcats}>No Categories available.</p>
+    <Page title="Plates">
+      {partcats.length === 0 ? (
+        <EmptyState title="No categories yet" />
       ) : (
-        <div className={styles.plateslist}>
-          {partcats.map((partcat, index) => (
-            <PartCatCard
-              key={index}
-              partcat={partcat}
-              delay={index * 0.2 + 0.3}
-              teamid={team ? team.id : 0}
-            />
+        <CardGrid className="page-enter">
+          {partcats.map((partcat) => (
+            <PartCatCard key={partcat.id} partcat={partcat} teamid={team.id} />
           ))}
-        </div>
+        </CardGrid>
       )}
-    </>
+    </Page>
   );
 }

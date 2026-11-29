@@ -19,3 +19,8 @@ coverage
 # if you have storage/uploads
 uploads
 data
+# Only the intentionally published review bundles belong in the demo image.
+!public/demo-assets/battery-plate-review.zip
+!public/demo-assets/front-chassis-tube-review.zip
+
+!public/demo-assets/multi-part-review.zip

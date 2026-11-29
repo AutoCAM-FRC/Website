@@ -1,3 +1,7 @@
+import { guardGuestRequest } from '@/lib/demo/request';
+import { getAppSession } from '@/lib/auth/session';
+import { DemoError } from '@/lib/demo/identity';
+import { guestMutationAllowed } from '@/lib/demo/limits';
 import { ResponseConfig, RouteConfig } from "@asteasolutions/zod-to-openapi";
 import zod, { ZodObject, ZodType } from "zod";
 import { registry } from "../openapi/registry";
@@ -6,11 +10,13 @@ import { paginateListObjectsV2, PutObjectTaggingCommand } from "@aws-sdk/client-
 import { DrizzleQueryError, and, eq, arrayContains } from "drizzle-orm";
 import { NextResponse, NextRequest } from "next/server";
 import { DatabaseError } from "pg";
-import { auth, AuthType, getKeyDigest } from "../auth/server";
+import { AuthType, getKeyDigest } from "../auth/server";
 import { client } from "../aws";
 import db, { Transaction } from "../db";
 import { TeamMembers, TeamKeys } from "../db/schema/entities";
 import { Context } from "../trpc/server";
+import { PracticeWorkspaces } from "../db/schema/tutorial";
+import { practiceClaimRead } from "../tutorial/claims";
 import { TRPCError } from "@trpc/server";
 
 export const CommonAuthorization: Record<string, ResponseConfig> = {
@@ -101,7 +107,7 @@ export function registerTeamEndpoint(scopes: string[], config: RouteConfig, user
  * Get authenticated user ID only (for operations that require email verification)
  */
 export async function getUserId(req: NextRequest): Promise<string | undefined> {
-  const session = await auth.api.getSession({ headers: req.headers });
+  const session = await getAppSession(req.headers);
   return session?.user.id;
 }
 
@@ -111,6 +117,8 @@ export async function getUserId(req: NextRequest): Promise<string | undefined> {
 export async function getAuthType(req: NextRequest): Promise<AuthType> {
   return {
     userId: await getUserId(req),
+    guest: !!(await getAppSession(req.headers))?.guest,
+    ...(req.method === "GET" && req.headers.get("x-autocam-claim-token") ? {readClaim:{id:Number(req.headers.get("x-autocam-job-id")),token:req.headers.get("x-autocam-claim-token")!}} : {}),
     keyDigest: await getKeyDigest(req)
   };
 }
@@ -168,7 +176,13 @@ export function routeResponse(status = 200, data?: object) {
 
 export async function checkUserTeam(tx: Transaction, authType: AuthType, tid: number | undefined, admin: boolean = false) {
   if (!tid) throw routeResponse(404);
-  if (!authType.userId) return;
+  if(admin && await tx.query.PracticeWorkspaces.findFirst({where:eq(PracticeWorkspaces.team_id,tid)})) throw routeResponse(403,{message:"Practice machine and access settings are managed by the tutorial. Create a real workspace to configure your own."});
+  if (!authType.userId) {
+    if (!authType.keyDigest) throw routeResponse(401);
+    const key = await tx.query.TeamKeys.findFirst({ where: eq(TeamKeys.digest, authType.keyDigest) });
+    if (!key || (key.team_id !== tid && !(await practiceClaimRead(tx, authType, tid)))) throw routeResponse(403, { message: "API key belongs to a different team" });
+    return;
+  }
   const member = await tx.query.TeamMembers.findFirst({
     where: and(
       eq(TeamMembers.user_id, authType.userId),
@@ -180,7 +194,13 @@ export async function checkUserTeam(tx: Transaction, authType: AuthType, tid: nu
 }
 
 export async function checkUserTeamTRPC(ctx: Context, tid: number, admin: boolean = false) {
-  if (!ctx.session) return;
+  if(admin && await db.query.PracticeWorkspaces.findFirst({where:eq(PracticeWorkspaces.team_id,tid)})) throw new TRPCError({code:"FORBIDDEN",message:"Practice workspace access is managed by AutoCAM."});
+  if (!ctx.session) {
+    if (!ctx.apiKey) throw new TRPCError({code:'UNAUTHORIZED'});
+    const key=await db.query.TeamKeys.findFirst({where:eq(TeamKeys.digest,ctx.apiKey)});
+    if(!key || key.team_id!==tid) throw new TRPCError({code:'FORBIDDEN'});
+    return;
+  }
   const member = await db.query.TeamMembers.findFirst({
     where: and(
       eq(TeamMembers.user_id, ctx.session.user.id),
@@ -217,14 +237,20 @@ export function routeFactory<T = number>(callback: RouteFactoryCallback<T>, conf
   return async (req: NextRequest, { params }: { params: Promise<object | undefined> }) => {
     try {
       const authType = await getAuthType(req);
+      if(authType.guest&&req.method!=='GET') {
+        if(req.headers.get('origin')!==new URL(process.env.BASE_URL!).origin)throw routeResponse(403,{message:'Open the demo on AutoCAM.'});
+        if(!guestMutationAllowed(req.nextUrl.pathname))throw routeResponse(403,{message:'Create a verified account to change workspace access or shop settings.'});
+        req=await guardGuestRequest(req,authType.userId!);
+      }
       let id: T | null = null;
       const p = await params;
       const hasId = p !== undefined && "id" in p;
       if (authType.userId) {
         if (!config.user)
           throw routeResponse(403, { message: "Users are not allowed to use this route" });
-        const session = (await auth.api.getSession({ headers: req.headers }))!;
-        if ((config.user.emailVerified ?? false) && !session.user.emailVerified)
+        const session = await getAppSession(req.headers);
+        if(!session)throw routeResponse(401,{message:'Your session expired. Open the demo again.'});
+        if ((config.user.emailVerified ?? false) && !session.user.emailVerified && !session.guest)
           throw routeResponse(403, { message: "User email has not been verified" });
         if (config.user.idPolicy === IDPolicy.Forbidden && hasId)
           throw routeResponse(400, { message: "User cannot have an ID parameter" });
@@ -256,6 +282,7 @@ export function routeFactory<T = number>(callback: RouteFactoryCallback<T>, conf
         return result;
       });
     } catch (err) {
+      if (err instanceof DemoError) {const response=routeResponse(err.status,{message:err.message});if(err.status===403&&err.message.startsWith('Complete the bot check'))response.headers.set('x-autocam-demo-check','required');return response;}
       if (err instanceof NextResponse) return err;
       if (err instanceof DatabaseError || err instanceof DrizzleQueryError)
         return handleDatabaseError(err);

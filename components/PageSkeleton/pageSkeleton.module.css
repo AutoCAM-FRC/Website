@@ -1,0 +1,10 @@
+.title {
+  width: 160px;
+  height: 32px;
+  margin-bottom: var(--space-5);
+}
+
+.card {
+  height: 200px;
+  border-radius: var(--radius-card);
+}

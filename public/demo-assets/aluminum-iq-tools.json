@@ -1,0 +1,861 @@
+{
+  "data": [
+    {
+      "BMC": "unspecified",
+      "GRADE": "generic",
+      "description": "Drill (0.159\") 6061",
+      "expressions": {
+        "tool_bodyLength": "1.5 in",
+        "tool_description": "'Drill (0.159\") 6061'",
+        "tool_diameter": "0.159 in",
+        "tool_fluteLength": "1 in",
+        "tool_live": "false",
+        "tool_material": "'unspecified'",
+        "tool_number": "1",
+        "tool_overallLength": "3 in",
+        "tool_shoulderLength": "1.25 in"
+      },
+      "geometry": {
+        "CSP": false,
+        "DC": 0.159,
+        "HAND": true,
+        "LB": 1.5,
+        "LCF": 1,
+        "NOF": 2,
+        "NT": 1,
+        "OAL": 3,
+        "RE": 0,
+        "SFDM": 0.159,
+        "SIG": 118,
+        "TP": 0,
+        "assemblyGaugeLength": 1.5,
+        "shoulder-length": 1.25,
+        "thread-profile-angle": 60,
+        "tip-diameter": 0,
+        "tip-length": 0,
+        "tip-offset": 0
+      },
+      "guid": "3d3c2448-2bdf-4d1d-b206-abb05b7fb823",
+      "last_modified": 1741572080122,
+      "post-process": {
+        "break-control": false,
+        "comment": "",
+        "diameter-offset": 1,
+        "length-offset": 1,
+        "live": false,
+        "manual-tool-change": false,
+        "number": 1,
+        "turret": 0
+      },
+      "product-id": "",
+      "product-link": "",
+      "reference_guid": "<NEW TOOL GUID>",
+      "start-values": {
+        "presets": [
+          {
+            "description": "",
+            "expressions": {
+              "tool_coolant": "'disabled'",
+              "tool_feedPlunge": "15 in/min",
+              "tool_spindleSpeed": "10000 rpm"
+            },
+            "f_z": 0,
+            "guid": "661ee564-21c6-42fc-9cd6-caa0ddcbc6bb",
+            "material": {
+              "category": "all",
+              "query": "",
+              "use-hardness": false
+            },
+            "n": 10000,
+            "name": "Default preset",
+            "tool-coolant": "disabled",
+            "use-feed-per-revolution": false,
+            "v_c": 416.26102660064754,
+            "v_f": 0,
+            "v_f_leadIn": 0,
+            "v_f_leadOut": 0,
+            "v_f_plunge": 15,
+            "v_f_ramp": 0,
+            "v_f_retract": 40,
+            "v_f_transition": 0
+          }
+        ]
+      },
+      "type": "drill",
+      "unit": "inches",
+      "vendor": "",
+      "default_selected": true
+    },
+    {
+      "BMC": "unspecified",
+      "GRADE": "generic",
+      "description": "Drill .1695\" 6061",
+      "expressions": {
+        "tool_bodyLength": "1.5 in",
+        "tool_description": "'Drill .1695\" 6061'",
+        "tool_diameter": ".1695 in",
+        "tool_fluteLength": "1 in",
+        "tool_live": "false",
+        "tool_material": "'unspecified'",
+        "tool_number": "1",
+        "tool_overallLength": "3 in",
+        "tool_shoulderLength": "1.25 in"
+      },
+      "geometry": {
+        "CSP": false,
+        "DC": 0.1695,
+        "HAND": true,
+        "LB": 1.5,
+        "LCF": 1,
+        "NOF": 2,
+        "NT": 1,
+        "OAL": 3,
+        "RE": 0,
+        "SFDM": 0.1695,
+        "SIG": 118,
+        "TP": 0,
+        "assemblyGaugeLength": 1.5,
+        "shoulder-length": 1.25,
+        "thread-profile-angle": 60,
+        "tip-diameter": 0,
+        "tip-length": 0,
+        "tip-offset": 0
+      },
+      "guid": "4c3845a8-952b-4ba2-a3d4-b17b5b1ca8bf",
+      "last_modified": 1741572080122,
+      "post-process": {
+        "break-control": false,
+        "comment": "",
+        "diameter-offset": 1,
+        "length-offset": 1,
+        "live": false,
+        "manual-tool-change": false,
+        "number": 1,
+        "turret": 0
+      },
+      "product-id": "",
+      "product-link": "",
+      "reference_guid": "<NEW TOOL GUID>",
+      "start-values": {
+        "presets": [
+          {
+            "description": "",
+            "expressions": {
+              "tool_coolant": "'disabled'",
+              "tool_feedPlunge": "15 in/min",
+              "tool_spindleSpeed": "10000  rpm"
+            },
+            "f_z": 0,
+            "guid": "c9d44abc-064c-405a-b98f-999d8f4742f4",
+            "material": {
+              "category": "all",
+              "query": "",
+              "use-hardness": false
+            },
+            "n": 10000,
+            "name": "Default preset",
+            "tool-coolant": "disabled",
+            "use-feed-per-revolution": false,
+            "v_c": 443.74996231955834,
+            "v_f": 0,
+            "v_f_leadIn": 0,
+            "v_f_leadOut": 0,
+            "v_f_plunge": 15,
+            "v_f_ramp": 0,
+            "v_f_retract": 40,
+            "v_f_transition": 0
+          }
+        ]
+      },
+      "type": "drill",
+      "unit": "inches",
+      "vendor": "",
+      "default_selected": true
+    },
+    {
+      "BMC": "unspecified",
+      "GRADE": "generic",
+      "description": "Drill (.196\") 6061",
+      "expressions": {
+        "tool_bodyLength": "1.5 in",
+        "tool_description": "'Drill (.196\") 6061'",
+        "tool_diameter": "0.196 in",
+        "tool_fluteLength": "1 in",
+        "tool_live": "false",
+        "tool_material": "'unspecified'",
+        "tool_number": "1",
+        "tool_overallLength": "3 in",
+        "tool_shoulderLength": "1.25 in"
+      },
+      "geometry": {
+        "CSP": false,
+        "DC": 0.196,
+        "HAND": true,
+        "LB": 1.5,
+        "LCF": 1,
+        "NOF": 2,
+        "NT": 1,
+        "OAL": 3,
+        "RE": 0,
+        "SFDM": 0.196,
+        "SIG": 118,
+        "TP": 0,
+        "assemblyGaugeLength": 1.5,
+        "shoulder-length": 1.25,
+        "thread-profile-angle": 60,
+        "tip-diameter": 0,
+        "tip-length": 0,
+        "tip-offset": 0
+      },
+      "guid": "042def45-1d54-44c3-b384-254cf304169e",
+      "last_modified": 1741572080122,
+      "post-process": {
+        "break-control": false,
+        "comment": "",
+        "diameter-offset": 1,
+        "length-offset": 1,
+        "live": false,
+        "manual-tool-change": false,
+        "number": 1,
+        "turret": 0
+      },
+      "product-id": "",
+      "product-link": "",
+      "reference_guid": "<NEW TOOL GUID>",
+      "start-values": {
+        "presets": [
+          {
+            "description": "",
+            "expressions": {
+              "tool_coolant": "'disabled'",
+              "tool_feedPlunge": "15 inpm",
+              "tool_spindleSpeed": "10000rpm"
+            },
+            "f_z": 0,
+            "guid": "b20232fc-5384-4417-8869-6e3ae7dafd57",
+            "material": {
+              "category": "all",
+              "query": "",
+              "use-hardness": false
+            },
+            "n": 10000,
+            "name": "Default preset",
+            "tool-coolant": "disabled",
+            "use-feed-per-revolution": false,
+            "v_c": 513.126800086333,
+            "v_f": 0,
+            "v_f_leadIn": 0,
+            "v_f_leadOut": 0,
+            "v_f_plunge": 15,
+            "v_f_ramp": 0,
+            "v_f_retract": 40,
+            "v_f_transition": 0
+          }
+        ]
+      },
+      "type": "drill",
+      "unit": "inches",
+      "vendor": "",
+      "default_selected": true
+    },
+    {
+      "BMC": "unspecified",
+      "GRADE": "generic",
+      "description": "201 Drill",
+      "expressions": {
+        "tool_bodyLength": "1.5 in",
+        "tool_description": "''",
+        "tool_diameter": ".201 in",
+        "tool_fluteLength": "1 in",
+        "tool_live": "false",
+        "tool_material": "'unspecified'",
+        "tool_number": "1",
+        "tool_overallLength": "3 in",
+        "tool_shoulderLength": "1.25 in"
+      },
+      "geometry": {
+        "CSP": false,
+        "DC": 0.201,
+        "HAND": true,
+        "LB": 1.5,
+        "LCF": 1,
+        "NOF": 2,
+        "NT": 1,
+        "OAL": 3,
+        "RE": 0,
+        "SFDM": 0.201,
+        "SIG": 118,
+        "TP": 0,
+        "assemblyGaugeLength": 1.5,
+        "shoulder-length": 1.25,
+        "thread-profile-angle": 60,
+        "tip-diameter": 0,
+        "tip-length": 0,
+        "tip-offset": 0
+      },
+      "guid": "ae839ad5-4ba7-41ce-babe-a247cf5409c7",
+      "last_modified": 1741572080123,
+      "post-process": {
+        "break-control": false,
+        "comment": "",
+        "diameter-offset": 1,
+        "length-offset": 1,
+        "live": false,
+        "manual-tool-change": false,
+        "number": 1,
+        "turret": 0
+      },
+      "product-id": "",
+      "product-link": "",
+      "reference_guid": "<NEW TOOL GUID>",
+      "start-values": {
+        "presets": [
+          {
+            "description": "",
+            "expressions": {
+              "tool_coolant": "'disabled'",
+              "tool_feedPlunge": "15 inpm",
+              "tool_spindleSpeed": "10000 rpm"
+            },
+            "f_z": 0,
+            "guid": "880e3dc1-2491-433b-b060-94deae4f4585",
+            "material": {
+              "category": "all",
+              "query": "",
+              "use-hardness": false
+            },
+            "n": 10000,
+            "name": "Polycarb",
+            "tool-coolant": "disabled",
+            "use-feed-per-revolution": false,
+            "v_c": 526.2167694762904,
+            "v_f": 0,
+            "v_f_leadIn": 0,
+            "v_f_leadOut": 0,
+            "v_f_plunge": 15,
+            "v_f_ramp": 0,
+            "v_f_retract": 40,
+            "v_f_transition": 0
+          },
+          {
+            "description": "",
+            "expressions": {
+              "tool_coolant": "'disabled'",
+              "tool_feedPlunge": "50 inpm",
+              "tool_spindleSpeed": "10000 rpm"
+            },
+            "f_z": 0,
+            "guid": "b3d33034-4aa8-45a4-9c7f-5ec7f70c1d77",
+            "material": {
+              "category": "all",
+              "query": "",
+              "use-hardness": false
+            },
+            "n": 10000,
+            "name": "Aluminium",
+            "tool-coolant": "disabled",
+            "use-feed-per-revolution": false,
+            "v_c": 526.2167694762904,
+            "v_f": 0,
+            "v_f_leadIn": 0,
+            "v_f_leadOut": 0,
+            "v_f_plunge": 50,
+            "v_f_ramp": 0,
+            "v_f_retract": 40,
+            "v_f_transition": 0
+          }
+        ]
+      },
+      "type": "drill",
+      "unit": "inches",
+      "vendor": "",
+      "default_selected": true
+    },
+    {
+      "BMC": "unspecified",
+      "GRADE": "generic",
+      "description": "256 Drill",
+      "expressions": {
+        "tool_bodyLength": "1.5 in",
+        "tool_description": "''",
+        "tool_diameter": ".256 in",
+        "tool_fluteLength": "1 in",
+        "tool_live": "false",
+        "tool_material": "'unspecified'",
+        "tool_number": "1",
+        "tool_overallLength": "3 in",
+        "tool_shoulderLength": "1.25 in"
+      },
+      "geometry": {
+        "CSP": false,
+        "DC": 0.256,
+        "HAND": true,
+        "LB": 1.5,
+        "LCF": 1,
+        "NOF": 2,
+        "NT": 1,
+        "OAL": 3,
+        "RE": 0,
+        "SFDM": 0.256,
+        "SIG": 118,
+        "TP": 0,
+        "assemblyGaugeLength": 1.5,
+        "shoulder-length": 1.25,
+        "thread-profile-angle": 60,
+        "tip-diameter": 0,
+        "tip-length": 0,
+        "tip-offset": 0
+      },
+      "guid": "1382120c-9b12-4f76-a7f0-a0b71733292d",
+      "last_modified": 1741572080123,
+      "post-process": {
+        "break-control": false,
+        "comment": "",
+        "diameter-offset": 1,
+        "length-offset": 1,
+        "live": false,
+        "manual-tool-change": false,
+        "number": 1,
+        "turret": 0
+      },
+      "product-id": "",
+      "product-link": "",
+      "reference_guid": "<NEW TOOL GUID>",
+      "start-values": {
+        "presets": [
+          {
+            "description": "",
+            "expressions": {
+              "tool_coolant": "'disabled'",
+              "tool_feedPlunge": "15 inpm",
+              "tool_spindleSpeed": "10000 rpm"
+            },
+            "f_z": 0,
+            "guid": "880e3dc1-2491-433b-b060-94deae4f4585",
+            "material": {
+              "category": "all",
+              "query": "",
+              "use-hardness": false
+            },
+            "n": 10000,
+            "name": "Polycarb",
+            "tool-coolant": "disabled",
+            "use-feed-per-revolution": false,
+            "v_c": 670.2064327658226,
+            "v_f": 0,
+            "v_f_leadIn": 0,
+            "v_f_leadOut": 0,
+            "v_f_plunge": 15,
+            "v_f_ramp": 0,
+            "v_f_retract": 40,
+            "v_f_transition": 0
+          },
+          {
+            "description": "",
+            "expressions": {
+              "tool_coolant": "'disabled'",
+              "tool_feedPlunge": "50 inpm",
+              "tool_spindleSpeed": "10000 rpm"
+            },
+            "f_z": 0,
+            "guid": "b3d33034-4aa8-45a4-9c7f-5ec7f70c1d77",
+            "material": {
+              "category": "all",
+              "query": "",
+              "use-hardness": false
+            },
+            "n": 10000,
+            "name": "Aluminium",
+            "tool-coolant": "disabled",
+            "use-feed-per-revolution": false,
+            "v_c": 670.2064327658226,
+            "v_f": 0,
+            "v_f_leadIn": 0,
+            "v_f_leadOut": 0,
+            "v_f_plunge": 50,
+            "v_f_ramp": 0,
+            "v_f_retract": 40,
+            "v_f_transition": 0
+          }
+        ]
+      },
+      "type": "drill",
+      "unit": "inches",
+      "vendor": "",
+      "default_selected": true
+    },
+    {
+      "BMC": "hss",
+      "GRADE": "Mill Generic",
+      "description": "6061Al - 4mm End Mill ",
+      "expressions": {
+        "tool_bodyLength": "1.5 in",
+        "tool_description": "'6061Al - 1-End Mill (1/8\")'",
+        "tool_diameter": "0.125 in",
+        "tool_fluteLength": "1 in",
+        "tool_live": "false",
+        "tool_number": "1",
+        "tool_numberOfFlutes": "1",
+        "tool_overallLength": "3 in",
+        "tool_shoulderLength": "1.25 in"
+      },
+      "geometry": {
+        "CSP": false,
+        "DC": 0.15748,
+        "HAND": true,
+        "LB": 1.5,
+        "LCF": 1,
+        "NOF": 1,
+        "NT": 1,
+        "OAL": 3,
+        "RE": 0,
+        "SFDM": 0.15748,
+        "TA": 0,
+        "TP": 0,
+        "assemblyGaugeLength": 1.5,
+        "shoulder-diameter": 0.15748,
+        "shoulder-length": 1.25,
+        "thread-profile-angle": 60,
+        "tip-diameter": 0,
+        "tip-length": 0,
+        "tip-offset": 0
+      },
+      "guid": "6a4b4366-e81b-4d44-a318-116e521526cd",
+      "last_modified": 1741572080123,
+      "post-process": {
+        "break-control": false,
+        "comment": "",
+        "diameter-offset": 1,
+        "length-offset": 1,
+        "live": false,
+        "manual-tool-change": false,
+        "number": 1,
+        "turret": 0
+      },
+      "product-id": "",
+      "product-link": "",
+      "reference_guid": "<NEW TOOL GUID>",
+      "start-values": {
+        "presets": [
+          {
+            "description": "",
+            "expressions": {
+              "tool_coolant": "'disabled'",
+              "tool_feedCutting": "50 in/min",
+              "tool_feedPlunge": "15 inpm",
+              "tool_feedRamp": "15 inpm",
+              "tool_spindleSpeed": "18000 rpm",
+              "tool_stepdown": "0.015 in",
+              "tool_stepover": "0.05 in"
+            },
+            "f_n": 0.0008333333333333334,
+            "f_z": 0.002777777777777778,
+            "guid": "66bc2bd0-5e87-4b04-b80a-e741b0bfa041",
+            "material": {
+              "category": "all",
+              "query": "",
+              "use-hardness": false
+            },
+            "n": 18000,
+            "n_ramp": 18000,
+            "name": "Default preset",
+            "stepdown": 0.014999999999999996,
+            "stepover": 0.05,
+            "tool-coolant": "disabled",
+            "use-stepdown": true,
+            "use-stepover": true,
+            "v_c": 589.0486225480862,
+            "v_f": 50,
+            "v_f_leadIn": 50,
+            "v_f_leadOut": 50,
+            "v_f_plunge": 15,
+            "v_f_ramp": 15,
+            "v_f_transition": 50
+          }
+        ]
+      },
+      "type": "flat end mill",
+      "unit": "inches",
+      "vendor": "",
+      "default_selected": true
+    },
+    {
+      "BMC": "hss",
+      "GRADE": "Mill Generic",
+      "description": "6061Al - 1/8 End Mill ",
+      "expressions": {
+        "tool_bodyLength": "1.5 in",
+        "tool_description": "'6061Al - 1-End Mill (1/8\")'",
+        "tool_diameter": "0.125 in",
+        "tool_fluteLength": "1 in",
+        "tool_live": "false",
+        "tool_number": "1",
+        "tool_numberOfFlutes": "1",
+        "tool_overallLength": "3 in",
+        "tool_shoulderLength": "1.25 in"
+      },
+      "geometry": {
+        "CSP": false,
+        "DC": 0.125,
+        "HAND": true,
+        "LB": 1.5,
+        "LCF": 1,
+        "NOF": 1,
+        "NT": 1,
+        "OAL": 3,
+        "RE": 0,
+        "SFDM": 0.125,
+        "TA": 0,
+        "TP": 0,
+        "assemblyGaugeLength": 1.5,
+        "shoulder-diameter": 0.125,
+        "shoulder-length": 1.25,
+        "thread-profile-angle": 60,
+        "tip-diameter": 0,
+        "tip-length": 0,
+        "tip-offset": 0
+      },
+      "guid": "be13cb27-3be8-4c0b-a98d-3fe5e1034bfe",
+      "last_modified": 1768935709878,
+      "post-process": {
+        "break-control": false,
+        "comment": "",
+        "diameter-offset": 1,
+        "length-offset": 1,
+        "live": false,
+        "manual-tool-change": false,
+        "number": 1,
+        "turret": 0
+      },
+      "product-id": "",
+      "product-link": "",
+      "reference_guid": "<NEW TOOL GUID>",
+      "start-values": {
+        "presets": [
+          {
+            "description": "",
+            "expressions": {
+              "tool_coolant": "'disabled'",
+              "tool_feedCutting": "50 in/min",
+              "tool_feedPlunge": "15 inpm",
+              "tool_feedRamp": "15 inpm",
+              "tool_spindleSpeed": "18000 rpm",
+              "tool_stepdown": "0.015 in",
+              "tool_stepover": "0.05 in"
+            },
+            "f_n": 0.0008333333333333334,
+            "f_z": 0.002777777777777778,
+            "guid": "72d3750f-795e-46e0-9381-eb64b4de020e",
+            "material": {
+              "category": "all",
+              "query": "",
+              "use-hardness": false
+            },
+            "n": 18000,
+            "n_ramp": 18000,
+            "name": "Default preset",
+            "stepdown": 0.014999999999999996,
+            "stepover": 0.05,
+            "tool-coolant": "disabled",
+            "use-stepdown": true,
+            "use-stepover": true,
+            "v_c": 589.0486225480862,
+            "v_f": 50,
+            "v_f_leadIn": 50,
+            "v_f_leadOut": 50,
+            "v_f_plunge": 15,
+            "v_f_ramp": 15,
+            "v_f_transition": 50
+          }
+        ]
+      },
+      "type": "flat end mill",
+      "unit": "inches",
+      "vendor": "",
+      "default_selected": false
+    },
+    {
+      "BMC": "unspecified",
+      "GRADE": "Mill Generic",
+      "description": "6061Al 6mm End Mill",
+      "expressions": {
+        "tool_bodyLength": "1.5 in",
+        "tool_description": "'6061Al Onsrud End Mill (0.25\")'",
+        "tool_diameter": "0.2362 in",
+        "tool_fluteLength": "10 mm",
+        "tool_lengthOffset": "1",
+        "tool_live": "false",
+        "tool_material": "'unspecified'",
+        "tool_number": "1",
+        "tool_numberOfFlutes": "1",
+        "tool_overallLength": "3 in",
+        "tool_shoulderLength": "1.25 in"
+      },
+      "geometry": {
+        "CSP": false,
+        "DC": 0.2362,
+        "HAND": true,
+        "LB": 1.5,
+        "LCF": 0.3937007874015748,
+        "NOF": 1,
+        "OAL": 3,
+        "SFDM": 0.2362,
+        "assemblyGaugeLength": 1.5,
+        "shoulder-diameter": 0.2362,
+        "shoulder-length": 1.25
+      },
+      "guid": "3a7cb7a4-335c-443d-8253-06f61041d9e6",
+      "last_modified": 1741572108464,
+      "post-process": {
+        "break-control": false,
+        "comment": "",
+        "diameter-offset": 1,
+        "length-offset": 1,
+        "live": false,
+        "manual-tool-change": false,
+        "number": 1,
+        "turret": 0
+      },
+      "product-id": "",
+      "product-link": "",
+      "reference_guid": "<NEW TOOL GUID>",
+      "start-values": {
+        "presets": [
+          {
+            "description": "",
+            "expressions": {
+              "tool_coolant": "'disabled'",
+              "tool_feedCutting": "70 in/min",
+              "tool_feedPlunge": "15 inpm",
+              "tool_feedRamp": "20 inpm",
+              "tool_rampAngle": "10 degrees",
+              "tool_spindleSpeed": "18000 rpm",
+              "tool_stepdown": "0.1 in",
+              "tool_stepover": "0.0976 in"
+            },
+            "f_n": 0.0008333333333333333,
+            "f_z": 0.003888888888888889,
+            "guid": "e6f3e5a6-2ce5-4a39-ae52-699d48a48949",
+            "material": {
+              "category": "all",
+              "query": "",
+              "use-hardness": false
+            },
+            "n": 18000,
+            "n_ramp": 18000,
+            "name": "Default preset",
+            "ramp-angle": 10,
+            "stepdown": 0.1,
+            "stepover": 0.0976,
+            "tool-coolant": "disabled",
+            "use-stepdown": true,
+            "use-stepover": true,
+            "v_c": 1113.0662771668638,
+            "v_f": 70,
+            "v_f_leadIn": 70,
+            "v_f_leadOut": 70,
+            "v_f_plunge": 15,
+            "v_f_ramp": 20,
+            "v_f_transition": 70
+          }
+        ]
+      },
+      "type": "flat end mill",
+      "unit": "inches",
+      "vendor": "",
+      "default_selected": true
+    },
+    {
+      "BMC": "unspecified",
+      "GRADE": "Mill Generic",
+      "description": "6061Al .25 End Mill",
+      "expressions": {
+        "tool_bodyLength": "1.5 in",
+        "tool_description": "'6061Al Onsrud End Mill (0.25\")'",
+        "tool_diameter": "0.2362 in",
+        "tool_fluteLength": "10 mm",
+        "tool_lengthOffset": "1",
+        "tool_live": "false",
+        "tool_material": "'unspecified'",
+        "tool_number": "1",
+        "tool_numberOfFlutes": "1",
+        "tool_overallLength": "3 in",
+        "tool_shoulderLength": "1.25 in"
+      },
+      "geometry": {
+        "CSP": false,
+        "DC": 0.25,
+        "HAND": true,
+        "LB": 1.5,
+        "LCF": 0.3937007874015748,
+        "NOF": 1,
+        "OAL": 3,
+        "SFDM": 0.25,
+        "assemblyGaugeLength": 1.5,
+        "shoulder-diameter": 0.25,
+        "shoulder-length": 1.25
+      },
+      "guid": "a0dc3688-341c-4bd1-9eca-788ec2ecf20e",
+      "last_modified": 1768935738073,
+      "post-process": {
+        "break-control": false,
+        "comment": "",
+        "diameter-offset": 1,
+        "length-offset": 1,
+        "live": false,
+        "manual-tool-change": false,
+        "number": 1,
+        "turret": 0
+      },
+      "product-id": "",
+      "product-link": "",
+      "reference_guid": "<NEW TOOL GUID>",
+      "start-values": {
+        "presets": [
+          {
+            "description": "",
+            "expressions": {
+              "tool_coolant": "'disabled'",
+              "tool_feedCutting": "70 in/min",
+              "tool_feedPlunge": "15 inpm",
+              "tool_feedRamp": "20 inpm",
+              "tool_rampAngle": "10 degrees",
+              "tool_spindleSpeed": "18000 rpm",
+              "tool_stepdown": "0.1 in",
+              "tool_stepover": "0.0976 in"
+            },
+            "f_n": 0.0008333333333333333,
+            "f_z": 0.003888888888888889,
+            "guid": "410f6313-7d24-4611-a0d1-c152468a6a9f",
+            "material": {
+              "category": "all",
+              "query": "",
+              "use-hardness": false
+            },
+            "n": 18000,
+            "n_ramp": 18000,
+            "name": "Default preset",
+            "ramp-angle": 10,
+            "stepdown": 0.1,
+            "stepover": 0.0976,
+            "tool-coolant": "disabled",
+            "use-stepdown": true,
+            "use-stepover": true,
+            "v_c": 1113.0662771668638,
+            "v_f": 70,
+            "v_f_leadIn": 70,
+            "v_f_leadOut": 70,
+            "v_f_plunge": 15,
+            "v_f_ramp": 20,
+            "v_f_transition": 70
+          }
+        ]
+      },
+      "type": "flat end mill",
+      "unit": "inches",
+      "vendor": "",
+      "default_selected": false
+    }
+  ],
+  "version": 31
+}

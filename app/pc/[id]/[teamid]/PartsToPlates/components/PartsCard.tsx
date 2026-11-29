@@ -1,5 +1,6 @@
 import { useState } from "react";
-import Image from "next/image";
+import { ChevronDown } from "lucide-react";
+import { Button } from "@/components/Buttons/Buttons";
 import { AnimatePresence, motion } from "framer-motion";
 import { useMaterialEvents } from "../../materialEvents";
 import styles from "../partstoplates.module.css";
@@ -33,21 +34,30 @@ export function PartsCard({ partId, quantity, plateId }: PartsCardProps) {
 
   return (
     <div className={styles.card}>
-      <div
-        className={styles.cardHeader}
-        draggable
-        onDragStart={(e) => handleDragStart(e, quantity)}
-      >
-        <span>{part?.name}</span>
-        <span className={styles.cardHeaderQuantity}>{quantity}</span>
-        <Image
-          src={"/mat_thickness/Dropdown.svg"}
-          alt={"Dropdown"}
-          width={2000}
-          height={2000}
-          id={styles.dropdownicon}
-          onClick={() => setExpanded(!expanded)}
-        />
+      <div className={styles.cardHeader}>
+        <div
+          className={styles.dragHandle}
+          draggable
+          onDragStart={(e) => handleDragStart(e, quantity)}
+        >
+          <span className={styles.cardName}>{part?.name}</span>
+          <span className={`${styles.cardHeaderQuantity} num`} aria-label={`${quantity} on this plate`}>
+            {quantity}
+          </span>
+        </div>
+        {quantity > 1 ? (
+          <Button
+            variant="ghost"
+            size="sm"
+            iconOnly
+            className={expanded ? styles.chevronOpen : undefined}
+            aria-expanded={expanded}
+            aria-label={expanded ? `Hide single ${part?.name}` : `Split ${part?.name} into singles`}
+            onClick={() => setExpanded(!expanded)}
+          >
+            <ChevronDown aria-hidden="true" />
+          </Button>
+        ) : null}
       </div>
       <AnimatePresence>
         {expanded ? (
@@ -61,8 +71,8 @@ export function PartsCard({ partId, quantity, plateId }: PartsCardProps) {
           >
             {Array.from({ length: quantity }).map((_, i) => (
               <div key={i} draggable onDragStart={(e) => handleDragStart(e, 1)}>
-                <span>{part?.name}</span>
-                <span className={styles.cardBodyQuantity}>1</span>
+                <span className={styles.cardName}>{part?.name}</span>
+                <span className={`${styles.cardBodyQuantity} num`}>1</span>
               </div>
             ))}
           </motion.div>

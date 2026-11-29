@@ -1,11 +1,13 @@
 "use client";
 import styles from "./reset-password.module.css";
+import form from "@/components/Auth/authForm.module.css";
+import Link from "next/link";
 import { motion } from "framer-motion";
-import { SecondaryButton } from "@/components/Buttons/Buttons";
-import { Header } from "@/app/page";
+import { PrimaryButton } from "@/components/Buttons/Buttons";
+import { Header } from "@/components/Auth/Header";
 import { authClient } from "@/lib/auth/client";
 import { FormEvent, useState, Dispatch, SetStateAction, Suspense } from "react";
-import { RobotPic } from "../signup/page";
+import { RobotPic } from "@/components/Auth/AuthVisuals";
 import { useSearchParams } from "next/navigation";
 import { ErrorModal } from "../dashboard/@tabs/settings/@settingstabs/teams/[teamid]/ApiKeys/ApiKeys";
 
@@ -60,57 +62,55 @@ function ResetPasswordContainer({
 
   return (
     <motion.div
-      initial={{ x: 100, opacity: 0 }}
-      animate={{ x: 0, opacity: 1 }}
-      transition={{ type: "spring", stiffness: 50, delay: 0.2, duration: 1 }}
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
       id={styles.resetcontainer}
     >
-      <h1 id={styles.resetheader}>
-        <span className={styles.secondarytextGradient}>Reset Password</span>
-      </h1>
-      <p id={styles.subtitle}>Choose a new password for your account.</p>
-      <hr id={styles.horizontalrule} />
+      <h1 className={form.heading}>Reset password</h1>
+      <p className={form.lede}>Choose a new password for your account.</p>
       <form onSubmit={resetPassword}>
-        <label className={styles.inputLabel}>New Password</label>
-        <br />
-        <input
-          type="password"
-          placeholder="Enter new password"
-          className={styles.input}
-          name="newPassword"
-          required
-        />
-        <label className={styles.inputLabel}>Confirm Password</label>
-        <br />
-        <input
-          type="password"
-          placeholder="Re-enter new password"
-          className={styles.input}
-          name="confirmPassword"
-          required
-        />
+        <div className={form.field}>
+          <label className={form.label} htmlFor="reset-new">New password</label>
+          <input
+            id="reset-new"
+            type="password"
+            placeholder="At least 8 characters"
+            className={form.input}
+            name="newPassword"
+            minLength={8}
+            autoComplete="new-password"
+            required
+          />
+        </div>
+        <div className={form.field}>
+          <label className={form.label} htmlFor="reset-confirm">Confirm password</label>
+          <input
+            id="reset-confirm"
+            type="password"
+            placeholder="Repeat your new password"
+            className={form.input}
+            name="confirmPassword"
+            minLength={8}
+            autoComplete="new-password"
+            required
+          />
+        </div>
         {message && (
           <p
-            className={
-              status === "success" ? styles.statusSuccess : styles.statusError
-            }
-            aria-live="polite"
+            className={status === "success" ? styles.statusSuccess : styles.statusError}
+            role={status === "success" ? "status" : "alert"}
           >
             {message}
           </p>
         )}
-        <SecondaryButton id={styles.resetbutton} type="submit" disabled={pending}>
-          <span className={styles.resetbuttontext + " " + styles.textGradient}>
-            {pending ? "UPDATING..." : "RESET PASSWORD"}
-          </span>
-        </SecondaryButton>
+        <PrimaryButton className={form.submit} type="submit" size="lg" block loading={pending}>
+          {pending ? "Updating…" : "Reset password"}
+        </PrimaryButton>
       </form>
-      <div>
-        <span id={styles.backToLoginText}>Ready to log in?</span>
-        <a href="/login" id={styles.backToLogin}>
-          Log In
-        </a>
-      </div>
+      <p className={form.switchPrompt}>
+        Ready to log in? <Link href="/login">Log in</Link>
+      </p>
     </motion.div>
   );
 }
@@ -119,7 +119,7 @@ export default function ResetPasswordPage() {
   const [errorModalOpen, setErrorModalOpen] = useState(false);
   return (
     <div>
-      <Header delay={0.5} duration={0.5} />
+      <Header delay={0} duration={0.25} />
       <RobotPic />
       <Suspense fallback={null}>
         <ResetPasswordContainer setErrorModalOpen={setErrorModalOpen} />

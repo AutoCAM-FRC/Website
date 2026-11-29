@@ -1,3 +1,4 @@
+import { demoFetch } from '@/lib/demo/client';
 import styles from "../partstoplates.module.css";
 import { useMaterialEvents } from "../../materialEvents";
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
@@ -142,7 +143,7 @@ export function PartsToPlatesCard({
   const [camErrorMachineName, setCamErrorMachineName] = useState<string | null>(
     null
   );
-  const [camErrorTitle, setCamErrorTitle] = useState("CAM Error");
+  const [camErrorTitle, setCamErrorTitle] = useState("CAM error");
   const [trueDepthInput, setTrueDepthInput] = useState<string>("");
   const [trueDepthStatus, setTrueDepthStatus] =
     useState<TrueDepthStatus>("idle");
@@ -234,10 +235,23 @@ export function PartsToPlatesCard({
   }, [currentPlate?.id]);
 
   function openCamModal(plateId: number, arrangeJobId: number) {
+    window.dispatchEvent(new CustomEvent("autocam:arrangement-opened",{detail:plateId}));
     setCamModalPlateId(plateId);
     setCamModalArrangeJobId(arrangeJobId);
     setCamModalOpen(true);
   }
+
+  const tutorialOpened=useRef<number|null>(null);
+  useEffect(()=>{
+    const show=(event:Event)=>{
+      if((event as CustomEvent<number>).detail!==currentPlateId)return;
+      const arrange=jobs.filter(job=>job.kind==='arrange'&&job.status==='completed'&&!getJobError(job)).sort((a,b)=>b.id-a.id)[0];
+      if(!arrange||tutorialOpened.current===arrange.id||jobs.some(job=>job.kind==='cam'&&(job.payload as {arrange_job_id?:number})?.arrange_job_id===arrange.id))return;
+      tutorialOpened.current=arrange.id;openCamModal(currentPlateId!,arrange.id);
+    };
+    window.addEventListener('autocam:tutorial-open-arrangement',show);
+    return()=>window.removeEventListener('autocam:tutorial-open-arrangement',show);
+  },[jobs,currentPlateId]);
 
   function closeCamModal() {
     setCamModalOpen(false);
@@ -277,8 +291,19 @@ export function PartsToPlatesCard({
     setCamDownloadModalOpen(true);
   }
 
-  function openCamDeleteConfirm() {
-    setCamDeleteConfirmOpen(true);
+  async function openCamDeleteConfirm() {
+    // Persist the download action before offering deletion, so a quick confirmation cannot race it.
+    try {
+      const response=await fetch('/api/tutorial',{cache:'no-store'});
+      if(response.ok){const tour=await response.json();
+        if(tour.required&&tour.step===8&&tour.practice?.plate_id===camDownloadPlateId){
+          const saved=await fetch('/api/tutorial',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'step',step:9,download:true})});
+          if(!saved.ok)throw new Error('Your bundle downloaded. Click Download CAM again to continue the tutorial.');
+          window.dispatchEvent(new Event('autocam:tutorial-update'));
+        }
+      }
+      setCamDeleteConfirmOpen(true);
+    }catch(error){setCamDownloadError(error instanceof Error?error.message:'Could not save tutorial progress. Please retry the download.');}
   }
 
   function closeCamDeleteConfirm() {
@@ -363,7 +388,7 @@ export function PartsToPlatesCard({
     machineName: string | null,
     title?: string
   ) {
-    setCamErrorTitle(title ?? (camId ? "CAM Error" : "Job Error"));
+    setCamErrorTitle(title ?? (camId ? "CAM error" : "Job error"));
     setCamErrorMessage(message ?? "This CAM job completed with an error.");
     setCamErrorPlateId(plateId);
     setCamErrorArrangeJobId(arrangeId);
@@ -416,7 +441,7 @@ export function PartsToPlatesCard({
 
   async function detectFileType(url: string, signal?: AbortSignal) {
     try {
-      const head = await fetch(url, { method: "HEAD", signal });
+      const head = await demoFetch(url, { method: "HEAD", signal });
       if (!head.ok) return null;
       const ct = head.headers.get("content-type")?.toLowerCase() ?? null;
       if (!ct) return null;
@@ -504,7 +529,7 @@ export function PartsToPlatesCard({
             const current = plateAssignments.find((p) => p.partId === partId);
             if (!current) return null;
             const newQuantity = Math.max(0, current.quantity - quantity);
-            return fetch(`/api/pc/${categoryId}/assignments`, {
+            return demoFetch(`/api/pc/${categoryId}/assignments`, {
               method: "PUT",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({
@@ -537,7 +562,7 @@ export function PartsToPlatesCard({
     let mounted = true;
     async function loadMachinesForLabels() {
       try {
-        const res = await fetch(`/api/teams/${teamDbId}/machines`);
+        const res = await demoFetch(`/api/teams/${teamDbId}/machines`);
         if (!res.ok || !mounted) return;
         const data = (await res.json()) as Array<{ id: number; name: string }>;
         setMachineNames(Object.fromEntries(data.map((m) => [m.id, m.name])));
@@ -548,7 +573,7 @@ export function PartsToPlatesCard({
     loadMachinesForLabels();
     async function loadCategoryMaterial() {
       try {
-        const res = await fetch(`/api/teams/${teamDbId}/pc`);
+        const res = await demoFetch(`/api/teams/${teamDbId}/pc`);
         if (!res.ok || !mounted) return;
         const data = (await res.json()) as Array<{
           id: number;
@@ -578,7 +603,7 @@ export function PartsToPlatesCard({
       setAssignmentsLoaded(false);
 
       try {
-        const res = await fetch(`/api/pc/${categoryId}/assignments`);
+        const res = await demoFetch(`/api/pc/${categoryId}/assignments`);
         if (!res.ok) {
           console.error("Failed to fetch assigned parts:", await res.text());
           return;
@@ -602,7 +627,7 @@ export function PartsToPlatesCard({
           ...prev,
           [currentPlateId]: newAssignments,
         }));
-        const jobRes = await fetch(`/api/plates/${currentPlateId}/jobs`);
+        const jobRes = await demoFetch(`/api/plates/${currentPlateId}/jobs`);
         if (!jobRes.ok) {
           console.error("Failed to fetch plate jobs:", await jobRes.text());
           return;
@@ -673,7 +698,7 @@ export function PartsToPlatesCard({
     let mounted = true;
     const interval = setInterval(async () => {
       try {
-        const jobRes = await fetch(`/api/plates/${currentPlateId}/jobs`);
+        const jobRes = await demoFetch(`/api/plates/${currentPlateId}/jobs`);
         if (!jobRes.ok) return;
         const jobsData: PlatesJob[] = await jobRes.json();
         if (!mounted) return;
@@ -705,10 +730,10 @@ export function PartsToPlatesCard({
       try {
         const [jobRes, machinesRes, toolsRes, materialsRes] = await Promise.all(
           [
-            fetch(`/api/jobs/${camModalArrangeJobId}`),
-            fetch(`/api/teams/${teamDbId}/machines`),
-            fetch(`/api/teams/${teamDbId}/tools`),
-            fetch(`/api/teams/${teamDbId}/materials`),
+            demoFetch(`/api/jobs/${camModalArrangeJobId}`),
+            demoFetch(`/api/teams/${teamDbId}/machines`),
+            demoFetch(`/api/teams/${teamDbId}/tools`),
+            demoFetch(`/api/teams/${teamDbId}/materials`),
           ]
         );
 
@@ -769,7 +794,7 @@ export function PartsToPlatesCard({
           const libraryTools = await Promise.all(
             toolsData.map(async (toolLibrary) => {
               try {
-                const libraryRes = await fetch(
+                const libraryRes = await demoFetch(
                   `/api/tools/${toolLibrary.id}/library`
                 );
                 if (!libraryRes.ok) {
@@ -862,8 +887,8 @@ export function PartsToPlatesCard({
     async function load() {
       try {
         const [camRes, arrangeRes] = await Promise.all([
-          fetch(`/api/jobs/${camDownloadJobId}`),
-          fetch(`/api/jobs/${camDownloadArrangeJobId}`),
+          demoFetch(`/api/jobs/${camDownloadJobId}`),
+          demoFetch(`/api/jobs/${camDownloadArrangeJobId}`),
         ]);
 
         if (!mounted) return;
@@ -931,18 +956,15 @@ export function PartsToPlatesCard({
     if (camDownloadJobId == null) return;
     const plateId = camDownloadPlateId ?? currentPlateId;
     if (!isValidPlateId(plateId)) return;
-    const jobIds = [camDownloadJobId, camDownloadArrangeJobId].filter(
-      (id): id is number => typeof id === "number"
-    );
+    const related=jobs.filter(job=>job.kind==='cam'&&(job.payload as {arrange_job_id?:number}|undefined)?.arrange_job_id===camDownloadArrangeJobId).map(job=>job.id);
+    const jobIds = [...new Set([...related,camDownloadJobId,camDownloadArrangeJobId].filter((id):id is number=>typeof id==='number'))];
     if (jobIds.length === 0) return;
     setCamDeleteBusy(true);
     setCamDownloadError(null);
     try {
       await deleteJobs(jobIds);
-      const updated = await refreshJobs(plateId);
-      if (updated.length === 0) {
-        openPlateDeleteConfirm(plateId);
-      }
+      await refreshJobs(plateId);
+      window.dispatchEvent(new Event("autocam:tutorial-update"));
       closeCamDeleteConfirm();
       closeCamDownloadModal();
     } catch (err) {
@@ -976,7 +998,7 @@ export function PartsToPlatesCard({
     setArrangeErrorRetryBusy(true);
     try {
       await deleteJobs([arrangeErrorArrangeJobId]);
-      const response = await fetch(
+      const response = await demoFetch(
         `/api/plates/${arrangeErrorPlateId}/jobs`,
         {
           method: "POST",
@@ -1002,7 +1024,7 @@ export function PartsToPlatesCard({
       setJobs([]);
       return [];
     }
-    const jobRes = await fetch(`/api/plates/${plateId}/jobs`);
+    const jobRes = await demoFetch(`/api/plates/${plateId}/jobs`);
     if (!jobRes.ok) return [];
     const jobsData: PlatesJob[] = await jobRes.json();
     setJobs(jobsData);
@@ -1011,15 +1033,33 @@ export function PartsToPlatesCard({
 
   async function deleteJobs(jobIds: number[]) {
     for (const jobId of jobIds) {
-      const res = await fetch(`/api/jobs/${jobId}`, { method: "DELETE" });
+      const res = await demoFetch(`/api/jobs/${jobId}`, { method: "DELETE" });
       if (!res.ok) throw new Error(await res.text());
     }
   }
 
+  function removePlateLocally(plateId: number) {
+    setPlates((prev) => prev.filter((p) => p.id !== plateId));
+    setPartsToPlates((prev) => {
+      const next = { ...prev };
+      delete next[plateId];
+      return next;
+    });
+    if (currentPlateId === plateId) {
+      setJobs([]);
+    }
+  }
+
   async function deletePlate(plateId: number) {
+    // A plate that was never arranged only exists in this browser.
+    if (!Number.isInteger(plateId)) {
+      removePlateLocally(plateId);
+      closePlateDeleteConfirm();
+      return;
+    }
     setPlateDeleteBusy(true);
     try {
-      const jobsRes = await fetch(`/api/plates/${plateId}/jobs`);
+      const jobsRes = await demoFetch(`/api/plates/${plateId}/jobs`);
       if (!jobsRes.ok) throw new Error(await jobsRes.text());
       const jobsOnPlate: PlatesJob[] = await jobsRes.json();
       if (plateId === currentPlateId) {
@@ -1029,17 +1069,9 @@ export function PartsToPlatesCard({
         // Remove all jobs on the plate first so nothing is orphaned.
         await deleteJobs(jobsOnPlate.map((job) => job.id));
       }
-      const res = await fetch(`/api/plates/${plateId}`, { method: "DELETE" });
+      const res = await demoFetch(`/api/plates/${plateId}`, { method: "DELETE" });
       if (!res.ok) throw new Error(await res.text());
-      setPlates((prev) => prev.filter((p) => p.id !== plateId));
-      setPartsToPlates((prev) => {
-        const next = { ...prev };
-        delete next[plateId];
-        return next;
-      });
-      if (currentPlateId === plateId) {
-        setJobs([]);
-      }
+      removePlateLocally(plateId);
       closePlateDeleteConfirm();
     } catch (err) {
       console.error("Failed to delete plate and jobs:", err);
@@ -1132,7 +1164,7 @@ export function PartsToPlatesCard({
     setTrueDepthStatus("saving");
     trueDepthSaveTimeout.current = window.setTimeout(async () => {
       try {
-        const res = await fetch(`/api/plates/${plateId}`, {
+        const res = await demoFetch(`/api/plates/${plateId}`, {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ true_depth: parsed }),
@@ -1151,68 +1183,10 @@ export function PartsToPlatesCard({
     }, 400);
   }
 
-  async function syncPlateAssignments(
-    plateId: number,
-    desiredAssignments: { partId: number; quantity: number }[]
-  ) {
-    if (!Number.isFinite(categoryId) || categoryId <= 0) return false;
-    try {
-      const res = await fetch(`/api/pc/${categoryId}/assignments`);
-      if (!res.ok) {
-        console.error(
-          "Failed to fetch assignments before arrange:",
-          await res.text()
-        );
-        return false;
-      }
-      const assignments: Array<{
-        part_id: number;
-        plate_id: number;
-        quantity: number;
-      }> = await res.json();
-      const currentAssignments = assignments.filter(
-        (assignment) => assignment.plate_id === plateId
-      );
-
-      const desiredMap = new Map<number, number>();
-      for (const assignment of desiredAssignments) {
-        if (assignment.quantity <= 0) continue;
-        desiredMap.set(
-          assignment.partId,
-          (desiredMap.get(assignment.partId) ?? 0) + assignment.quantity
-        );
-      }
-
-      const currentMap = new Map<number, number>();
-      for (const assignment of currentAssignments) {
-        currentMap.set(assignment.part_id, assignment.quantity);
-      }
-
-      const partIds = new Set([...desiredMap.keys(), ...currentMap.keys()]);
-      const updates = Array.from(partIds).map((partId) =>
-        fetch(`/api/pc/${categoryId}/assignments`, {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            plate_id: plateId,
-            part_id: partId,
-            quantity: desiredMap.get(partId) ?? 0,
-          }),
-        })
-      );
-
-      if (updates.length === 0) return true;
-      const responses = await Promise.all(updates);
-      const failed = responses.filter((res) => !res.ok);
-      if (failed.length > 0) {
-        console.error("Failed to sync assignments before arrange.");
-        return false;
-      }
-      return true;
-    } catch (err) {
-      console.error("Failed to sync assignments before arrange:", err);
-      return false;
-    }
+  async function syncPlateAssignments(plateId:number, desiredAssignments:{partId:number;quantity:number}[]) {
+    const res=await demoFetch(`/api/pc/${categoryId}/assignments`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({plate_id:plateId,assignments:desiredAssignments.filter(p=>p.quantity>0).map(p=>({part_id:p.partId,quantity:p.quantity}))})});
+    if(!res.ok) throw new Error((await res.text()) || 'Could not reserve parts');
+    return true;
   }
 
   async function handleArrange() {
@@ -1227,7 +1201,7 @@ export function PartsToPlatesCard({
       }
 
       setArrangeLoading(true);
-      const databasePlates = await fetch(`/api/pc/${categoryId}/plates`);
+      const databasePlates = await demoFetch(`/api/pc/${categoryId}/plates`);
       if (!databasePlates.ok) {
         console.error(
           "Failed to fetch database plates:",
@@ -1247,7 +1221,7 @@ export function PartsToPlatesCard({
 
       let realPlateId: number;
       if (!matchingPlate) {
-        const createPlateRes = await fetch(`/api/pc/${categoryId}/plates`, {
+        const createPlateRes = await demoFetch(`/api/pc/${categoryId}/plates`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -1264,48 +1238,7 @@ export function PartsToPlatesCard({
         }
 
         realPlateId = (await createPlateRes.json()).id;
-        for (const assignment of assignments) {
-          if (assignment.quantity <= 0) continue;
-
-          const assignRes = await fetch(`/api/pc/${categoryId}/assignments`, {
-            method: "PUT",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              plate_id: realPlateId,
-              part_id: assignment.partId,
-              quantity: assignment.quantity,
-            }),
-          });
-
-          if (!assignRes.ok) {
-            console.error(
-              "Failed to assign part:",
-              assignment.partId,
-              await assignRes.text()
-            );
-          }
-
-          const oldPart = await fetch(`/api/parts/${assignment.partId}`);
-          const oldPartQuantity = (await oldPart.json()).quantity;
-          const changeQuantityRes = await fetch(
-            `/api/parts/${assignment.partId}`,
-            {
-              method: "PATCH",
-              headers: {
-                "Content-Type": "application/json",
-              },
-              body: JSON.stringify({
-                quantity: oldPartQuantity - assignment.quantity,
-              }),
-            }
-          );
-          if (!changeQuantityRes.ok) {
-            console.error(
-              "Failed to update part quantity:",
-              await changeQuantityRes.text()
-            );
-          }
-        }
+        await syncPlateAssignments(realPlateId, assignments);
 
         const oldPlateId = localPlate.id;
         const newPlates = plates.map((p, idx) =>
@@ -1323,7 +1256,7 @@ export function PartsToPlatesCard({
         if (!synced) return;
       }
 
-      const response = await fetch(`/api/plates/${realPlateId}/jobs`, {
+      const response = await demoFetch(`/api/plates/${realPlateId}/jobs`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -1333,13 +1266,13 @@ export function PartsToPlatesCard({
         }),
       });
       if (!response.ok) {
-        console.error("Failed to create arrange job:", await response.text());
-        return;
+        const problem=await response.json().catch(()=>null);throw new Error(problem?.message??'Could not prepare the arrangement.');
       }
       await response.json();
       await refreshJobs(realPlateId);
     } catch (err) {
       console.error("Error during arrange:", err);
+      window.dispatchEvent(new CustomEvent("autocam:tutorial-error",{detail:err instanceof Error?err.message:"Could not prepare the arrangement."}));
     } finally {
       setArrangeLoading(false);
     }
@@ -1347,9 +1280,9 @@ export function PartsToPlatesCard({
 
   async function onDeleteRun(run: PlateJobRun) {
     if (!isValidPlateId(currentPlateId)) return;
-    const jobIds = [run.arrange.id, run.cam?.id].filter(
-      (id): id is number => typeof id === "number"
-    );
+    const related=jobs.filter(job=>job.kind==='cam'&&(job.payload as {arrange_job_id?:number}|undefined)?.arrange_job_id===run.arrange.id).map(job=>job.id);
+    // Delete CAM children first; an active child refuses deletion before its preview is removed.
+    const jobIds = [...new Set([...related, run.cam?.id, run.arrange.id].filter((id):id is number=>typeof id==='number'))];
     if (jobIds.length === 0) return;
 
     const ok = window.confirm(
@@ -1389,7 +1322,7 @@ export function PartsToPlatesCard({
   }
 
   async function submitCam() {
-    if (camModalPlateId == null) return;
+    if (camModalPlateId == null || camModalLoading) return;
     if (selectedMachineId == null) {
       setCamModalError("Select a machine to continue.");
       return;
@@ -1420,11 +1353,12 @@ export function PartsToPlatesCard({
     setCamModalLoading(true);
     setCamModalError(null);
     try {
-      const response = await fetch(`/api/plates/${camModalPlateId}/jobs`, {
+      const response = await demoFetch(`/api/plates/${camModalPlateId}/jobs`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           type: "cam",
+          arrange_job_id: camModalArrangeJobId,
           machine_id: selectedMachineId,
           tool_ids: toolLibraryIds,
           tool_items: toolItems,
@@ -1435,6 +1369,7 @@ export function PartsToPlatesCard({
         return;
       }
       await refreshJobs(camModalPlateId);
+      window.dispatchEvent(new Event("autocam:tutorial-update"));
       closeCamModal();
     } catch (err) {
       console.error("Error creating CAM job:", err);
@@ -1517,15 +1452,21 @@ export function PartsToPlatesCard({
       <PlatePartsSection
         plateId={currentPlateId}
         plateIndex={plateIndex}
+        dimensions={
+          currentPlate
+            ? {
+                width: currentPlate.width,
+                length: currentPlate.length,
+                depth: currentPlate.true_depth,
+              }
+            : null
+        }
         parts={plateAssignments}
         onDeletePlate={openPlateDeleteConfirm}
         onArrange={handleArrange}
         onReceive={onReceive}
         arrangeLoading={arrangeLoading}
         loading={isCardLoading}
-        trueDepthValue={trueDepthInput}
-        trueDepthStatus={trueDepthStatus}
-        onTrueDepthChange={handleTrueDepthChange}
       />
       <PlateJobsList
         currentPlateId={currentPlateId ?? null}
@@ -1610,6 +1551,7 @@ export function PartsToPlatesCard({
       <PlateDeleteConfirmModal
         open={plateDeleteConfirmOpen}
         busy={plateDeleteBusy}
+        plateLabel={`plate ${plateIndex + 1}`}
         onClose={closePlateDeleteConfirm}
         onConfirm={() => {
           if (plateDeleteTargetId != null) deletePlate(plateDeleteTargetId);

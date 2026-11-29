@@ -1,5 +1,9 @@
 "use client";
 
+import { Button, DangerButton, PrimaryButton, SecondaryButton } from "@/components/Buttons/Buttons";
+import { Check, Copy, ExternalLink, Plus, Trash2 } from "lucide-react";
+import ui from "../../../../settings.module.css";
+import { SettingsDialog } from "../../../../SettingsDialog";
 import styles from "./apikeys.module.css";
 import type { ApiKey } from "@/app/types";
 import {
@@ -14,8 +18,7 @@ import {
 import Image from "next/image";
 import { useParams } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
-import { Alert } from "@/app/signup/page";
-import { ConditionalMarquee } from "@/app/dashboard/@tabs/boxtubes/ConditionalMarquee";
+import { Alert } from "@/components/Auth/AuthVisuals";
 import { ScopeEnum } from "@/lib/scopes";
 import trpcClient from '@/lib/trpc/client';
 
@@ -56,6 +59,8 @@ export default function ApiKeysPage() {
   const [generatedapikey, setGeneratedapikey] = useState("");
   const teamDbId = Number(Array.isArray(teamid) ? teamid[0] : teamid);
   const [copied, setCopied] = useState(false);
+  const [isCreating, setIsCreating] = useState(false);
+  const [pendingDelete, setPendingDelete] = useState<ApiKey | null>(null);
   const copyTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
   // Cleanup timeout on unmount to prevent memory leak
@@ -68,7 +73,7 @@ export default function ApiKeysPage() {
   }, []);
 
   const handleCopy = useCallback(() => {
-    navigator.clipboard.writeText(generatedapikey);
+    void navigator.clipboard.writeText(generatedapikey);
     setCopied(true);
     if (copyTimeoutRef.current) {
       clearTimeout(copyTimeoutRef.current);
@@ -121,10 +126,11 @@ export default function ApiKeysPage() {
     const name = formData.get("name");
     if (!Number.isFinite(teamDbId)) return;
     if (selectedScopes.length === 0) {
-      setAlertText("1+ Scopes Required");
+      setAlertText("Choose at least one scope.");
       setAlertOpen(true);
       return;
     }
+    setIsCreating(true);
     try {
       const token = await trpcClient.teams.keys.create.mutate({
         name: name as string,
@@ -136,8 +142,11 @@ export default function ApiKeysPage() {
       setGeneratedapikey(token);
       setClipboardModalOpen(true);
     } catch (err) {
-      setAlertText("API Key Name Already Exists");
+      console.error("Error creating API key:", err);
+      setAlertText("A key with that name already exists. Choose another name.");
       setAlertOpen(true);
+    } finally {
+      setIsCreating(false);
     }
   }
   useEffect(() => {
@@ -152,253 +161,158 @@ export default function ApiKeysPage() {
     }
     try {
       await trpcClient.teams.keys.delete.mutate(apiKeyId);
-      setUpdates(!updates);
-    } catch {}
+      setUpdates((value) => !value);
+    } catch (err) {
+      console.error("Error deleting API key:", err);
+    }
   }
 
   return (
-    <div className={styles.apikeyspage}>
-      <div className={styles.apiKeysHeader}>
-      <h1>API Keys</h1>
-        <a
-          href="/api/docs"
-          target="_blank"
-          rel="noopener noreferrer"
-          className={styles.docsLink}
-        >
-          <span>API Docs</span>
-          <Image
-            src="/dashboard/Open.svg"
-            width={2000}
-            height={2000}
-            alt="open in new tab"
-            className={styles.externalLinkIcon}
-          />
-        </a>
-      </div>
-      <div id={styles.addApiKey} onClick={() => setModalOpen(true)}>
-        <Image
-          src="/settings/teams/Plus.svg"
-          width={2000}
-          height={2000}
-          alt="logo"
-          onClick={() => setModalOpen(true)}
-          className={styles.addIcon}
-        />
-      </div>
-      <div>
-        <div id={styles.apiKeysList}>
-          {isLoading ? (
-            <div id={styles.noApiKeysContainer}>
-              <span id={styles.loadingSpinner} />
-            </div>
-          ) : apiKeys.length === 0 ? (
-            <div id={styles.noApiKeysContainer}>
-              <span id={styles.noApiKeys}>No API Keys Created</span>
-            </div>
-          ) : null}
-          {apiKeys.map((apiKey, index) => (
-            <div key={index} className={styles.apiKeyItem}>
-              <span className={styles.apiKeyName}>
-                <span>{apiKey.name}</span>
-              </span>
-              <ConditionalMarquee
-                text={
-                  apiKey.scopes === undefined
-                  ? ""
-                    : apiKey.scopes.join(", ")
-                }
-                className={styles.apiKeyValue}
-                speed={30}
-              />
-              <Image
-                src="/settings/teams/apikey/Remove.svg"
-                width={2000}
-                height={2000}
-                alt="remove"
-                className={styles.removeIcon}
-                onClick={(e) => {
-                  e.preventDefault();
-                  deleteApiKey(apiKey.id);
-                }}
-              />
-            </div>
-          ))}
+    <section className={ui.section}>
+      <div className={ui.sectionHead}>
+        <div className={ui.sectionTitleRow}>
+          <h2 className={ui.sectionTitle}>API keys</h2>
+          <a href="/api/docs" target="_blank" rel="noopener noreferrer" className={styles.docsLink}>
+            API docs
+            <ExternalLink aria-hidden="true" />
+            <span className="visually-hidden"> (opens in a new tab)</span>
+          </a>
         </div>
-        <Modal open={modalOpen}>
-          <form onSubmit={handleModalSubmit} id={styles.modalContent}>
-            <div className={styles.modalHeader}>
-              <div id={styles.headerImage}>
-                <Image
-                  src="/settings/teams/apikey/name.svg"
-                  width={2000}
-                  height={2000}
-                  alt="logo"
-                  className={styles.nameIcon}
-                />
-              </div>
-              <div id={styles.modalTitle}>
-                <h1>Name & Scope:</h1>
-                <span>Type the name and scope for your new API Key</span>
-              </div>
-            </div>
-            <hr className={styles.divider} />
-            <div id={styles.inputContainer}>
+        <SecondaryButton size="sm" onClick={() => setModalOpen(true)}>
+          <Plus aria-hidden="true" />
+          Add key
+        </SecondaryButton>
+      </div>
+      {isLoading ? (
+        <div className={styles.list} aria-busy="true">
+          <div className={styles.skeletonRow} />
+        </div>
+      ) : apiKeys.length === 0 ? (
+        <div className={ui.emptyRow}>
+          <p className={ui.emptyTitle}>No API keys yet</p>
+          <p className={ui.hint}>Create a key to let scripts and tools call the AutoCAM API for this team.</p>
+        </div>
+      ) : (
+        <ul className={styles.list}>
+          {apiKeys.map((apiKey) => {
+            const scopeText = apiKey.scopes?.join(", ") ?? "";
+            return (
+              <li key={apiKey.id} className={styles.row}>
+                <span className={styles.keyName}>{apiKey.name}</span>
+                <span className={styles.scopes} title={scopeText}>{scopeText || "No scopes"}</span>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  iconOnly
+                  className={styles.remove}
+                  aria-label={`Delete API key ${apiKey.name}`}
+                  onClick={() => setPendingDelete(apiKey)}
+                >
+                  <Trash2 aria-hidden="true" />
+                </Button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+
+      {modalOpen && (
+        <SettingsDialog
+          title="New API key"
+          onClose={() => setModalOpen(false)}
+          busy={isCreating}
+          actions={
+            <>
+              <SecondaryButton onClick={() => setModalOpen(false)} disabled={isCreating}>Cancel</SecondaryButton>
+              <PrimaryButton type="submit" form="new-api-key-form" loading={isCreating}>
+                Create key
+              </PrimaryButton>
+            </>
+          }
+        >
+          <form id="new-api-key-form" className={styles.form} onSubmit={handleModalSubmit}>
+            <div className={ui.field}>
+              <label className={ui.label} htmlFor="api-key-name">Name</label>
               <input
+                id="api-key-name"
+                className={ui.input}
                 type="text"
                 name="name"
-                placeholder="Name"
-                min={3}
+                placeholder="e.g. Shop laptop script"
+                minLength={3}
                 required
               />
-              <div
-                onClick={() => setSelectedOpen(!selectedOpen)}
-                className={styles.scopeInput}
-              >
-                <span id={styles.scopeTitle}>Scopes:</span>
-                <span id={styles.modalScope}>
-                  {selectedScopes.length} Selected
-                </span>
-                <Image
-                  src="/settings/teams/apikey/Dropdown.svg"
-                  width={2000}
-                  height={2000}
-                  alt="dropdown"
-                  className={styles.dropdownIcon}
-                />
-              </div>
-              <Alert
-                open={alertOpen}
-                message={alertText}
-                className={styles.alert}
-              />
             </div>
-            <AnimatePresence>
-              {selectedOpen && (
-                <motion.div
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  exit={{ opacity: 0 }}
-                  transition={{ duration: 0.3 }}
-                  id={styles.dropdownScopes}
-                >
-                  {scopes.map((scope, index) => (
-                    <div
-                      key={index}
-                      onClick={() => {
-                        setSelectedScopes((prev) => {
-                          const exists = prev.some((s) => s === scope);
-
-                          return exists
-                            ? prev.filter((s) => s !== scope)
-                            : [...prev, scope];
-                        });
-                      }}
-                    >
-                      <label className={styles.checkbox}>
-                        <input
-                          type="checkbox"
-                          name={`checkbox${scope}`}
-                          checked={selectedScopes.some((s) => s === scope)}
-                          onChange={() => {
-                            setSelectedScopes((prev) => {
-                              const exists = prev.some((s) => s === scope);
-
-                              return exists
-                                ? prev.filter((s) => s !== scope)
-                                : [...prev, scope];
-                            });
-                          }}
-                        />
-                        <span className={styles.checkboxBox}>
-                          <Image
-                            src="/settings/teams/apikey/X.svg"
-                            width={2000}
-                            height={2000}
-                            alt="logo"
-                            className={styles.checkboxIcon}
-                          />
-                        </span>
-                      </label>
-                      <span>{scope}</span>
-                    </div>
-                  ))}
-                </motion.div>
-              )}
-            </AnimatePresence>
-            <button id={styles.modalClose} type="submit">
-              Done
-            </button>
-            <Image
-              src="/settings/teams/apikey/Close.svg"
-              width={2000}
-              height={2000}
-              alt="logo"
-              onClick={() => setModalOpen(false)}
-              className={styles.closeIcon}
-            />
-          </form>
-        </Modal>
-        <Modal open={clipboardModalOpen}>
-          <form id={styles.modalContent}>
-            <div className={styles.modalHeader}>
-              <div id={styles.headerImage}>
-                <Image
-                  src="/settings/teams/apikey/name.svg"
-                  width={2000}
-                  height={2000}
-                  alt="logo"
-                  className={styles.nameIcon}
-                />
-              </div>
-              <div id={styles.modalTitle}>
-                <h1>API Key</h1>
-                <span>Copy and save your new API Key</span>
-              </div>
-            </div>
-            <hr className={styles.divider} />
-            <div id={styles.inputContainer}>
-              <div
-                onClick={() => setSelectedOpen(!selectedOpen)}
-                className={styles.scopeInput}
-                id={styles.generatedInput}
-              >
-                <span id={styles.generatedKey}>
-                  {generatedapikey.slice(0, 5)}
-                </span>
-                <span id={styles.astericks}>
-                  *************************************************************************************************************************************************************
-                </span>
-                <div id={styles.copyIconContainer}>
-                    <Image
-                      src={copied ? "/settings/teams/apikey/Check.svg" : "/settings/teams/apikey/Copy.svg"}
-                      width={2000}
-                      height={2000}
-                      alt="copy"
-                      className={styles.copyIcon}
-                      onClick={handleCopy}
+            <fieldset className={styles.scopeSet}>
+              <legend className={ui.label}>Scopes</legend>
+              <div className={styles.scopeGrid}>
+                {scopes.map((scope) => (
+                  <label key={scope} className={styles.scope}>
+                    <input
+                      type="checkbox"
+                      checked={selectedScopes.includes(scope)}
+                      onChange={() =>
+                        setSelectedScopes((prev) =>
+                          prev.includes(scope) ? prev.filter((s) => s !== scope) : [...prev, scope]
+                        )
+                      }
                     />
-                </div>
+                    <span>{scope}</span>
+                  </label>
+                ))}
               </div>
-            </div>
-            <button
-              id={styles.modalClose}
-              onClick={() => setClipboardModalOpen(false)}
-            >
-              Done
-            </button>
-            <Image
-              src="/settings/teams/apikey/Close.svg"
-              width={2000}
-              height={2000}
-              alt="logo"
-              onClick={() => setClipboardModalOpen(false)}
-              className={styles.closeIcon}
-            />
+            </fieldset>
+            {alertOpen && <p role="alert" className={ui.error}>{alertText}</p>}
           </form>
-        </Modal>
-      </div>
-    </div>
+        </SettingsDialog>
+      )}
+
+      {clipboardModalOpen && (
+        <SettingsDialog
+          title="Copy your API key"
+          onClose={() => setClipboardModalOpen(false)}
+          actions={<PrimaryButton onClick={() => setClipboardModalOpen(false)}>Done</PrimaryButton>}
+        >
+          <p>Copy it now and store it somewhere safe.</p>
+          <div className={ui.inline}>
+            <input
+              className={`${ui.input} mono`}
+              readOnly
+              aria-label="New API key"
+              value={generatedapikey}
+              onFocus={(e) => e.currentTarget.select()}
+            />
+            <SecondaryButton onClick={handleCopy}>
+              {copied ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
+              {copied ? "Copied" : "Copy"}
+            </SecondaryButton>
+          </div>
+        </SettingsDialog>
+      )}
+
+      {pendingDelete && (
+        <SettingsDialog
+          title="Delete API key?"
+          onClose={() => setPendingDelete(null)}
+          actions={
+            <>
+              <SecondaryButton onClick={() => setPendingDelete(null)}>Cancel</SecondaryButton>
+              <DangerButton
+                onClick={() => {
+                  const id = pendingDelete.id;
+                  setPendingDelete(null);
+                  void deleteApiKey(id);
+                }}
+              >
+                Delete key
+              </DangerButton>
+            </>
+          }
+        >
+          <p>Anything using <strong>{pendingDelete.name}</strong> will stop working.</p>
+        </SettingsDialog>
+      )}
+    </section>
   );
 }
 

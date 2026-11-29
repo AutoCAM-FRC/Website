@@ -1,18 +1,31 @@
 import styles from "./platestocreate.module.css";
 import { Plate } from "@/app/types";
-import Image from "next/image";
-import { motion } from "framer-motion";
 import { useRef, useState } from "react";
+import { Plus } from "lucide-react";
+import { Button } from "@/components/Buttons/Buttons";
+
+type PlateField = "width" | "length" | "true_depth";
+
+const FIELDS: ReadonlyArray<{ key: PlateField; label: string }> = [
+  { key: "width", label: "Width" },
+  { key: "length", label: "Height" },
+  { key: "true_depth", label: "Measured thickness" },
+];
+
+const DEFAULT_THICKNESS_IN = 0.25;
 
 export default function PlatesToCreate({
   plates,
   setPlates,
   categoryId,
+  defaultThickness,
   sectionId,
 }: {
   plates: Plate[];
   setPlates: (plates: Plate[]) => void;
   categoryId: number;
+  /** Nominal thickness of this material, used as a new plate's starting value. */
+  defaultThickness?: number;
   sectionId?: string;
 }) {
   const pendingUpdates = useRef<Record<number, Partial<Plate>>>({});
@@ -82,130 +95,104 @@ export default function PlatesToCreate({
     }, 400);
   }
 
+  function addPlate() {
+    const thickness =
+      typeof defaultThickness === "number" && Number.isFinite(defaultThickness)
+        ? defaultThickness
+        : DEFAULT_THICKNESS_IN;
+    setPlates([
+      ...plates,
+      {
+        name: "",
+        width: 24,
+        length: 48,
+        true_depth: thickness,
+        category_id: categoryId,
+        id: Math.random() * 1000000,
+      },
+    ]);
+  }
+
+  function updateField(index: number, key: PlateField, raw: string) {
+    const value = Number(raw);
+    const plate = plates[index];
+    if (!plate) return;
+    setPlates(plates.map((p, i) => (i === index ? { ...p, [key]: value } : p)));
+    queuePlateUpdate(plate.id, { [key]: value });
+  }
+
+  const statusText = {
+    saving: "Saving…",
+    saved: "Saved",
+    error: "Save failed",
+  } as const;
+
   return (
-    <div className={styles.container} id={sectionId}>
-      <h1 className={styles.title}>Plates To Create</h1>
-      <div
-        onClick={() =>
-          setPlates([
-            ...plates,
-            {
-              name: "",
-              width: 24,
-              length: 48,
-              true_depth: 0.25,
-              category_id: categoryId,
-              id: Math.random() * 1000000,
-            },
-          ])
-        }
-        className={styles.addButton}
-      >
-        <Image
-          src="/mat_thickness/add.svg"
-          alt="Add Plate"
-          width={2000}
-          height={2000}
-          className={styles.addIcon}
-        />
+    <section className={styles.container} id={sectionId} aria-labelledby="plates-to-create-title">
+      <div className={styles.header}>
+        <h2 id="plates-to-create-title" className={styles.title}>
+          Plates to create
+        </h2>
+        <Button size="sm" onClick={addPlate}>
+          <Plus aria-hidden="true" />
+          Add plate
+        </Button>
       </div>
-      <div className={styles.platesList}>
-        {plates.length > 0 ? (
-          plates.map((plate, index) => (
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              key={index}
-              className={styles.plateItem}
-            >
-              <div className={styles.plateHeader}>
-                <hr />
-                <span>Plate {index + 1}</span>
-                {saveStatusByPlate[plate.id] === "saving" ? (
-                  <span className={`${styles.saveStatus} ${styles.saving}`}>
-                    Saving...
-                  </span>
-                ) : null}
-                {saveStatusByPlate[plate.id] === "saved" ? (
-                  <span className={`${styles.saveStatus} ${styles.saved}`}>
-                    Saved
-                  </span>
-                ) : null}
-                {saveStatusByPlate[plate.id] === "error" ? (
-                  <span className={`${styles.saveStatus} ${styles.error}`}>
-                    Save failed
-                  </span>
-                ) : null}
-              </div>
-              <div className={styles.plateWidth}>
-                <span>Width</span>
-                <input
-                  type="number"
-                  min="0"
-                  value={Number.isFinite(plate.width) ? plate.width : ""}
-                  onChange={(e) => {
-                    const newPlates = [...plates];
-                    newPlates[index].width = Number(e.target.value);
-                    setPlates(newPlates);
-                    queuePlateUpdate(plate.id, {
-                      width: newPlates[index].width,
-                    });
-                  }}
-                />
-              </div>
-              <div className={styles.plateHeight}>
-                <span>Height</span>
-                <input
-                  type="number"
-                  min="0"
-                  value={Number.isFinite(plate.length) ? plate.length : ""}
-                  onChange={(e) => {
-                    const newPlates = [...plates];
-                    newPlates[index].length = Number(e.target.value);
-                    setPlates(newPlates);
-                    queuePlateUpdate(plate.id, {
-                      length: newPlates[index].length,
-                    });
-                  }}
-                />
-              </div>
-              <div className={styles.plateTrueDepth}>
-                <span>True Depth</span>
-                <input
-                  type="number"
-                  min="0"
-                  value={
-                    Number.isFinite(plate.true_depth) ? plate.true_depth : ""
-                  }
-                  onChange={(e) => {
-                    const newPlates = [...plates];
-                    newPlates[index].true_depth = Number(e.target.value);
-                    setPlates(newPlates);
-                    queuePlateUpdate(plate.id, {
-                      true_depth: newPlates[index].true_depth,
-                    });
-                  }}
-                />
-              </div>
-              <div className={styles.deletePlate}>
-                <Image
-                  src="/mat_thickness/delete.svg"
-                  alt="Delete Plate"
-                  width={2000}
-                  height={2000}
-                  className={styles.deleteIcon}
-                  onClick={() => {
-                    const newPlates = plates.filter((_, i) => i !== index);
-                    setPlates(newPlates);
-                  }}
-                />
-              </div>
-            </motion.div>
-          ))
-        ) : (
-          <div className={styles.noPlatesMessage} />
-        )}
-      </div>
-    </div>
+      {plates.length === 0 ? (
+        <p className={styles.empty}>
+          Add a plate for each sheet of stock you will cut from. Sizes are in inches.
+        </p>
+      ) : (
+        <ul className={styles.platesList}>
+          {plates.map((plate, index) => {
+            const status = saveStatusByPlate[plate.id];
+            return (
+              <li key={plate.id} className={styles.plateItem}>
+                <div className={styles.plateName}>
+                  <span>Plate {index + 1}</span>
+                  {status && status !== "idle" ? (
+                    <span
+                      className={`${styles.saveStatus} ${
+                        status === "error" ? styles.error : ""
+                      }`}
+                      role={status === "error" ? "alert" : "status"}
+                    >
+                      {statusText[status]}
+                    </span>
+                  ) : null}
+                </div>
+                {FIELDS.map((field) => {
+                  const inputId = `plate-${index}-${field.key}`;
+                  const value = plate[field.key];
+                  return (
+                    <div key={field.key} className={styles.field}>
+                      <label htmlFor={inputId}>
+                        <span className={styles.srOnly}>Plate {index + 1} </span>
+                        {field.label}
+                      </label>
+                      <div className={styles.inputWrap}>
+                        <input
+                          id={inputId}
+                          className="num"
+                          type="number"
+                          min="0"
+                          step={field.key === "true_depth" ? "0.001" : "0.5"}
+                          inputMode="decimal"
+                          value={Number.isFinite(value) ? value : ""}
+                          onChange={(e) => updateField(index, field.key, e.target.value)}
+                        />
+                        <span className={styles.unit} aria-hidden="true">
+                          in
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
   );
 }

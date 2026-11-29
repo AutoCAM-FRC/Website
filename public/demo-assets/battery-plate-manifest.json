@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "review_required": true,
+  "verification": "toolpath/export checks only; machine simulation and workholding review required",
+  "programs": [
+    {
+      "setup": "Setup",
+      "operation": "Pocket 1 (6061Al - 1/8 End Mill)",
+      "file": "s01_op006_Pocket_1_6061Al_-_1_8_End_Mill.MMG",
+      "sha256": "e30f8e222aba1074a56c52a4103697f9af5b8ea245ec32d60e8ed427d20a0110"
+    },
+    {
+      "setup": "Setup",
+      "operation": "2D Contour2 (9)",
+      "file": "s01_op007_2D_Contour2_9.MMG",
+      "sha256": "ede4ecca8300082b2f90b84af491552141e8735b542c3a061bf764da9cfb2c98"
+    }
+  ]
+}

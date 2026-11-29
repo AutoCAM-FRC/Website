@@ -1,0 +1,79 @@
+{
+  "version": 1,
+  "review_required": true,
+  "verification": "toolpath/export checks only; machine simulation and workholding review required",
+  "programs": [
+    {
+      "setup": "Top",
+      "operation": "Drill (.196\") 6061",
+      "file": "s01_op003_Drill_196_6061.MMG",
+      "sha256": "1243b3c0de4db46175d5bb62916b9a5106cdcc923f2d57a306495504e2207beb"
+    },
+    {
+      "setup": "Top",
+      "operation": "2D Pocket1",
+      "file": "s01_op006_2D_Pocket1.MMG",
+      "sha256": "376c5fc4b340486623454f09862e6e25cc6e4ceff6ea081365878b96c1161e60"
+    },
+    {
+      "setup": "Top",
+      "operation": "2D Contour2 (9)",
+      "file": "s01_op007_2D_Contour2_9.MMG",
+      "sha256": "bd9d218a35df2bbee0ea072457ade9d7619387fc6b23e1ed8b54508231940615"
+    },
+    {
+      "setup": "Right",
+      "operation": "Drill (.196\") 6061 (2)",
+      "file": "s02_op003_Drill_196_6061_2.MMG",
+      "sha256": "6e937dbbb56d4a03d4fdb29a8c241d57f1b9a172b7b7fd17af4419c884604972"
+    },
+    {
+      "setup": "Right",
+      "operation": "2D Pocket1 (2)",
+      "file": "s02_op006_2D_Pocket1_2.MMG",
+      "sha256": "03e4a79d226420b8462e779732d3cc815c8833293c05ce9b920522030c58dd8a"
+    },
+    {
+      "setup": "Right",
+      "operation": "2D Contour2 (10)",
+      "file": "s02_op007_2D_Contour2_10.MMG",
+      "sha256": "f784adae435933d42a88656d2592bf5163db048b648722725d0daed7a799f3cd"
+    },
+    {
+      "setup": "Bottom",
+      "operation": "Drill (.196\") 6061 (3)",
+      "file": "s03_op003_Drill_196_6061_3.MMG",
+      "sha256": "f7cbb8ec4d74bca4616de0b1f3b8d6dfd51d41a7cbc04091399390d1d0b282c1"
+    },
+    {
+      "setup": "Bottom",
+      "operation": "2D Pocket1 (3)",
+      "file": "s03_op006_2D_Pocket1_3.MMG",
+      "sha256": "625f6a3d93e70f146bdc8bf5d69a975f0986fadde4e80a9d14fcd91be36279e0"
+    },
+    {
+      "setup": "Bottom",
+      "operation": "2D Contour2 (11)",
+      "file": "s03_op007_2D_Contour2_11.MMG",
+      "sha256": "f931192f50b92bd4bc92a2549040ed298cab52dbbbec6eec496c5795c1dbcab9"
+    },
+    {
+      "setup": "Left",
+      "operation": "Drill (.196\") 6061 (4)",
+      "file": "s04_op003_Drill_196_6061_4.MMG",
+      "sha256": "7be8485726918fe4f9594f7de9e4d6718b4ead7012a91ae7bb48166bf4cdbcb1"
+    },
+    {
+      "setup": "Left",
+      "operation": "2D Pocket1 (4)",
+      "file": "s04_op006_2D_Pocket1_4.MMG",
+      "sha256": "81215e7cac7d5ee2073b6c13643acf8e5be85a0f872ec6191269d9070451fddf"
+    },
+    {
+      "setup": "Left",
+      "operation": "2D Contour2 (12)",
+      "file": "s04_op007_2D_Contour2_12.MMG",
+      "sha256": "f6eb7f63440100e39a09e7f3ed8e6b15c28e95bcd28720c2c49bc7f956d097e9"
+    }
+  ]
+}

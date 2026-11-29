@@ -2,9 +2,9 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import Image from "next/image";
+import { Plus, X } from "lucide-react";
 import styles from "./ToolLibraryEditorModal.module.css";
-import { PrimaryButton } from "@/components/Buttons/Buttons";
+import { Button, DangerButton, PrimaryButton, SecondaryButton } from "@/components/Buttons/Buttons";
 import { ToolLibrary, ToolItem, createEmptyTool } from "./types";
 import BasicInfoSection from "./sections/BasicInfoSection";
 import GeometrySection from "./sections/GeometrySection";
@@ -223,23 +223,17 @@ export default function ToolLibraryEditorModal({
           >
             {/* Header */}
             <div className={styles.header}>
-              <h2>Edit Tool Library: {toolName}</h2>
+              <h2>Edit tool library: {toolName}</h2>
               <div className={styles.headerActions}>
                 {isSaving && (
                   <span className={styles.savingIndicator}>
                     <span className={styles.savingSpinner} />
-                    Saving...
+                    Saving…
                   </span>
                 )}
-                <button type="button" className={styles.closeButton} onClick={handleClose}>
-                  <Image
-                    src="/settings/teams/X.svg"
-                    alt="Close"
-                    className={styles.icon}
-                    width={16}
-                    height={16}
-                  />
-                </button>
+                <Button size="sm" variant="ghost" iconOnly aria-label="Close tool library" onClick={handleClose}>
+                  <X aria-hidden="true" />
+                </Button>
               </div>
             </div>
 
@@ -249,21 +243,9 @@ export default function ToolLibraryEditorModal({
               <div className={styles.sidebar}>
                 <div className={styles.sidebarHeader}>
                   <span className={styles.sidebarTitle}>Tools</span>
-                  <button
-                    type="button"
-                    className={styles.addToolButton}
-                    onClick={handleAddTool}
-                    disabled={isLoading}
-                    title="Add new tool"
-                  >
-                    <Image
-                      src="/settings/teams/Plus.svg"
-                      alt="Add"
-                      width={18}
-                      height={18}
-                      className={styles.addToolIcon}
-                    />
-                  </button>
+                  <Button size="sm" iconOnly aria-label="Add tool" title="Add tool" onClick={handleAddTool} disabled={isLoading}>
+                    <Plus aria-hidden="true" />
+                  </Button>
                 </div>
                 <div className={styles.toolList}>
                   {isLoading ? (
@@ -272,8 +254,10 @@ export default function ToolLibraryEditorModal({
                     </div>
                   ) : library && library.data.length > 0 ? (
                     library.data.map((tool, index) => (
-                      <div
+                      <button
+                        type="button"
                         key={tool.guid}
+                        aria-pressed={selectedToolIndex === index}
                         className={`${styles.toolListItem} ${selectedToolIndex === index ? styles.active : ""}`}
                         onClick={() => setSelectedToolIndex(index)}
                       >
@@ -283,11 +267,11 @@ export default function ToolLibraryEditorModal({
                         <div className={styles.toolListItemType}>
                           {tool.type}
                         </div>
-                      </div>
+                      </button>
                     ))
                   ) : (
                     <div className={styles.emptyList}>
-                      No tools in library. Click + to add one.
+                      No tools yet. Use Add tool to create one.
                     </div>
                   )}
                 </div>
@@ -298,10 +282,12 @@ export default function ToolLibraryEditorModal({
                 {selectedTool ? (
                   <>
                     {/* Tabs */}
-                    <div className={styles.tabs}>
+                    <div className={styles.tabs} role="tablist" aria-label="Tool details">
                       {tabs.map((tab) => (
                         <button
                           type="button"
+                          role="tab"
+                          aria-selected={activeTab === tab.id}
                           key={tab.id}
                           className={`${styles.tab} ${activeTab === tab.id ? styles.active : ""}`}
                           onClick={() => setActiveTab(tab.id)}
@@ -355,7 +341,7 @@ export default function ToolLibraryEditorModal({
                         <span className={styles.loadingSpinner} />
                       </div>
                     ) : (
-                      "Select a tool from the list or add a new one"
+                      "Select a tool from the list, or add one."
                     )}
                   </div>
                 )}
@@ -366,37 +352,29 @@ export default function ToolLibraryEditorModal({
             <div className={styles.footer}>
               <div className={styles.footerLeft}>
                 {selectedTool && (
-                  <button
-                    type="button"
-                    className={styles.duplicateButton}
-                    onClick={handleDuplicateTool}
-                    disabled={isLoading || isSaving}
-                  >
-                    Duplicate Tool
-                  </button>
+                  <SecondaryButton onClick={handleDuplicateTool} disabled={isLoading || isSaving}>
+                    Duplicate tool
+                  </SecondaryButton>
                 )}
                 {selectedTool && (
-                  <button
-                    type="button"
-                    className={styles.deleteButton}
-                    onClick={handleDeleteTool}
+                  <DangerButton
+                    onClick={() => {
+                      if (window.confirm("Delete this tool from the library?")) handleDeleteTool();
+                    }}
                     disabled={isLoading || isSaving}
                   >
-                    Delete Tool
-                  </button>
+                    Delete tool
+                  </DangerButton>
                 )}
               </div>
               <div className={styles.footerRight}>
-                <button type="button" className={styles.cancelButton} onClick={handleClose}>
-                  Cancel
-                </button>
+                <SecondaryButton onClick={handleClose}>Cancel</SecondaryButton>
                 <PrimaryButton
                   onClick={handleSave}
-                  disabled={isLoading || isSaving || !hasUnsavedChanges}
+                  loading={isSaving}
+                  disabled={isLoading || !hasUnsavedChanges}
                 >
-                  <span className="textGradient">
-                    {isSaving ? "Saving..." : "Save Changes"}
-                  </span>
+                  {isSaving ? "Saving…" : "Save changes"}
                 </PrimaryButton>
               </div>
             </div>

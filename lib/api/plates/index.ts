@@ -1,18 +1,19 @@
-import { PartCategories, Plates } from "@/lib/db/schema/cam";
+import { PartCategories, Plates, PlateJobs, Jobs } from "@/lib/db/schema/cam";
 import { createInsertSchema, createSelectSchema, createUpdateSchema } from "drizzle-zod";
 import zod from "zod";
 import { registry } from "@/lib/openapi/registry";
 import { apiKey, userSession } from "../auth";
 import { scopeNames as scopes } from "../../scopes";
 import { checkUserTeam, CommonAuthorization, Conflict, NotFound, parseSchema, routeFactory, routeResponse, ValidationError } from "../common";
-import { eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 
 import "./jobs";
+import { reserveAssignments } from "../pc/assignments";
 
 type PlateCategoryRef = { team_id: number };
 
-const CreateSchema = createInsertSchema(Plates).omit({ category_id: true });
-const UpdateSchema = createUpdateSchema(Plates).omit({ category_id: true });
+const CreateSchema = createInsertSchema(Plates, { width: zod.number().positive().max(1000), length: zod.number().positive().max(1000), true_depth: zod.number().positive().max(100) }).omit({ category_id: true });
+const UpdateSchema = createUpdateSchema(Plates, { width: zod.number().positive().max(1000), length: zod.number().positive().max(1000), true_depth: zod.number().positive().max(100) }).omit({ category_id: true }).partial();
 const Plate = createSelectSchema(Plates).omit({ category_id: true }).openapi("Plate");
 const PlateWithCategory = createSelectSchema(Plates).omit({ category_id: true }).extend({
   category: zod.object({
@@ -191,12 +192,14 @@ export const POST = routeFactory(async (req, authType, tx, category_id) => {
   const pc = await tx.query.PartCategories.findFirst({ where: eq(PartCategories.id, category_id) });
   await checkUserTeam(tx, authType, pc?.team_id);
   const data = await parseSchema(await req.json(), CreateSchema);
+  if (pc && data.true_depth < pc.thickness) return routeResponse(422,{message:"Stock is thinner than the nominal part thickness. Choose stock at least as thick as the modeled part."});
   const [id] = await tx.insert(Plates).values({ ...data, category_id }).returning({ id: Plates.id });
   return routeResponse(201, id);
 }, { user: { emailVerified: true }, apiKey: { scopes: [scopes.plates.write] } });
 
 export const PATCH = routeFactory(async (req, authType, tx, id) => {
   if (!id) return routeResponse(422);
+  await tx.select().from(Plates).where(eq(Plates.id,id)).for('update');
   const plate = await tx.query.Plates.findFirst({
     where: eq(Plates.id, id),
     with: { category: true }
@@ -206,12 +209,16 @@ export const PATCH = routeFactory(async (req, authType, tx, id) => {
     authType,
     (plate?.category as PlateCategoryRef | null)?.team_id
   );
+  const active=await tx.select().from(PlateJobs).innerJoin(Jobs,eq(PlateJobs.job_id,Jobs.id)).where(and(eq(PlateJobs.plate_id,id),isNull(Jobs.response)));
+  if(active.length) return routeResponse(409,{message:'Wait for the active job before editing stock'});
   const body = await parseSchema(await req.json(), UpdateSchema);
+  if(plate && body.true_depth!==undefined && body.true_depth < (plate.category as {thickness:number}).thickness) return routeResponse(422,{message:'Stock is thinner than nominal part thickness'});
   await tx.update(Plates).set(body).where(eq(Plates.id, id)).returning({ id: Plates.id });
 }, { user: { emailVerified: true }, apiKey: { scopes: [scopes.plates.write] } });
 
 export const DELETE = routeFactory(async (req, authType, tx, id) => {
   if (!id) return routeResponse(422);
+  await tx.select().from(Plates).where(eq(Plates.id,id)).for('update');
   const plate = await tx.query.Plates.findFirst({
     where: eq(Plates.id, id),
     with: { category: true }
@@ -221,5 +228,9 @@ export const DELETE = routeFactory(async (req, authType, tx, id) => {
     authType,
     (plate?.category as PlateCategoryRef | null)?.team_id
   );
+  if(!plate) return routeResponse(404);
+  const active=await tx.select().from(PlateJobs).innerJoin(Jobs,eq(PlateJobs.job_id,Jobs.id)).where(and(eq(PlateJobs.plate_id,id),isNull(Jobs.response)));
+  if(active.length) return routeResponse(409,{message:'Wait for the active job before deleting stock'});
+  await reserveAssignments(tx,id,plate.category_id,[],true);
   await tx.delete(Plates).where(eq(Plates.id, id));
 }, { user: { emailVerified: true }, apiKey: { scopes: [scopes.plates.write] } });

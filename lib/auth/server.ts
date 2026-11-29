@@ -2,13 +2,14 @@ import { betterAuth } from "better-auth";
 import db, { Transaction } from "@/lib/db";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import * as schema from '../db/schema/auth';
+import { recordDelivery } from "../email/delivery";
 import transporter from "../mailer";
 import { eq } from "drizzle-orm";
 import { TeamKeys } from "../db/schema/entities";
 import { openAPI } from "better-auth/plugins";
 import { routeResponse } from "../api/common";
-import { NextRequest } from "next/server";
 import { PgliteDatabase } from "drizzle-orm/pglite";
+import { TutorialProgress } from "../db/schema/tutorial";
 import { createKeyDigest } from "./keyDigest";
 
 export const auth = betterAuth({
@@ -16,19 +17,35 @@ export const auth = betterAuth({
     provider: db instanceof PgliteDatabase ? "sqlite" : "pg",
     schema
   }),
-  emailAndPassword: { enabled: true },
+  emailAndPassword: {
+    enabled: true, requireEmailVerification: true, minPasswordLength: 8,
+    revokeSessionsOnPasswordReset: true,
+    sendResetPassword: async ({user,url}) => {
+      if(user.email.endsWith("@demo.invalid"))return;
+      await transporter.sendMail({from:`"AutoCAM" <${process.env.SMTP_SENDER}>`,to:user.email,subject:'Reset your AutoCAM password',text:`Reset your password: ${url}\n\nIf you did not request this, ignore this email.`});
+    },
+  },
+  databaseHooks: { user: { create: { after: async (created) => {
+    await db.insert(TutorialProgress).values({ user_id: created.id }).onConflictDoNothing();
+  } } } },
   emailVerification: {
     async sendVerificationEmail({ user, url }) {
+      if(user.email.endsWith("@demo.invalid"))return;
       // Skip if the user is used by test cases
-      if (user.email === "test@test.test") return;
+      if (process.env.NODE_ENV === "test" && user.email === "test@test.test") return;
+      try {
       await transporter.sendMail({
         from: `"AutoCAM" <${process.env.SMTP_SENDER}>`,
         to: user.email,
         subject: "Verify your AutoCAM email!",
-        text: `Click the link to verify your email: ${url}`
-      })
+        text: `Verify your AutoCAM email: ${url}\n\nThis link expires in one hour. If you did not create this account, you can ignore this email.`
+      });
+      recordDelivery(user.email, true);
+      } catch(error) { recordDelivery(user.email, false); throw error; }
     },
     sendOnSignUp: true,
+    sendOnSignIn: true,
+    expiresIn: 3600,
     autoSignInAfterVerification: true,
   },
   user: {
@@ -39,11 +56,12 @@ export const auth = betterAuth({
   plugins: [openAPI()],
 })
 
-export async function getKeyDigest(req: NextRequest) {
+export async function getKeyDigest(req: Request) {
   const authHeader = req.headers.get("authorization");
   if (!authHeader) return;
-  const token = authHeader.split("Bearer ")[1];
-  return createKeyDigest(token);
+  const match = /^Bearer ([^\s]+)$/i.exec(authHeader);
+  if (!match) throw routeResponse(401, { message: "Invalid bearer authorization" });
+  return createKeyDigest(match[1]);
 }
 
 export async function teamIdFromDigest(tx: Transaction, authType: AuthType) {
@@ -58,4 +76,6 @@ export async function teamIdFromDigest(tx: Transaction, authType: AuthType) {
 export interface AuthType {
   keyDigest?: string;
   userId?: string;
+  guest?: boolean;
+  readClaim?: { id: number; token: string };
 };

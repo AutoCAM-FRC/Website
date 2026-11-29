@@ -1,10 +1,15 @@
 "use client";
 
+import { NoTeam } from "@/components/ui/NoTeam";
+import PageSkeleton from "@/components/PageSkeleton/PageSkeleton";
 import { Reorder } from "framer-motion";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
 import { useDashboardEvents } from "@/app/dashboard/dashboardTeam";
-import { PrimaryButton, SecondaryButton } from "@/components/Buttons/Buttons";
+import { GripVertical, Trash2 } from "lucide-react";
+import { GhostButton, PrimaryButton } from "@/components/Buttons/Buttons";
+import { Card, Page } from "@/components/ui/ui";
+
+const kindLabel = (kind: PlatesJobKind): string => (kind === "cam" ? "CAM" : "arrange");
 import styles from "./queue.module.css";
 
 type ApiPartCategory = {
@@ -64,28 +69,8 @@ async function fetchJson<T>(url: string, signal?: AbortSignal): Promise<T> {
   return (await res.json()) as T;
 }
 
-function NoTeamCard() {
-  const router = useRouter();
-  return (
-    <div className={styles.noTeamContainer}>
-      <div className={styles.noTeamCard}>
-        <h2>No Team Found</h2>
-        <p>You need to be part of a team to manage job queues.</p>
-        <div className={styles.noTeamButtons}>
-          <PrimaryButton onClick={() => router.push("/dashboard/settings/newteam")}>
-            <span className="textGradient">Create a Team</span>
-          </PrimaryButton>
-          <SecondaryButton onClick={() => router.push("/dashboard/settings/jointeam")}>
-            <span className="textGradient">Join a Team</span>
-          </SecondaryButton>
-        </div>
-      </div>
-    </div>
-  );
-}
-
 export default function QueueTab() {
-  const { team } = useDashboardEvents();
+  const { team, teamsLoaded } = useDashboardEvents();
   const teamId = team?.id;
 
   const [isLoading, setIsLoading] = useState(true);
@@ -220,7 +205,7 @@ export default function QueueTab() {
 
     const items = kind === "arrange" ? arrangeQueue : camQueue;
     if (items.length === 0) {
-      setNotice(`No pending ${kind.toUpperCase()} jobs to reorder.`);
+      setNotice(`No pending ${kindLabel(kind)} jobs to reorder.`);
       return;
     }
     if (kind === "arrange" && !arrangeDirty) {
@@ -233,7 +218,7 @@ export default function QueueTab() {
     }
 
     const confirmed = window.confirm(
-      `Apply new ${kind.toUpperCase()} queue order?\n\nThis will requeue jobs by deleting and recreating all pending ${kind.toUpperCase()} jobs in the new order.`
+      `Apply the new ${kindLabel(kind)} order?\n\nPending ${kindLabel(kind)} jobs are requeued in the order shown.`
     );
     if (!confirmed) return;
 
@@ -300,14 +285,14 @@ export default function QueueTab() {
       await loadQueues(teamId);
       if (skipped.length > 0) {
         setNotice(
-          `Requeued ${kind.toUpperCase()} jobs. Skipped ${skipped.length} job(s) that were no longer pending.`
+          `Requeued ${kindLabel(kind)} jobs. Skipped ${skipped.length} that ${skipped.length === 1 ? "was" : "were"} no longer pending.`
         );
       } else {
-        setNotice(`Requeued ${kind.toUpperCase()} jobs.`);
+        setNotice(`Requeued ${kindLabel(kind)} jobs.`);
       }
     } catch (err) {
       console.error("Failed to apply queue:", err);
-      setError(err instanceof Error ? err.message : "Failed to apply queue");
+      setError(err instanceof Error ? `Could not reorder the queue: ${err.message}` : "Could not reorder the queue. Refresh and try again.");
       await loadQueues(teamId).catch(() => null);
     } finally {
       setIsApplying(null);
@@ -340,164 +325,119 @@ export default function QueueTab() {
     setNotice("CAM queue reset to its previous state.");
   }
 
-  if (!teamId && !isLoading) return <NoTeamCard />;
+  if (!teamId && teamsLoaded) return <NoTeam />;
+  if (!teamId || isLoading) return <PageSkeleton />;
+
+  const describeCam = (job: QueueItem) => {
+    const parts = [`Job #${job.id}`];
+    if (job.machineId) parts.push(machinesById[job.machineId] ?? String(job.machineId));
+    if (job.toolId) parts.push(toolsById[job.toolId] ?? String(job.toolId));
+    return parts.join(" \u00b7 ");
+  };
 
   return (
-    <div className={styles.container}>
-      <div className={styles.header}>
-        <div>
-          <div className={styles.title}>Queue Manager</div>
-          <div className={styles.subtitle}>
-            Reorder pending plate jobs for Arrange and CAM.
-          </div>
-        </div>
+    <Page title="Queue">
+      {error ? <div className={styles.bannerError}>{error}</div> : null}
+      {notice ? <div className={styles.bannerNotice}>{notice}</div> : null}
+      <div className={styles.grid}>
+        <QueuePanel
+          title="Arrange"
+          items={arrangeQueue}
+          onReorder={setArrangeQueue}
+          onApply={() => applyQueue("arrange")}
+          applying={isApplying === "arrange"}
+          disabled={Boolean(isApplying)}
+          dirty={arrangeDirty}
+          onDelete={handleDelete}
+          describe={(job) => `Job #${job.id}`}
+          deleteLabel="Delete arrange job"
+        />
+        <QueuePanel
+          title="CAM"
+          items={camQueue}
+          onReorder={setCamQueue}
+          onApply={() => applyQueue("cam")}
+          applying={isApplying === "cam"}
+          disabled={Boolean(isApplying)}
+          dirty={camDirty}
+          onDelete={handleDelete}
+          describe={describeCam}
+          deleteLabel="Delete CAM job"
+        />
       </div>
+    </Page>
+  );
+}
 
-      {isLoading ? (
-        <div className={styles.loadingContainer}>
-          <span className={styles.loadingSpinner} />
+interface QueuePanelProps {
+  title: string;
+  items: QueueItem[];
+  onReorder: (items: QueueItem[]) => void;
+  onApply: () => void;
+  applying: boolean;
+  disabled: boolean;
+  dirty: boolean;
+  onDelete: (job: QueueItem) => void;
+  describe: (job: QueueItem) => string;
+  deleteLabel: string;
+}
+
+function QueuePanel({
+  title,
+  items,
+  onReorder,
+  onApply,
+  applying,
+  disabled,
+  dirty,
+  onDelete,
+  describe,
+  deleteLabel,
+}: QueuePanelProps) {
+  return (
+    <Card className={styles.panel}>
+      <div className={styles.panelHeader}>
+        <div>
+          <h2 className={styles.panelTitle}>{title}</h2>
+          {items.length > 0 ? <div className={`${styles.panelMeta} num`}>{items.length} pending</div> : null}
+        </div>
+        {dirty || applying ? (
+          <PrimaryButton size="sm" onClick={onApply} disabled={disabled} loading={applying}>
+            {applying ? "Applying\u2026" : "Apply order"}
+          </PrimaryButton>
+        ) : null}
+      </div>
+      {items.length === 0 ? (
+        <div className={styles.empty}>
+          <p className={styles.emptyTitle}>Nothing pending</p>
         </div>
       ) : (
-        <>
-          {error ? <div className={styles.bannerError}>{error}</div> : null}
-          {notice ? <div className={styles.bannerNotice}>{notice}</div> : null}
-
-          <div className={styles.grid}>
-            <section className={styles.panel}>
-              <div className={styles.panelHeader}>
-                <div>
-                  <div className={styles.panelTitle}>Arrange Queue</div>
-                  <div className={styles.panelMeta}>
-                    {arrangeQueue.length} pending
-                  </div>
+        <Reorder.Group axis="y" values={items} onReorder={onReorder} className={styles.list}>
+          {items.map((job, index) => (
+            <Reorder.Item key={job.id} value={job} className={styles.item}>
+              <GripVertical size={16} className={styles.dragHandle} aria-hidden />
+              <span className={`${styles.itemIndex} num`}>{index + 1}</span>
+              <div className={styles.itemMain}>
+                <div className={styles.itemTitle}>
+                  {job.plateName} &middot; {job.material}{" "}
+                  <span className="num">{job.thickness} in</span>
                 </div>
-                <PrimaryButton
-                  onClick={() => applyQueue("arrange")}
-                  disabled={!teamId || Boolean(isApplying) || !arrangeDirty}
-                >
-                  <span className="textGradient">
-                    {isApplying === "arrange" ? "Applying…" : "Apply Order"}
-                  </span>
-                </PrimaryButton>
+                <div className={styles.itemSub}>{describe(job)}</div>
               </div>
-
-              {arrangeQueue.length === 0 ? (
-                <div className={styles.empty}>No pending arrange jobs.</div>
-              ) : (
-                <Reorder.Group
-                  axis="y"
-                  values={arrangeQueue}
-                  onReorder={setArrangeQueue}
-                  className={styles.list}
-                >
-                  {arrangeQueue.map((job, index) => (
-                    <Reorder.Item
-                      key={job.id}
-                      value={job}
-                      className={styles.item}
-                    >
-                      <div className={styles.itemIndex}>{index + 1}</div>
-                      <div className={styles.dragHandle} title="Drag to reorder">
-                        ⠿
-                      </div>
-                      <div className={styles.itemMain}>
-                        <div className={styles.itemTitle}>
-                          {job.plateName} · {job.material} · {job.thickness}
-                        </div>
-                        <div className={styles.itemSub}>
-                          Job #{job.id} · Queue pos {job.queue_position}
-                        </div>
-                      </div>
-                      <div className={styles.itemActions}>
-                        <button
-                          type="button"
-                          className={styles.actionBtn}
-                          onClick={() => handleDelete(job)}
-                          disabled={Boolean(isApplying)}
-                          aria-label="Delete arrange job"
-                        >
-                          Delete
-                        </button>
-                      </div>
-                    </Reorder.Item>
-                  ))}
-                </Reorder.Group>
-              )}
-            </section>
-
-            <section className={styles.panel}>
-              <div className={styles.panelHeader}>
-                <div>
-                  <div className={styles.panelTitle}>CAM Queue</div>
-                  <div className={styles.panelMeta}>{camQueue.length} pending</div>
-                </div>
-                <PrimaryButton
-                  onClick={() => applyQueue("cam")}
-                  disabled={!teamId || Boolean(isApplying) || !camDirty}
-                >
-                  <span className="textGradient">
-                    {isApplying === "cam" ? "Applying…" : "Apply Order"}
-                  </span>
-                </PrimaryButton>
-              </div>
-
-              {camQueue.length === 0 ? (
-                <div className={styles.empty}>No pending CAM jobs.</div>
-              ) : (
-                <Reorder.Group
-                  axis="y"
-                  values={camQueue}
-                  onReorder={setCamQueue}
-                  className={styles.list}
-                >
-                  {camQueue.map((job, index) => (
-                    <Reorder.Item
-                      key={job.id}
-                      value={job}
-                      className={styles.item}
-                    >
-                      <div className={styles.itemIndex}>{index + 1}</div>
-                      <div className={styles.dragHandle} title="Drag to reorder">
-                        ⠿
-                      </div>
-                      <div className={styles.itemMain}>
-                        <div className={styles.itemTitle}>
-                          {job.plateName} · {job.material} · {job.thickness}
-                        </div>
-                        <div className={styles.itemSub}>
-                          Job #{job.id} · Queue pos {job.queue_position}
-                          {job.machineId ? (
-                            <> · Machine {machinesById[job.machineId] ?? job.machineId}</>
-                          ) : null}
-                          {job.toolId ? (
-                            <> · Tool {toolsById[job.toolId] ?? job.toolId}</>
-                          ) : null}
-                        </div>
-                      </div>
-                      <div className={styles.itemActions}>
-                        <button
-                          type="button"
-                          className={styles.actionBtn}
-                          onClick={() => handleDelete(job)}
-                          disabled={Boolean(isApplying)}
-                          aria-label="Reset CAM queue"
-                        >
-                          Delete
-                        </button>
-                      </div>
-                    </Reorder.Item>
-                  ))}
-                </Reorder.Group>
-              )}
-            </section>
-          </div>
-
-          <div className={styles.footerHint}>
-            Applying an order requeues jobs using existing endpoints (delete +
-            recreate) and only affects pending jobs.
-          </div>
-        </>
+              <GhostButton
+                size="sm"
+                iconOnly
+                onClick={() => onDelete(job)}
+                disabled={disabled}
+                aria-label={`${deleteLabel} #${job.id}`}
+                title="Delete job"
+              >
+                <Trash2 aria-hidden />
+              </GhostButton>
+            </Reorder.Item>
+          ))}
+        </Reorder.Group>
       )}
-    </div>
+    </Card>
   );
 }

@@ -17,7 +17,12 @@ export function PartsToPlates({
   const skeletonCards = Array.from({ length: 2 });
 
   return (
-    <div className={styles.container} id={sectionId}>
+    <section className={styles.container} id={sectionId} aria-labelledby="arrange-title">
+      <div className={styles.panelHeader}>
+        <h2 id="arrange-title" className={styles.panelTitle}>
+          Arrange
+        </h2>
+      </div>
       <div className={styles.cardsContainer}>
         {showSkeleton
           ? skeletonCards.map((_, index) => (
@@ -125,6 +130,6 @@ export function PartsToPlates({
               <PartsToPlatesCard key={name} name={name} categoryId={categoryId} />
             ))}
       </div>
-    </div>
+    </section>
   );
 }

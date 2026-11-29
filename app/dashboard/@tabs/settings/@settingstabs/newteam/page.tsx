@@ -1,6 +1,6 @@
 "use client";
 
-import styles from "./newteam.module.css";
+import ui from "../../settings.module.css";
 import CollaboratorsSettingsPage from "../teams/[teamid]/Collaborators/Collaborators";
 import type { Collaborator } from "@/app/types";
 import { PrimaryButton } from "@/components/Buttons/Buttons";
@@ -14,9 +14,14 @@ export default function NewteamSettingsPage() {
   const [teamName, setTeamName] = useState("");
   const router = useRouter();
   const [collaborators, setCollaborators] = useState<Collaborator[]>([]);
+  const [isCreating, setIsCreating] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const { notifyUpdate } = useTabEvents();
   async function handleCreateTeam(e: React.FormEvent) {
     e.preventDefault();
+    if (!teamName.trim()) return;
+    setIsCreating(true);
+    setError(null);
     try {
       const id = await trpcClient.teams.create.mutate({ name: teamName });
       // Send invites to all collaborators
@@ -38,35 +43,40 @@ export default function NewteamSettingsPage() {
       notifyUpdate();
       router.push("/dashboard/settings/teams/" + id);
     } catch (err) {
-      if (isTRPCClientError(err))
-        console.error("Error creating team:", err.cause);
+      if (isTRPCClientError(err)) console.error("Error creating team:", err.cause);
+      else console.error("Error creating team:", err);
+      setError("Could not create the team. Check the name and try again.");
+      setIsCreating(false);
     }
   }
   return (
-    <div className={styles.newteamContainer}>
-      <h1>New Team</h1>
-      <hr />
-      <div className={styles.teamNameSection}>
-        <label>Team Name</label>
-        <input
-          type="text"
-          placeholder="Enter team name"
-          value={teamName}
-          onChange={(e) => setTeamName(e.target.value)}
-          className={styles.teamNameInput}
-          required
-        />
-      </div>
-      <br />
+    <div className={ui.stack}>
+      <form id="new-team-form" className={ui.section} onSubmit={handleCreateTeam}>
+        <h2 className={ui.sectionTitle}>New team</h2>
+        <div className={ui.field}>
+          <label className={ui.label} htmlFor="new-team-name">Team name</label>
+          <input
+            id="new-team-name"
+            className={ui.input}
+            type="text"
+            placeholder="e.g. Team 6800 Valor"
+            value={teamName}
+            onChange={(e) => setTeamName(e.target.value)}
+            required
+          />
+        </div>
+      </form>
       <CollaboratorsSettingsPage
         optional
         collaborators={collaborators}
         setCollaborators={setCollaborators}
       />
-      <br />
-      <PrimaryButton onClick={(e) => handleCreateTeam(e)}>
-        <span className="textGradient">Create Team</span>
-      </PrimaryButton>
+      {error && <p role="alert" className={ui.error}>{error}</p>}
+      <div className={ui.actions}>
+        <PrimaryButton type="submit" form="new-team-form" loading={isCreating} disabled={!teamName.trim()}>
+          Create team
+        </PrimaryButton>
+      </div>
     </div>
   );
 }

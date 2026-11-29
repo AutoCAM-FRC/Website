@@ -1,10 +1,11 @@
 "use client";
 
-import Image from "next/image";
-import { AnimatePresence, motion } from "framer-motion";
+import { useId } from "react";
+import { Button } from "@/components/Buttons/Buttons";
 import styles from "../../partstoplates.module.css";
 import { classNames } from "../helpers";
-import { ModalPortal } from "./ModalPortal";
+import { WorkspaceModal } from "./WorkspaceModal";
+import { ArrangePreview } from "./ArrangePreview";
 
 type CamModalProps = {
   open: boolean;
@@ -83,105 +84,69 @@ export function CamModal({
   onTrueDepthChange,
 }: CamModalProps) {
   const toolGroups = groupTools(availableTools);
+  const depthId = useId();
   const trueDepthStatusText =
     trueDepthStatus === "saving"
-      ? "Saving..."
+      ? "Saving…"
       : trueDepthStatus === "saved"
-      ? "Auto Saved"
+      ? "Saved"
       : trueDepthStatus === "error"
       ? "Save failed"
       : "";
+  const canStart =
+    !loading &&
+    selectedMachineId != null &&
+    availableTools.length > 0 &&
+    selectedToolIds.length > 0;
 
   return (
-    <ModalPortal>
-      <AnimatePresence>
-        {open && (
-          <motion.div
-            className={styles.camModalOverlay}
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            onClick={onClose}
-          >
-            <motion.div
-              className={styles.camModal}
-              initial={{ opacity: 0, scale: 0.98, y: 12 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.98, y: 12 }}
-              transition={{ type: "spring", damping: 25, stiffness: 300 }}
-              onClick={(e) => e.stopPropagation()}
-            >
-              <div className={styles.camModalHeader}>
-                <span>Start CAM</span>
-                <button
-                  type="button"
-                  className={styles.camModalClose}
-                  onClick={onClose}
-                >
-                  <Image
-                    src="/settings/teams/X.svg"
-                    alt="Close"
-                    width={16}
-                    height={16}
-                  />
-                </button>
-              </div>
-              <div className={styles.camModalBody}>
+    <WorkspaceModal
+      open={open}
+      tourTarget
+      wide
+      title="Start CAM"
+      onClose={onClose}
+      footerStart={
+        canStart || loading ? null : (
+          <span>
+            {selectedMachineId == null
+              ? "Choose a machine."
+              : "Choose at least one tool."}
+          </span>
+        )
+      }
+      footer={
+        <>
+          <Button onClick={onClose} disabled={loading}>
+            Cancel
+          </Button>
+          <Button variant="primary" onClick={onSubmit} disabled={!canStart}>
+            Start CAM
+          </Button>
+        </>
+      }
+    >
                 <div className={styles.camModalMain}>
                   <div className={styles.camModalScreenshot}>
-                    {loading ? (
-                      <div className={styles.camModalPlaceholder}>Loading…</div>
-                    ) : camFileUrl ? (
-                      camFileType === "image" ? (
-                        <div style={{ display: "grid", gap: 8 }}>
-                          <img
-                            src={camFileUrl}
-                            alt="Arrangement screenshot"
-                            className={styles.camModalImage}
-                          />
-                        </div>
-                      ) : (
-                        <div className={styles.camModalPlaceholder}>
-                          <div>No preview available.</div>
-                          <div
-                            style={{
-                              display: "flex",
-                              gap: 10,
-                              justifyContent: "center",
-                              marginTop: 8,
-                            }}
-                          >
-                            <a href={camFileUrl} target="_blank" rel="noreferrer">
-                              Open
-                            </a>
-                            <a href={camFileUrl} download>
-                              Download
-                            </a>
-                          </div>
-                        </div>
-                      )
-                    ) : (
-                      <div className={styles.camModalPlaceholder}>
-                        No screenshot available.
-                      </div>
-                    )}
+                    <ArrangePreview loading={loading} url={camFileUrl} type={camFileType} />
                   </div>
                   {arrangeDimensions ? (
                     <div className={styles.camModalMetaCard}>
                       <div className={styles.camModalMetaRow}>
                         <span className={styles.camModalMetaLabel}>
-                          Arrange Dimensions
+                          Plate size
                         </span>
-                        <span className={styles.camModalMetaValue}>
-                          {arrangeDimensions.width} x {arrangeDimensions.length}
+                        <span className={`${styles.camModalMetaValue} num`}>
+                          {arrangeDimensions.width} × {arrangeDimensions.length} in
                         </span>
                       </div>
                       <div className={styles.camModalMetaRow}>
-                        <span className={styles.camModalMetaLabel}>
-                          True Depth
-                        </span>
+                        <label htmlFor={depthId} className={styles.camModalMetaLabel}>
+                          Measured thickness
+                        </label>
                         <div className={styles.camModalDepthControl}>
                           <input
+                            id={depthId}
                             type="number"
                             min="0"
                             step="0.001"
@@ -189,6 +154,7 @@ export function CamModal({
                             value={trueDepthValue}
                             onChange={(e) => onTrueDepthChange(e.target.value)}
                           />
+                          <span className={styles.camModalMetaLabel}>in</span>
                           {trueDepthStatusText ? (
                             <span
                               className={`${styles.camModalDepthStatus} ${
@@ -207,7 +173,7 @@ export function CamModal({
                     </div>
                   ) : null}
                   <div className={styles.camModalControls}>
-                    <label className={styles.camModalLabel}>Machine</label>
+                    <span className={styles.camModalLabel}>Machine</span>
                     {machines.length === 0 ? (
                       <div className={styles.camModalPlaceholder}>
                         {loading
@@ -243,11 +209,11 @@ export function CamModal({
                 </div>
                 <div className={styles.camModalSide}>
                   <div className={styles.camModalControls}>
-                    <label className={styles.camModalLabel}>Tools</label>
+                    <span className={styles.camModalLabel}>Tools</span>
                     {availableTools.length === 0 ? (
                       <div className={styles.camModalPlaceholder}>
-                        No tools match this machine/material. Update your Tool
-                        Library in Settings → Fusion Inputs.
+                        No tools match this machine and material. Add tools in
+                        team settings under Fusion inputs.
                       </div>
                     ) : (
                       <div className={styles.camModalToolList}>
@@ -318,35 +284,11 @@ export function CamModal({
                     )}
                   </div>
                 </div>
-              </div>
-              {error ? <div className={styles.camModalError}>{error}</div> : null}
-              <div className={styles.camModalFooter}>
-                <button
-                  type="button"
-                  className={styles.camModalCancel}
-                  onClick={onClose}
-                  disabled={loading}
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  className={styles.camModalConfirm}
-                  onClick={onSubmit}
-                  disabled={
-                    loading ||
-                    selectedMachineId == null ||
-                    availableTools.length === 0 ||
-                    selectedToolIds.length === 0
-                  }
-                >
-                  Start CAM
-                </button>
-              </div>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </ModalPortal>
+      {error ? (
+        <p className={styles.camModalError} role="alert">
+          {error}
+        </p>
+      ) : null}
+    </WorkspaceModal>
   );
 }

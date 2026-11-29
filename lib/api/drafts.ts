@@ -1,3 +1,5 @@
+import { reserveGuestUpload } from '@/lib/demo/limits';
+import { CategoryFields, validateCategoryMaterial, validateStepFile } from "./inputValidation";
 import { Drafts, PartCategories, Parts, BoxTubes } from "@/lib/db/schema/cam";
 import { Teams } from "@/lib/db/schema/core";
 import { createInsertSchema, createSelectSchema, createUpdateSchema } from "drizzle-zod";
@@ -13,10 +15,7 @@ import { client } from "@/lib/aws";
 import { CopyObjectCommand, DeleteObjectCommand, GetObjectCommand, PutObjectCommand } from "@aws-sdk/client-s3";
 
 // Pending category schema for inline category creation
-const PendingCategorySchema = zod.object({
-  material: zod.string(),
-  thickness: zod.number().positive()
-});
+const PendingCategorySchema = zod.object(CategoryFields);
 
 // Create schema - file is optional, data fields are optional
 const CreateSchema = zod.object({
@@ -25,7 +24,7 @@ const CreateSchema = zod.object({
     name: zod.string().optional(),
     epic: zod.string().optional(),
     ticket: zod.string().optional(),
-    quantity: zod.number().positive().optional(),
+    quantity: zod.number().int().positive().max(10000).optional(),
     category_id: zod.number().optional(),
     pending_category: PendingCategorySchema.optional()
   }),
@@ -37,7 +36,7 @@ const UpdateSchema = zod.object({
   name: zod.string().nullable().optional(),
   epic: zod.string().nullable().optional(),
   ticket: zod.string().nullable().optional(),
-  quantity: zod.number().positive().nullable().optional(),
+  quantity: zod.number().int().positive().max(10000).nullable().optional(),
   category_id: zod.number().nullable().optional(),
   pending_category: PendingCategorySchema.nullable().optional()
 });
@@ -45,7 +44,8 @@ const UpdateSchema = zod.object({
 // Response schemas
 const Draft = createSelectSchema(Drafts).extend({
   file: zod.httpUrl().optional(),
-  pending_category: PendingCategorySchema.nullable()
+  // Keep old drafts readable so invalid values can be corrected before finalization.
+  pending_category: zod.object({ material: zod.string(), thickness: zod.number() }).nullable()
 }).omit({ team_id: true, user_id: true }).openapi("Draft");
 
 const MultipleDrafts = zod.array(Draft.omit({ file: true }));
@@ -326,8 +326,12 @@ export const POST = routeFactory(async (req, authType, tx, team_id) => {
     return routeResponse(422, { message: "Missing data field" });
   }
 
-  const data = await parseSchema(JSON.parse(dataStr), CreateSchema.shape.data);
+  let raw: unknown;
+  try { raw = JSON.parse(dataStr); } catch { return routeResponse(422, { message: "Invalid JSON data" }); }
+  const data = await parseSchema(raw, CreateSchema.shape.data);
 
+  if(data.pending_category) await validateCategoryMaterial(tx,team_id,data.pending_category.material);
+  if(file) { await reserveGuestUpload(tx,authType.userId,file.size); await validateStepFile(file); }
   const [draft] = await tx.insert(Drafts).values({
     team_id,
     user_id,
@@ -396,6 +400,7 @@ export const PATCH = routeFactory(async (req, authType, tx, id) => {
   await checkUserTeam(tx, authType, draft.team_id);
 
   const body = await parseSchema(await req.json(), UpdateSchema);
+  if(body.pending_category) await validateCategoryMaterial(tx,draft.team_id,body.pending_category.material);
 
   await tx.update(Drafts).set({
     ...body,
@@ -421,6 +426,8 @@ export const PATCHFile = routeFactory(async (req, authType, tx, id) => {
     return routeResponse(422, { message: "Missing file" });
   }
 
+  await reserveGuestUpload(tx,authType.userId,file.size);
+  await validateStepFile(file);
   await client.send(new PutObjectCommand({
     Bucket: process.env.AUTOCAM_BUCKET,
     Key: `teams/${draft.team_id}/drafts/${id}`,
@@ -471,7 +478,8 @@ export const FINALIZE = routeFactory(async (req, authType, tx, id) => {
 
   // Validate required fields
   if (!draft.name || !draft.epic || !draft.ticket || !draft.quantity || !draft.has_file) {
-    return routeResponse(422, { message: "Draft is incomplete. Required: name, epic, ticket, quantity, and file." });
+    const missing = [!draft.name && 'name', !draft.epic && 'epic', !draft.ticket && 'ticket', !draft.quantity && 'quantity', !draft.has_file && 'STEP file'].filter(Boolean);
+    return routeResponse(422, { message: `Draft is incomplete. Add: ${missing.join(', ')}.` });
   }
 
   let resultId: number;
@@ -483,7 +491,8 @@ export const FINALIZE = routeFactory(async (req, authType, tx, id) => {
 
     if (!category_id && draft.pending_category) {
       // Create the category first
-      const pc = draft.pending_category as { material: string; thickness: number };
+      const pc = await parseSchema(draft.pending_category, PendingCategorySchema);
+      await validateCategoryMaterial(tx,draft.team_id,pc.material);
 
       // Check if category already exists
       const existing = await tx.query.PartCategories.findFirst({
@@ -508,6 +517,8 @@ export const FINALIZE = routeFactory(async (req, authType, tx, id) => {
       return routeResponse(422, { message: "Part requires a category" });
     }
 
+    const category = await tx.query.PartCategories.findFirst({ where: eq(PartCategories.id, category_id) });
+    if (!category || category.team_id !== draft.team_id) return routeResponse(403);
     // Create the part
     const [part] = await tx.insert(Parts).values({
       name: draft.name,

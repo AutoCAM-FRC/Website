@@ -1,11 +1,13 @@
 "use client";
 import styles from "./forgot-password.module.css";
+import form from "@/components/Auth/authForm.module.css";
+import Link from "next/link";
 import { motion } from "framer-motion";
-import { SecondaryButton } from "@/components/Buttons/Buttons";
-import { Header } from "@/app/page";
+import { PrimaryButton } from "@/components/Buttons/Buttons";
+import { Header } from "@/components/Auth/Header";
 import { authClient } from "@/lib/auth/client";
 import { FormEvent, useState, Dispatch, SetStateAction } from "react";
-import { RobotPic } from "../signup/page";
+import { RobotPic } from "@/components/Auth/AuthVisuals";
 import { ErrorModal } from "../dashboard/@tabs/settings/@settingstabs/teams/[teamid]/ApiKeys/ApiKeys";
 
 function ForgotPasswordContainer({
@@ -49,50 +51,41 @@ function ForgotPasswordContainer({
 
   return (
     <motion.div
-      initial={{ x: 100, opacity: 0 }}
-      animate={{ x: 0, opacity: 1 }}
-      transition={{ type: "spring", stiffness: 50, delay: 0.2, duration: 1 }}
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
       id={styles.forgotcontainer}
     >
-      <h1 id={styles.forgotheader}>
-        <span className={styles.secondarytextGradient}>Forgot Password</span>
-      </h1>
-      <p id={styles.subtitle}>
-        Enter your email and we&apos;ll send a reset link.
-      </p>
-      <hr id={styles.horizontalrule} />
+      <h1 className={form.heading}>Forgot password</h1>
+      <p className={form.lede}>Enter your email and we&apos;ll send a reset link.</p>
       <form onSubmit={requestReset}>
-        <label className={styles.inputLabel}>Email</label>
-        <br />
-        <input
-          type="email"
-          placeholder="Enter your email"
-          className={styles.input}
-          name="email"
-          required
-        />
+        <div className={form.field}>
+          <label className={form.label} htmlFor="forgot-email">Email</label>
+          <input
+            id="forgot-email"
+            type="email"
+            placeholder="you@team.org"
+            autoComplete="email"
+            className={form.input}
+            name="email"
+            required
+          />
+        </div>
         {message && (
           <p
-            className={
-              status === "success" ? styles.statusSuccess : styles.statusError
-            }
-            aria-live="polite"
+            className={status === "success" ? styles.statusSuccess : styles.statusError}
+            role={status === "success" ? "status" : "alert"}
           >
             {message}
           </p>
         )}
-        <SecondaryButton id={styles.resetbutton} type="submit" disabled={pending}>
-          <span className={styles.resetbuttontext + " " + styles.textGradient}>
-            {pending ? "SENDING..." : "SEND RESET LINK"}
-          </span>
-        </SecondaryButton>
+        <PrimaryButton className={form.submit} type="submit" size="lg" block loading={pending}>
+          {pending ? "Sending…" : "Send reset link"}
+        </PrimaryButton>
       </form>
-      <div>
-        <span id={styles.backToLoginText}>Remembered your password?</span>
-        <a href="/login" id={styles.backToLogin}>
-          Log In
-        </a>
-      </div>
+      <p className={form.switchPrompt}>
+        Remembered your password? <Link href="/login">Log in</Link>
+      </p>
     </motion.div>
   );
 }
@@ -101,7 +94,7 @@ export default function ForgotPasswordPage() {
   const [errorModalOpen, setErrorModalOpen] = useState(false);
   return (
     <div>
-      <Header delay={0.5} duration={0.5} />
+      <Header delay={0} duration={0.25} />
       <RobotPic />
       <ForgotPasswordContainer setErrorModalOpen={setErrorModalOpen} />
       <ErrorModal open={errorModalOpen} setOpen={setErrorModalOpen} />

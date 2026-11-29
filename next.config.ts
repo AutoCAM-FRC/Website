@@ -11,6 +11,11 @@ const nextConfig: NextConfig = {
         destination: '/settings/personal',
         permanent: true,
       },
+      {
+        source: '/dashboard/settings',
+        destination: '/dashboard/settings/personal',
+        permanent: false,
+      },
     ];
   }
 };

@@ -1,25 +1,46 @@
 "use client";
-import styles from "./layout.module.css";
-import { useRouter } from "next/navigation";
-import Image from "next/image";
-import { useEffect, useRef } from "react";
+import Link from "next/link";
+import { useEffect } from "react";
 import { useSelectedLayoutSegments } from "next/navigation";
-import { useAnimate } from "framer-motion";
-import trpcClient from '@/lib/trpc/client';
-export function useCurrentTab() {
-  const segments = useSelectedLayoutSegments("settingstabs");
-  console.log('SEGMENTS', segments)
-  if (segments.length === 0) return "default";
-  if (segments[1] === "teams") return segments[2] ?? "teams";
-  return segments[1] ?? "default";
-}
+import { CircleUser, LogIn, Plus, Users } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
+import trpcClient from "@/lib/trpc/client";
 import { TabEventsProvider, useTabEvents } from "./teamUpdate";
+import styles from "./layout.module.css";
 
-function Sidebar() {
-  const itemsRef = useRef<{ [key: string]: HTMLDivElement | null }>({});
-  const sidebarRef = useRef<HTMLElement | null>(null);
-  const [scope, animate] = useAnimate();
-  const router = useRouter();
+/** The settings tab key: "personal", "newteam", "jointeam", or a team id. */
+function useCurrentTab(): string {
+  const segments = useSelectedLayoutSegments("settingstabs");
+  if (segments.length === 0) return "personal";
+  if (segments[1] === "teams") return segments[2] ?? "teams";
+  const tab = segments[1] ?? "personal";
+  return tab === "default" ? "personal" : tab;
+}
+
+interface NavItemProps {
+  href: string;
+  label: string;
+  icon: LucideIcon;
+  current: boolean;
+}
+
+function NavItem({ href, label, icon: Icon, current }: NavItemProps) {
+  return (
+    <li>
+      <Link
+        href={href}
+        className={styles.navItem}
+        aria-current={current ? "page" : undefined}
+        title={label}
+      >
+        <Icon aria-hidden="true" className={styles.icon} />
+        <span className={styles.navLabel}>{label}</span>
+      </Link>
+    </li>
+  );
+}
+
+function SettingsNav() {
   const tab = useCurrentTab();
   const { updateCount, teams, setTeams } = useTabEvents();
 
@@ -27,10 +48,9 @@ function Sidebar() {
     let mounted = true;
     (async function () {
       try {
-        const teamsTemp = await trpcClient.teams.get.query();
+        const loaded = await trpcClient.teams.get.query();
         if (!mounted) return;
-        teamsTemp.sort((a: { id: number }, b: { id: number }) => a.id - b.id);
-        setTeams(teamsTemp);
+        setTeams([...loaded].sort((a: { id: number }, b: { id: number }) => a.id - b.id));
       } catch (err) {
         if (mounted) console.error("Failed to fetch teams:", err);
       }
@@ -39,134 +59,39 @@ function Sidebar() {
       mounted = false;
     };
   }, [updateCount, setTeams]);
-  console.log(tab)
-  useEffect(() => {
-    // Determine which key to look for
-    console.log('TAB CHANGE')
-    let key = tab;
-    if (tab === "default") {
-      key = "personal";
-    } else if (!isNaN(Number(tab))) {
-      key = `team-${tab}`;
-    }
-
-    const element = itemsRef.current[key];
-    const sidebar = sidebarRef.current;
-    if (element && sidebar) {
-      const rect = element.getBoundingClientRect();
-      const sidebarRect = sidebar.getBoundingClientRect();
-      animate(
-        scope.current,
-        {
-          top: rect.top - sidebarRect.top -5,
-          height: rect.height,
-        },
-        { duration: 0.3, ease: "easeInOut" }
-      );
-    }
-  }, [tab, teams, animate, scope]);
 
   return (
-    <aside className={styles.sidebar} ref={sidebarRef}>
-      <div className={styles.sidebarSelected} ref={scope}>
-        <span className={styles.selectedYellow} />
-        <span className={styles.selectedHighlight} />
-      </div>
-      <div
-        ref={(el) => {
-          itemsRef.current["personal"] = el;
-        }}
-        onClick={() => {
-          if (tab !== "personal") {
-            router.push("/dashboard/settings/personal");
-          }
-        }}
-      >
-        <Image
-          src="/settings/personal.svg"
-          width={2000}
-          height={2000}
-          alt="Personal Icon"
-          className={styles.icon}
-        />
-        <span>Personal</span>
-      </div>
-      {teams.map((team) => (
-        <div
-          key={team.id}
-          ref={(el) => {
-            itemsRef.current[`team-${team.id}`] = el;
-          }}
-          onClick={() => {
-            if (tab !== String(team.id)) {
-              router.push("/dashboard/settings/teams/" + team.id);
-            }
-          }}
-        >
-          <Image
-            src="/settings/team.svg"
-            width={2000}
-            height={2000}
-            alt="Team Icon"
-            className={styles.icon}
+    <nav className={styles.nav} aria-label="Settings sections">
+      <ul className={styles.navList}>
+        <NavItem href="/dashboard/settings/personal" label="Personal" icon={CircleUser} current={tab === "personal"} />
+        {teams.map((team) => (
+          <NavItem
+            key={team.id}
+            href={`/dashboard/settings/teams/${team.id}`}
+            label={team.name}
+            icon={Users}
+            current={tab === String(team.id)}
           />
-          <span>{team.name}</span>
-        </div>
-      ))}
-      <hr />
-      <div
-        ref={(el) => {
-          itemsRef.current["newteam"] = el;
-        }}
-        onClick={() => {
-          if (tab !== "newteam") {
-            router.push("/dashboard/settings/newteam");
-          }
-        }}
-      >
-        <Image
-          src="/settings/newteam.svg"
-          width={2000}
-          height={2000}
-          alt="New Team Icon"
-          className={styles.icon}
-        />
-        <span>New Team</span>
-      </div>
-      <div
-        ref={(el) => {
-          itemsRef.current["jointeam"] = el;
-        }}
-        onClick={() => {
-          if (tab !== "jointeam") {
-            router.push("/dashboard/settings/jointeam");
-          }
-        }}
-      >
-        <Image
-          src="/settings/jointeam.svg"
-          width={2000}
-          height={2000}
-          alt="Join Team Icon"
-          className={styles.icon}
-        />
-        <span>Join Team</span>
-      </div>
-    </aside>
+        ))}
+      </ul>
+      <ul className={`${styles.navList} ${styles.navSecondary}`}>
+        <NavItem href="/dashboard/settings/newteam" label="New team" icon={Plus} current={tab === "newteam"} />
+        <NavItem href="/dashboard/settings/jointeam" label="Join team" icon={LogIn} current={tab === "jointeam"} />
+      </ul>
+    </nav>
   );
 }
 
 export default function SettingsLayout({ settingstabs }: { settingstabs: React.ReactNode }) {
   return (
-    <div className={styles.container}>
+    <div className={styles.page}>
       <div className={styles.header}>
-        <h1>Settings</h1>
-        <hr />
+        <h1 className={styles.title}>Settings</h1>
       </div>
       <TabEventsProvider>
-        <div className={styles.mainContent}>
-          <Sidebar />
-          <main className={styles.main}>{settingstabs}</main>
+        <div className={styles.body}>
+          <SettingsNav />
+          <section className={styles.content}>{settingstabs}</section>
         </div>
       </TabEventsProvider>
     </div>

@@ -1,3 +1,5 @@
+import { PracticeWorkspaces } from "../db/schema/tutorial";
+import { practiceClaimRead } from "../tutorial/claims";
 import { Machines } from "@/lib/db/schema/cam";
 import { createInsertSchema, createSelectSchema, createUpdateSchema } from "drizzle-zod";
 import zod from "zod";
@@ -137,11 +139,13 @@ export const SingleGET = routeFactory(async (req, authType, tx, id) => {
   });
   if (!machine) return routeResponse(404);
   await checkUserTeam(tx, authType, machine.team_id);
+  const practice=await tx.query.PracticeWorkspaces.findFirst({where:eq(PracticeWorkspaces.team_id,machine.team_id)});
+  if(practice && !(await practiceClaimRead(tx,authType,machine.team_id))) return routeResponse(403,{message:'The hosted demo post stays private on the Fusion server. Use a real workspace for your own post.'});
   return routeResponse(200, await parseSchema({
     ...machine,
     file: await getSignedUrl(client, new GetObjectCommand({
       Bucket: process.env.AUTOCAM_BUCKET,
-      Key: `teams/${machine.team_id}/machines/${id}`
+      Key: practice ? `teams/${Number(process.env.AUTOCAM_DEMO_SOURCE_TEAM_ID)}/machines/${Number(process.env.AUTOCAM_DEMO_SOURCE_MACHINE_ID)}` : `teams/${machine.team_id}/machines/${id}`
     }), { expiresIn: 120 })
   }, Machine));
 }, { user: {}, apiKey: { scopes: [scopes.machines.read] } });

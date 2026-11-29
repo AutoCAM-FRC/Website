@@ -1,12 +1,14 @@
 "use client";
+import {Alert,RobotPic} from "@/components/Auth/AuthVisuals";
 import styles from "./signup.module.css";
-import { motion, useAnimate, AnimatePresence } from "framer-motion";
+import form from "@/components/Auth/authForm.module.css";
+import Link from "next/link";
+import { motion, useAnimate } from "framer-motion";
 import { PrimaryButton } from "@/components/Buttons/Buttons";
-import { Header } from "@/app/page";
+import { Header } from "@/components/Auth/Header";
 import { FormEvent, useEffect } from "react";
 import { authClient } from "@/lib/auth/client";
 import { useRouter } from "next/navigation";
-import Image from "next/image";
 import { useState } from "react";
 import { ErrorModal } from "../dashboard/@tabs/settings/@settingstabs/teams/[teamid]/ApiKeys/ApiKeys";
 
@@ -107,10 +109,10 @@ function SignupContainer({
         email,
         password: passwordValue,
         name: parsedName,
-        callbackURL: "/dashboard",
+        callbackURL: `/verify-email?verified=1&next=${new URLSearchParams(window.location.search).get("keepDemo") === "1" ? "keep-demo" : new URLSearchParams(window.location.search).get("demo") === "1" ? "demo" : "dashboard"}`,
       },
       {
-        onSuccess: () => router.push("/dashboard"),
+        onSuccess: () => router.push(`/verify-email?email=${encodeURIComponent(email)}&next=${new URLSearchParams(window.location.search).get("keepDemo") === "1" ? "keep-demo" : new URLSearchParams(window.location.search).get("demo") === "1" ? "demo" : "dashboard"}`),
       }
     );
     if (error?.code === "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL") {
@@ -137,45 +139,49 @@ function SignupContainer({
     <>
       <motion.div
         layout
-        initial={{ x: 100, opacity: 0 }}
-        animate={{ x: 0, opacity: 1 }}
-        transition={{ type: "spring", stiffness: 50, delay: 0.2, duration: 1 }}
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
         id={styles.signupcontainer}
       >
-        <h1 id={styles.signupheader}>
-          <span className={styles.secondarytextGradient}>Sign Up</span>
-        </h1>
-        <p id={styles.welcomeText}>Welcome to AutoCAM</p>
-        <hr id={styles.horizontalrule} />
+        <h1 className={form.heading}>Sign up</h1>
+        <hr className={form.rule} />
         <form onSubmit={signup}>
-          <label className={styles.inputLabel}>Email</label>
-          <br />
-          <input
-            type="email"
-            placeholder="Enter your email"
-            name="email"
-            className={styles.input}
-          />
+          <div className={form.field}>
+            <label className={form.label} htmlFor="signup-email">Email</label>
+            <input
+              id="signup-email"
+              type="email"
+              placeholder="you@team.org"
+              name="email"
+              autoComplete="email"
+              required
+              className={form.input}
+            />
+          </div>
+          <Alert open={userExists}>
+            An account with this email already exists. <Link href="/login">Log in</Link> instead.
+          </Alert>
+          <Alert message="Enter a valid email address." open={invalidEmail} />
+          <div className={form.field}>
+            <label className={form.label} htmlFor="signup-password">Password</label>
+            <input
+              id="signup-password"
+              type="password"
+              placeholder="At least 8 characters"
+              name="password"
+              autoComplete="new-password"
+              minLength={8}
+              required
+              aria-describedby="signup-password-rules"
+              className={form.input}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            />
+          </div>
           <Alert
-            message="User with this email already exists!"
-            open={userExists}
-          />
-          <Alert message="Invalid email" open={invalidEmail} />
-          <label className={styles.inputLabel}>Password</label>
-          <br />
-          <input
-            type="password"
-            placeholder="Enter your Password"
-            name="password"
-            className={styles.input}
-            style={{ marginBottom: "5px" }}
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-          />
-          <Alert
-            message="Password isn't secure!"
+            message="Use a stronger password: meet all four rules below."
             open={insecure}
-            className={styles.insecure}
           />
           <div id={styles.passwordMeter}>
             <div className={styles.meters}>
@@ -191,7 +197,7 @@ function SignupContainer({
               <div className={styles.meterFill} ref={scope4} />
             </div>
           </div>
-          <div>
+          <div id="signup-password-rules">
             <div className={styles.passwordCriteria}>
               <span>8 characters</span>
               <span>1 uppercase</span>
@@ -201,102 +207,28 @@ function SignupContainer({
               <span>1 special character</span>
             </div>
           </div>
-          <br />
-          <label className={styles.inputLabel}>Confirm Password</label>
-          <br />
-          <input
-            type="password"
-            placeholder="Enter your Password"
-            name="confirmPassword"
-            className={styles.input}
-          />
-          <Alert message="Password's aren't matching!" open={mismatch} />
-          <PrimaryButton id={styles.signupbutton} type="submit">
-            <span
-              className={styles.signupbuttontext + " " + styles.textGradient}
-            >
-              SIGN UP
-            </span>
+          <div className={form.field} style={{ marginTop: "var(--space-4)" }}>
+            <label className={form.label} htmlFor="signup-confirm">Confirm password</label>
+            <input
+              id="signup-confirm"
+              type="password"
+              placeholder="Repeat your password"
+              name="confirmPassword"
+              autoComplete="new-password"
+              required
+              className={form.input}
+            />
+          </div>
+          <Alert message="The passwords don't match." open={mismatch} />
+          <PrimaryButton className={form.submit} type="submit" size="lg" block>
+            Sign up
           </PrimaryButton>
         </form>
-        <div>
-          <span id={styles.alreadyHaveAccount}>Aleady have an account?</span>
-          <a href="/login" id={styles.login}>
-            Log In
-          </a>
-        </div>
+        <p className={form.switchPrompt}>
+          Already have an account? <Link href="/login">Log in</Link>
+        </p>
       </motion.div>
     </>
-  );
-}
-
-export function Alert({
-  message,
-  open,
-  className,
-}: {
-  message: string;
-  open: boolean;
-  className?: string;
-}) {
-  return (
-    <motion.div
-      layout
-      style={{ overflow: "hidden" }}
-      initial={false}
-      animate={{ height: open ? "auto" : 0 }}
-      transition={{ type: "spring", stiffness: 200, damping: 24 }}
-      className={className}
-    >
-      <AnimatePresence initial={false}>
-        {open && (
-          <motion.div
-            key="alert-content"
-            initial={{ opacity: 0, y: -10 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -10 }}
-            transition={{ type: "spring", stiffness: 200, damping: 20 }}
-            className={styles.alert}
-          >
-            <Image
-              src="/auth/Warning.svg"
-              alt="warning"
-              width={2000}
-              height={2000}
-              className={styles.warningimage}
-            />
-            <span>{message}</span>
-            <Image
-              src="/auth/Warning.svg"
-              alt="warning"
-              width={2000}
-              height={2000}
-              className={styles.warningimage}
-            />
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </motion.div>
-  );
-}
-
-export function RobotPic() {
-  return (
-    <motion.div
-      initial={{ x: -100, opacity: 0 }}
-      animate={{ x: 0, opacity: 1 }}
-      id={styles.robotpic}
-      transition={{ type: "spring", stiffness: 50, delay: 0.2, duration: 1 }}
-    >
-      <Image
-        src="/auth/Robot2025.png"
-        alt="robot pic"
-        width={2000}
-        height={2000}
-        id={styles.robotimage}
-      />
-      <span id={styles.label}>Flatline &apos;25</span>
-    </motion.div>
   );
 }
 
@@ -304,7 +236,7 @@ export default function SignupPage() {
   const [errorModalOpen, setErrorModalOpen] = useState(false);
   return (
     <div>
-      <Header delay={0.5} duration={0.5} />
+      <Header delay={0} duration={0.25} />
       <RobotPic />
       <SignupContainer setErrorModalOpen={setErrorModalOpen} />
       <ErrorModal open={errorModalOpen} setOpen={setErrorModalOpen} />
