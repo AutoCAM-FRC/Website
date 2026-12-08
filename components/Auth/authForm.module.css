@@ -111,3 +111,21 @@
   font-size: var(--fs-secondary);
   color: var(--muted);
 }
+
+/* "or" rule between password login and single sign-on */
+.orRule {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: var(--space-4) 0;
+  font-size: var(--fs-secondary);
+  color: var(--muted);
+}
+
+.orRule::before,
+.orRule::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--border-strong);
+}

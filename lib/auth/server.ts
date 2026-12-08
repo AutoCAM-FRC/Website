@@ -5,12 +5,16 @@ import * as schema from '../db/schema/auth';
 import { recordDelivery } from "../email/delivery";
 import transporter from "../mailer";
 import { eq } from "drizzle-orm";
-import { TeamKeys } from "../db/schema/entities";
-import { openAPI } from "better-auth/plugins";
+import { TeamKeys, TeamMembers } from "../db/schema/entities";
+import { genericOAuth, openAPI } from "better-auth/plugins";
 import { routeResponse } from "../api/common";
 import { PgliteDatabase } from "drizzle-orm/pglite";
 import { TutorialProgress } from "../db/schema/tutorial";
 import { createKeyDigest } from "./keyDigest";
+import { withVerifiedLanding } from "./verificationUrl";
+import { AUTHENTIK_PROVIDER_ID, authentikConfig, authentikDefaultTeamId } from "./authentik";
+
+const authentik = authentikConfig();
 
 export const auth = betterAuth({
   database: drizzleAdapter(db, {
@@ -25,12 +29,25 @@ export const auth = betterAuth({
       await transporter.sendMail({from:`"AutoCAM" <${process.env.SMTP_SENDER}>`,to:user.email,subject:'Reset your AutoCAM password',text:`Reset your password: ${url}\n\nIf you did not request this, ignore this email.`});
     },
   },
-  databaseHooks: { user: { create: { after: async (created) => {
-    await db.insert(TutorialProgress).values({ user_id: created.id }).onConflictDoNothing();
-  } } } },
+  databaseHooks: {
+    user: { create: { after: async (created) => {
+      await db.insert(TutorialProgress).values({ user_id: created.id }).onConflictDoNothing();
+    } } },
+    // Valor SSO users join the configured team the first time they link Authentik.
+    account: { create: { after: async (account) => {
+      const teamId = authentikDefaultTeamId();
+      if (account.providerId !== AUTHENTIK_PROVIDER_ID || teamId === null) return;
+      await db.insert(TeamMembers).values({ team_id: teamId, user_id: account.userId }).onConflictDoNothing();
+    } } },
+  },
+  account: {
+    // Lets an existing email/password user sign in with Valor SSO using the same email.
+    accountLinking: { enabled: true, trustedProviders: authentik ? [AUTHENTIK_PROVIDER_ID] : [] },
+  },
   emailVerification: {
-    async sendVerificationEmail({ user, url }) {
+    async sendVerificationEmail({ user, url: rawUrl }) {
       if(user.email.endsWith("@demo.invalid"))return;
+      const url = withVerifiedLanding(rawUrl);
       // Skip if the user is used by test cases
       if (process.env.NODE_ENV === "test" && user.email === "test@test.test") return;
       try {
@@ -53,7 +70,7 @@ export const auth = betterAuth({
     changeEmail: { enabled: true }
   },
   baseURL: process.env.BASE_URL,
-  plugins: [openAPI()],
+  plugins: [openAPI(), ...(authentik ? [genericOAuth({ config: [authentik] })] : [])],
 })
 
 export async function getKeyDigest(req: Request) {

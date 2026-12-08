@@ -1,5 +1,6 @@
 import { createAuthClient } from "better-auth/client";
-export const accountAuthClient = createAuthClient({baseURL:process.env.BASE_URL});
+import { genericOAuthClient } from "better-auth/client/plugins";
+export const accountAuthClient = createAuthClient({baseURL:process.env.BASE_URL,plugins:[genericOAuthClient()]});
 const guestMethods = {
  async getSession(){
   const real=await accountAuthClient.getSession();if(real.data?.user.emailVerified)return real;
