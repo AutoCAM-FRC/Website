@@ -1,5 +1,5 @@
 import { reserveGuestUpload } from '@/lib/demo/limits';
-import { CategoryFields, validateCategoryMaterial, validateStepFile } from "./inputValidation";
+import { CategoryFields, isDxfFileName, validateCategoryMaterial, validateDraftFile } from "./inputValidation";
 import { Drafts, PartCategories, Parts, BoxTubes } from "@/lib/db/schema/cam";
 import { Teams } from "@/lib/db/schema/core";
 import { createInsertSchema, createSelectSchema, createUpdateSchema } from "drizzle-zod";
@@ -331,7 +331,7 @@ export const POST = routeFactory(async (req, authType, tx, team_id) => {
   const data = await parseSchema(raw, CreateSchema.shape.data);
 
   if(data.pending_category) await validateCategoryMaterial(tx,team_id,data.pending_category.material);
-  if(file) { await reserveGuestUpload(tx,authType.userId,file.size); await validateStepFile(file); }
+  if(file) { await reserveGuestUpload(tx,authType.userId,file.size); await validateDraftFile(data.type,file); }
   const [draft] = await tx.insert(Drafts).values({
     team_id,
     user_id,
@@ -427,7 +427,7 @@ export const PATCHFile = routeFactory(async (req, authType, tx, id) => {
   }
 
   await reserveGuestUpload(tx,authType.userId,file.size);
-  await validateStepFile(file);
+  await validateDraftFile(draft.type, file);
   await client.send(new PutObjectCommand({
     Bucket: process.env.AUTOCAM_BUCKET,
     Key: `teams/${draft.team_id}/drafts/${id}`,
@@ -478,8 +478,11 @@ export const FINALIZE = routeFactory(async (req, authType, tx, id) => {
 
   // Validate required fields
   if (!draft.name || !draft.epic || !draft.ticket || !draft.quantity || !draft.has_file) {
-    const missing = [!draft.name && 'name', !draft.epic && 'epic', !draft.ticket && 'ticket', !draft.quantity && 'quantity', !draft.has_file && 'STEP file'].filter(Boolean);
+    const missing = [!draft.name && 'name', !draft.epic && 'epic', !draft.ticket && 'ticket', !draft.quantity && 'quantity', !draft.has_file && (draft.type === 'box_tube' ? 'STEP file' : 'STEP or DXF file')].filter(Boolean);
     return routeResponse(422, { message: `Draft is incomplete. Add: ${missing.join(', ')}.` });
+  }
+  if (draft.type === 'box_tube' && isDxfFileName(draft.file_name)) {
+    return routeResponse(422, { message: 'Box tubes need a 3D STEP model. Replace the DXF with a .step/.stp file.' });
   }
 
   let resultId: number;
