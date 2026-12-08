@@ -14,8 +14,32 @@ import { PartCategory, Material, Draft, PendingCategory } from "@/app/types";
 
 type UploadTab = "part" | "box_tube";
 
-const STEP_FILE_ERROR = "Only STEP (.step, .stp) files are supported";
-const STEP_FILE_REGEX = /\.st(ep|p)$/i;
+interface FileRule {
+  pattern: RegExp;
+  label: string;
+  types: string;
+  accept: string;
+  error: string;
+}
+
+// Plate parts can be a 2D DXF outline (extruded to the category thickness);
+// box tubes need a 3D STEP model.
+const FILE_RULES: Record<UploadTab, FileRule> = {
+  part: {
+    pattern: /\.(step|stp|dxf)$/i,
+    label: "STEP or DXF file",
+    types: ".step, .stp or .dxf",
+    accept: ".step,.stp,.dxf",
+    error: "Only STEP (.step, .stp) or DXF (.dxf) files are supported",
+  },
+  box_tube: {
+    pattern: /\.(step|stp)$/i,
+    label: "STEP file",
+    types: ".step or .stp",
+    accept: ".step,.stp",
+    error: "Only STEP (.step, .stp) files are supported for box tubes",
+  },
+};
 
 function formatRelativeTime(date: Date): string {
   const now = new Date();
@@ -91,9 +115,10 @@ function UploadPageContent() {
   // Track initial state for dirty checking
   const [initialState, setInitialState] = useState<string>("");
 
-  const isStepFile = useCallback((selectedFile: File) => {
-    return STEP_FILE_REGEX.test(selectedFile.name);
-  }, []);
+  const fileRule = FILE_RULES[activeTab];
+  const isAllowedFile = useCallback((selectedFile: File) => {
+    return fileRule.pattern.test(selectedFile.name);
+  }, [fileRule]);
 
   const ensureTicket = useCallback(() => {
     if (ticket) return ticket;
@@ -379,14 +404,15 @@ function UploadPageContent() {
     }
 
     if (!file && !existingFileName) {
-      setError("Add a STEP file (.step or .stp) before uploading.");
-      setFileError(STEP_FILE_ERROR);
+      setError(`Add a ${fileRule.label} (${fileRule.types}) before uploading.`);
+      setFileError(fileRule.error);
       return;
     }
 
-    if (existingFileName && !STEP_FILE_REGEX.test(existingFileName) && !file) {
-      setError(STEP_FILE_ERROR);
-      setFileError(STEP_FILE_ERROR);
+    const chosenFileName = file?.name ?? existingFileName;
+    if (chosenFileName && !fileRule.pattern.test(chosenFileName)) {
+      setError(fileRule.error);
+      setFileError(fileRule.error);
       return;
     }
 
@@ -478,8 +504,8 @@ function UploadPageContent() {
     const files = e.dataTransfer.files;
     if (files.length > 0) {
       const droppedFile = files[0];
-      if (!isStepFile(droppedFile)) {
-        setFileError(STEP_FILE_ERROR);
+      if (!isAllowedFile(droppedFile)) {
+        setFileError(fileRule.error);
         return;
       }
       setFileError(null);
@@ -492,8 +518,8 @@ function UploadPageContent() {
     const files = e.target.files;
     if (files && files.length > 0) {
       const selectedFile = files[0];
-      if (!isStepFile(selectedFile)) {
-        setFileError(STEP_FILE_ERROR);
+      if (!isAllowedFile(selectedFile)) {
+        setFileError(fileRule.error);
         e.target.value = "";
         return;
       }
@@ -685,7 +711,7 @@ function UploadPageContent() {
           )}
 
           <div className={styles.fileSection}>
-            <span className={styles.fieldLabel} id="upload-file-label">STEP file <span className={styles.required} aria-hidden="true">*</span></span>
+            <span className={styles.fieldLabel} id="upload-file-label">{fileRule.label} <span className={styles.required} aria-hidden="true">*</span></span>
             <div
               className={`${styles.dropZone} ${isDragging ? styles.dragging : ""} ${file || existingFileName ? styles.hasFile : ""}`}
               onDragOver={handleDragOver}
@@ -722,14 +748,14 @@ function UploadPageContent() {
               ) : (
                 <div className={styles.dropZoneContent}>
                   <UploadIcon aria-hidden="true" className={styles.uploadIcon} />
-                  <p>Drop a STEP file here, or click to browse</p>
-                  <span className={styles.fileTypes}>.step or .stp</span>
+                  <p>Drop a {fileRule.label} here, or click to browse</p>
+                  <span className={styles.fileTypes}>{fileRule.types}</span>
                 </div>
               )}
               <input
                 ref={fileInputRef}
                 type="file"
-                accept=".step,.stp"
+                accept={fileRule.accept}
                 onChange={handleFileSelect}
                 hidden
               />
