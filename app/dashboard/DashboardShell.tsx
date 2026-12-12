@@ -43,7 +43,8 @@ function useCurrentTab() {
   if (!segment && path.includes("/dashboard/settings"))
     return "settings";
   if (path.startsWith("/pc/")) return "plates";
-  return segment ?? "default";
+  // Nested tab routes (e.g. /dashboard/boxtubes/15/cam) still belong to their tab.
+  return segment ?? path.match(/^\/dashboard\/([^/?]+)/)?.[1] ?? "default";
 }
 
 function TeamDropdown() {
@@ -210,6 +211,9 @@ type SidebarSearchResults = {
   }>;
 };
 
+const SEARCH_MIN_CHARS = 2;
+const SEARCH_DEBOUNCE_MS = 250;
+
 function SidebarSearch() {
   const { team } = useDashboardEvents();
   const { isCollapsed } = useSidebar();
@@ -218,17 +222,14 @@ function SidebarSearch() {
 
   const [query, setQuery] = useState("");
   const [isOpen, setIsOpen] = useState(false);
-  const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [results, setResults] = useState<SidebarSearchResults | null>(null);
-
-  useEffect(() => {
-    setQuery("");
-    setIsOpen(false);
-    setIsLoading(false);
-    setError(null);
-    setResults(null);
-  }, [team?.id]);
+  // The answer for one query; loading and staleness are derived from the current query.
+  const [response, setResponse] = useState<{ q: string; results: SidebarSearchResults | null; error: string | null } | null>(null);
+  const q = query.trim();
+  const isSearching = Boolean(team) && q.length >= SEARCH_MIN_CHARS;
+  const answer = isSearching && response?.q === q ? response : null;
+  const isLoading = isSearching && !answer;
+  const error = answer?.error ?? null;
+  const results = answer?.results ?? null;
 
   useEffect(() => {
     if (!isOpen) return;
@@ -255,57 +256,31 @@ function SidebarSearch() {
   }, [isOpen]);
 
   useEffect(() => {
-    if (!team) {
-      setIsLoading(false);
-      setResults(null);
-      setError(null);
-      return;
-    }
-
-    const q = query.trim();
-    if (q.length < 2) {
-      setIsLoading(false);
-      setResults(null);
-      setError(null);
-      return;
-    }
-
-    setIsLoading(true);
-    setError(null);
-
+    if (!team || q.length < SEARCH_MIN_CHARS) return;
     const controller = new AbortController();
     const timeout = setTimeout(async () => {
       try {
-        const res = await fetch(
-          `/api/teams/${team.id}/search?q=${encodeURIComponent(q)}&limit=6`,
-          { signal: controller.signal }
-        );
+        const res = await fetch(`/api/teams/${team.id}/search?q=${encodeURIComponent(q)}&limit=6`, {
+          signal: controller.signal,
+        });
         if (!res.ok) throw new Error(`Search failed (${res.status})`);
         const data: SidebarSearchResults = await res.json();
-        setResults(data);
+        setResponse({ q, results: data, error: null });
       } catch (err) {
-        if (
-          (err instanceof DOMException || err instanceof Error) &&
-          err.name === "AbortError"
-        )
-          return;
+        if ((err instanceof DOMException || err instanceof Error) && err.name === "AbortError") return;
         console.error("Sidebar search error:", err);
-        setError("Search failed");
-        setResults(null);
-      } finally {
-        setIsLoading(false);
+        setResponse({ q, results: null, error: "Search failed" });
       }
-    }, 250);
+    }, SEARCH_DEBOUNCE_MS);
 
     return () => {
       clearTimeout(timeout);
       controller.abort();
     };
-  }, [query, team]);
+  }, [q, team]);
 
   if (isCollapsed) return null;
 
-  const q = query.trim();
   const parts = results?.parts ?? [];
   const partCategories = results?.partCategories ?? [];
   const boxTubes = results?.boxTubes ?? [];
@@ -315,9 +290,6 @@ function SidebarSearch() {
   function closeAndClear() {
     setIsOpen(false);
     setQuery("");
-    setResults(null);
-    setError(null);
-    setIsLoading(false);
   }
 
   function openCategory(categoryId: number) {
@@ -617,6 +589,7 @@ function ProfileMenu({ collapsed }: { collapsed: boolean }) {
 function Sidebar() {
   const tab = useCurrentTab();
   const { isCollapsed, toggleSidebar, isMobile, isDrawerOpen, setDrawerOpen } = useSidebar();
+  const { team } = useDashboardEvents();
   const asideRef = useRef<HTMLElement>(null);
 
   // The phone drawer behaves like a dialog: focus moves in, Escape closes it.
@@ -676,7 +649,7 @@ function Sidebar() {
         </div>
         {!isCollapsed && (
           <div className={styles.sidebarSearchWrapper}>
-            <SidebarSearch />
+            <SidebarSearch key={team?.id ?? "none"} />
           </div>
         )}
         <Suspense fallback={<div className={styles.navFallback} />}>
@@ -688,20 +661,8 @@ function Sidebar() {
   );
 }
 
-const SECTION_TITLES: Record<string, string> = {
-  plates: "Plates",
-  boxtubes: "Box tubes",
-  queue: "Queue",
-  upload: "Upload",
-  drafts: "Drafts",
-  quantities: "Quantities",
-  settings: "Settings",
-  jobs: "Jobs",
-};
-
-/** Phone-only bar: menu button, wordmark, the section you are in. */
+/** Phone-only bar: menu button and wordmark. */
 function MobileTopBar() {
-  const tab = useCurrentTab();
   const { isMobile, isDrawerOpen, setDrawerOpen } = useSidebar();
   if (!isMobile) return null;
   return (
@@ -719,7 +680,6 @@ function MobileTopBar() {
       <Link href="/dashboard/plates" className={styles.brand} aria-label="AutoCAM home">
         <Image loading="eager" src="/index/Document.svg" width={22} height={22} alt="" aria-hidden className={styles.logoicon} />
       </Link>
-      <span className={styles.mobileBarTitle}>{SECTION_TITLES[tab] ?? "AutoCAM"}</span>
     </header>
   );
 }

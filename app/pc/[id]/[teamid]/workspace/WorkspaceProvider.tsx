@@ -56,6 +56,8 @@ export interface Workspace {
   deleteRun: (plateId: number, run: PlateJobRun) => Promise<void>;
   deleteJobsOf: (plateId: number, jobIds: number[]) => Promise<void>;
   returnParts: (plateId: number, counts: PartCount[]) => Promise<void>;
+  /** Save a plate's parts to the server now, without arranging (used by the guided tour). */
+  savePlateParts: (plateId: number, plateParts: PlateParts) => Promise<void>;
   refreshJobs: (plateId: number) => Promise<PlatesJob[]>;
 }
 
@@ -293,24 +295,31 @@ export function WorkspaceProvider({ categoryId, teamId, children }: { categoryId
     [deleteJobsOf, jobs]
   );
 
-  const returnParts = useCallback(
-    async (plateId: number, counts: PartCount[]) => {
+  const savePlateParts = useCallback(
+    async (plateId: number, plateParts: PlateParts) => {
       if (!category) return;
-      const next: PlateParts = { ...latest.current.saved[plateId] };
-      for (const { part_id, quantity } of counts) {
-        const remaining = (next[part_id] ?? 0) - quantity;
-        if (remaining > 0) next[part_id] = remaining;
-        else delete next[part_id];
-      }
-      await api.syncPlateParts(category.id, plateId, next);
+      await api.syncPlateParts(category.id, plateId, plateParts);
       latest.current = {
         ...latest.current,
-        saved: { ...latest.current.saved, [plateId]: next },
-        local: { ...latest.current.local, [plateId]: next },
+        saved: { ...latest.current.saved, [plateId]: plateParts },
+        local: { ...latest.current.local, [plateId]: plateParts },
       };
       await refreshServer();
     },
     [category, refreshServer]
+  );
+
+  const returnParts = useCallback(
+    async (plateId: number, counts: PartCount[]) => {
+      const current = latest.current.saved[plateId] ?? {};
+      const next: PlateParts = Object.fromEntries(
+        Object.entries(current)
+          .map(([id, qty]) => [id, qty - counts.filter((c) => c.part_id === Number(id)).reduce((sum, c) => sum + c.quantity, 0)] as const)
+          .filter(([, qty]) => qty > 0)
+      );
+      await savePlateParts(plateId, next);
+    },
+    [savePlateParts]
   );
 
   const value = useMemo<Workspace>(
@@ -336,9 +345,10 @@ export function WorkspaceProvider({ categoryId, teamId, children }: { categoryId
       deleteRun,
       deleteJobsOf,
       returnParts,
+      savePlateParts,
       refreshJobs,
     }),
-    [teamId, status, error, category, parts, plates, saved, local, jobs, saveStatus, unplaced, isDirty, reload, setPartQuantity, addPlate, updatePlate, deletePlate, arrange, deleteRun, deleteJobsOf, returnParts, refreshJobs]
+    [teamId, status, error, category, parts, plates, saved, local, jobs, saveStatus, unplaced, isDirty, reload, setPartQuantity, addPlate, updatePlate, deletePlate, arrange, deleteRun, deleteJobsOf, returnParts, savePlateParts, refreshJobs]
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

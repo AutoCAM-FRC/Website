@@ -12,7 +12,7 @@ type Field = "width" | "length" | "true_depth";
 const STATUS_TEXT: Record<Exclude<SaveStatus, "idle">, string> = {
   saving: "Saving…",
   saved: "Saved",
-  error: "Couldn’t save. Check the values and try again.",
+  error: "Couldn’t save",
 };
 
 /** One inch input: mono value, unit inside the field. */
@@ -22,14 +22,15 @@ export function InchInput({
   value,
   step,
   onChange,
-  hideLabel,
+  prefix,
 }: {
   id: string;
   label: string;
   value: number;
   step: string;
   onChange: (value: number) => void;
-  hideLabel?: boolean;
+  /** Short visible tag inside the field (W, L, T); the full label stays for assistive tech. */
+  prefix?: string;
 }) {
   // Keep what's typed (even an empty field) until it parses; follow outside changes.
   const [text, setText] = useState(Number.isFinite(value) ? String(value) : "");
@@ -41,10 +42,15 @@ export function InchInput({
   const invalid = text.trim() === "" || !Number.isFinite(Number(text)) || Number(text) < 0;
   return (
     <div className={styles.inchField}>
-      <label htmlFor={id} className={hideLabel ? styles.srOnly : styles.fieldLabel}>
+      <label htmlFor={id} className={prefix ? styles.srOnly : styles.fieldLabel}>
         {label}
       </label>
-      <div className={styles.inchInput}>
+      <div className={styles.inchInput} title={prefix ? label : undefined}>
+        {prefix ? (
+          <span aria-hidden="true" className={styles.inchPrefix}>
+            {prefix}
+          </span>
+        ) : null}
         <input
           id={id}
           className="num"
@@ -86,18 +92,17 @@ export function DimensionsRow({ view }: { view: PlateView }) {
   const set = (field: Field) => (value: number) => ws.updatePlate(plate.id, { [field]: value } as Partial<Plate>);
 
   return (
-    <div className={styles.dimensions} role="group" aria-label="Plate size">
-      <InchInput id={`${baseId}-w`} label="Width" value={plate.width} step="0.5" onChange={set("width")} />
+    <div className={styles.dimensions} role="group" aria-label="Plate size" id="mt-plates">
+      <InchInput id={`${baseId}-w`} label="Width" prefix="W" value={plate.width} step="0.5" onChange={set("width")} />
       <span className={styles.times} aria-hidden="true">
         ×
       </span>
-      <InchInput id={`${baseId}-l`} label="Length" value={plate.length} step="0.5" onChange={set("length")} />
+      <InchInput id={`${baseId}-l`} label="Length" prefix="L" value={plate.length} step="0.5" onChange={set("length")} />
       <span className={styles.times} aria-hidden="true">
         ×
       </span>
-      <InchInput id={`${baseId}-t`} label="Measured thickness" value={plate.true_depth} step="0.001" onChange={set("true_depth")} />
+      <InchInput id={`${baseId}-t`} label="Measured thickness" prefix="T" value={plate.true_depth} step="0.001" onChange={set("true_depth")} />
       <SaveIndicator status={ws.saveStatus[plate.id]} />
-      {view.isDraft ? <p className={styles.dimensionsNote}>Saved with the plate when you first arrange it.</p> : null}
     </div>
   );
 }

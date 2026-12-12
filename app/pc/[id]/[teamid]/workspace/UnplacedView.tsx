@@ -32,7 +32,7 @@ function PlaceOn({ part, views, onPlaced }: { part: Part; views: PlateView[]; on
         {views.map((view) => (
           <option key={view.plate.id} value={view.plate.id} disabled={view.locked}>
             {view.label}
-            {view.locked ? " (job running)" : ""}
+            {view.locked ? " (locked)" : ""}
           </option>
         ))}
         <option value={NEW_PLATE}>New plate</option>
@@ -59,7 +59,7 @@ export function UnplacedView() {
       <header className={styles.detailHeader}>
         <div className={styles.detailTitleRow}>
           <h2 id="unplaced-title" className={styles.detailTitle}>
-            Unplaced parts
+            Unplaced
           </h2>
           <span className={`${styles.blockCount} num`}>{total}</span>
         </div>
@@ -67,29 +67,27 @@ export function UnplacedView() {
       <p className={styles.status} role="status">
         {placed && placedLabel ? (
           <>
-            {placed.text} on {placedLabel}.{" "}
+            {placed.text} →{" "}
             <Link href={workspaceHref(ws, { plate: placed.plateId })} replace scroll={false}>
-              Open {placedLabel}
+              {placedLabel}
             </Link>
           </>
         ) : null}
       </p>
       {ws.parts.length === 0 ? (
         <div className={styles.blockEmpty}>
-          <p>No parts in this material yet.</p>
           <LinkButton href="/dashboard/upload" size="sm">
             Upload parts
           </LinkButton>
         </div>
       ) : waiting.length === 0 ? (
-        <p className={styles.blockEmpty}>Every part is on a plate. Pick a plate on the left to arrange it.</p>
+        <p className={styles.blockEmpty}>All parts placed</p>
       ) : (
         <div className={styles.tableWrap}>
           <table className={styles.table}>
-            <thead>
+            <thead className={styles.srOnlyHead}>
               <tr>
                 <th scope="col">Part</th>
-                <th scope="col" className={styles.hideSm}>Ticket</th>
                 <th scope="col" className={styles.numCol}>
                   To place
                 </th>
@@ -101,7 +99,7 @@ export function UnplacedView() {
             {[...groups].sort(([a], [b]) => a.localeCompare(b)).map(([epic, parts]) => (
               <tbody key={epic}>
                 <tr className={styles.groupRow}>
-                  <th scope="rowgroup" colSpan={4}>
+                  <th scope="rowgroup" colSpan={3}>
                     {epic}
                   </th>
                 </tr>
@@ -109,14 +107,14 @@ export function UnplacedView() {
                   <tr key={part.id}>
                     <th scope="row" className={styles.partCell}>
                       <span className={styles.partName}>{part.name}</span>
+                      {part.ticket ? <span className={styles.partTicket}>{part.ticket}</span> : null}
                     </th>
-                    <td className={`${styles.mutedCell} ${styles.hideSm} num`}>{part.ticket || "–"}</td>
                     <td className={`${styles.numCol} num`}>{ws.unplaced(part.id)}</td>
                     <td className={styles.actionCol}>
                       <PlaceOn
                         part={part}
                         views={views}
-                        onPlaced={(plateId, qty) => setPlaced({ plateId, text: `Placed ${qty} × ${part.name}` })}
+                        onPlaced={(plateId, qty) => setPlaced({ plateId, text: `${qty} × ${part.name}` })}
                       />
                     </td>
                   </tr>

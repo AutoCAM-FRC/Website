@@ -12,6 +12,7 @@ import { MasterList, MasterSelect, type Selection } from "./MasterList";
 import { PlateDetail } from "./PlateDetail";
 import { UnplacedView } from "./UnplacedView";
 import { workspaceHref } from "./links";
+import { useTourBridge } from "./useTourBridge";
 import styles from "./workspace.module.css";
 
 function useSelection(): Selection {
@@ -28,6 +29,7 @@ export function Workspace() {
   const ws = useWorkspace();
   const router = useRouter();
   const selection = useSelection();
+  useTourBridge();
 
   if (ws.status === "loading" && !ws.category) return <PageSkeleton />;
   if (ws.status === "missing") {

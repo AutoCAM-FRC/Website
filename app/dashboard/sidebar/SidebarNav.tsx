@@ -199,7 +199,7 @@ export function SidebarNav({
                 active={pathname === "/dashboard/plates"}
                 inSection={tab === "plates"}
                 items={tree.error && !plateItems ? [] : plateItems}
-                emptyText={tree.error ? "Couldn’t load materials" : "No materials yet"}
+                emptyText={tree.error ? "Couldn’t load" : "None"}
               />
             ) : item.key === "boxtubes" ? (
               <TreeSection
@@ -207,7 +207,7 @@ export function SidebarNav({
                 active={tab === "boxtubes" && !epic}
                 inSection={tab === "boxtubes"}
                 items={tree.error && !epicItems ? [] : epicItems}
-                emptyText={tree.error ? "Couldn’t load subsystems" : "No box tubes yet"}
+                emptyText={tree.error ? "Couldn’t load" : "None"}
               />
             ) : (
               <PlainItem

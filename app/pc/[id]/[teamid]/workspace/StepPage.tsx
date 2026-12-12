@@ -8,10 +8,11 @@ import { EmptyState } from "@/components/ui/ui";
 import { LinkButton } from "@/components/Buttons/Buttons";
 import { useWorkspace } from "./WorkspaceProvider";
 import { usePlateView, type PlateView } from "./usePlateView";
-import { Breadcrumbs, categoryLabel } from "./WorkspaceHeader";
+import { categoryLabel } from "./WorkspaceHeader";
+import { StepLayout } from "@/components/StepLayout/StepLayout";
 import { detectFileType, fetchJob } from "./api";
 import { workspaceHref } from "./links";
-import styles from "./stepPage.module.css";
+import styles from "@/components/StepLayout/stepLayout.module.css";
 
 /** Loads the plate a step page is about, with the shared not-found and error states. */
 export function useStepPlate(plateId: number): { view: PlateView | null; fallback: ReactNode | null } {
@@ -41,7 +42,7 @@ export function useStepPlate(plateId: number): { view: PlateView | null; fallbac
   return { view, fallback: null };
 }
 
-/** Breadcrumb, title, a large preview on the left, settings on the right, actions pinned below. */
+/** A plate step page (Arrangement, CAM) inside the shared step layout. */
 export function StepPage({
   view,
   step,
@@ -60,33 +61,19 @@ export function StepPage({
   const ws = useWorkspace();
   const category = ws.category!;
   return (
-    <div className={styles.page}>
-      <div className={styles.body}>
-        <header className={styles.header}>
-          <Breadcrumbs
-            trail={[
-              { label: "Plates", href: "/dashboard/plates" },
-              { label: categoryLabel(category.material, category.thickness), href: workspaceHref(ws, { view: "unplaced" }) },
-              { label: view.label, href: workspaceHref(ws, { plate: view.plate.id }) },
-              { label: step },
-            ]}
-          />
-          <h1 className={styles.title}>
-            {step} <span className={styles.titleSub}>{view.label}</span>
-          </h1>
-        </header>
-        <div className={styles.grid}>
-          <div className={styles.previewCol}>{preview}</div>
-          <div className={styles.aside}>{aside}</div>
-        </div>
-      </div>
-      <div className={styles.footer}>
-        <div className={styles.footerStatus} aria-live="polite">
-          {footerStatus}
-        </div>
-        <div className={styles.footerActions}>{footer}</div>
-      </div>
-    </div>
+    <StepLayout
+      tourId="mt-arrange"
+      trail={[
+        { label: "Plates", href: "/dashboard/plates" },
+        { label: categoryLabel(category.material, category.thickness), href: workspaceHref(ws, { view: "unplaced" }) },
+        { label: view.label, href: workspaceHref(ws, { plate: view.plate.id }) },
+      ]}
+      title={step}
+      preview={preview}
+      aside={aside}
+      footer={footer}
+      footerStatus={footerStatus}
+    />
   );
 }
 
@@ -118,10 +105,10 @@ export function ArrangementPreview({ jobId, width, length }: { jobId: number | n
   const ratio = width > 0 && length > 0 ? `${width} / ${length}` : "1";
 
   return (
-    <figure className={styles.preview}>
+    <figure className={styles.preview} aria-label={`${width} × ${length} in plate`}>
       <div className={styles.previewFrame} style={{ aspectRatio: ratio }}>
         {jobId == null ? (
-          <p className={styles.previewNote}>No arrangement yet.</p>
+          <p className={styles.previewNote}>No arrangement</p>
         ) : current.loading ? (
           <div className={styles.previewSkeleton} aria-label="Loading preview" role="status" />
         ) : current.error ? (
@@ -129,13 +116,12 @@ export function ArrangementPreview({ jobId, width, length }: { jobId: number | n
             {current.error}
           </p>
         ) : !current.url ? (
-          <p className={styles.previewNote}>No arrangement preview was saved.</p>
+          <p className={styles.previewNote}>No preview</p>
         ) : current.type === "image" ? (
           // eslint-disable-next-line @next/next/no-img-element -- presigned S3 URL, not optimizable
           <img src={current.url} alt="Parts arranged on the plate" className={styles.previewImage} />
         ) : (
           <div className={styles.previewNote}>
-            <p>This preview can’t be shown here.</p>
             <div className={styles.previewLinks}>
               <a href={current.url} target="_blank" rel="noreferrer" className={buttonClass({ size: "sm" })}>
                 <ExternalLink aria-hidden />
@@ -149,12 +135,6 @@ export function ArrangementPreview({ jobId, width, length }: { jobId: number | n
           </div>
         )}
       </div>
-      <figcaption className={styles.previewCaption}>
-        <span className="num">
-          {width} × {length} in
-        </span>{" "}
-        plate
-      </figcaption>
     </figure>
   );
 }

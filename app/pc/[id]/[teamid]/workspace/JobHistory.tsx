@@ -15,16 +15,16 @@ import { machineName, useMachines } from "./useMachines";
 import styles from "./workspace.module.css";
 
 function arrangeState(job: PlatesJob): [StageTone, string] {
-  if (job.status === "pending") return ["running", "Queued"];
+  if (job.status === "pending") return ["running", "Arrange queued"];
   if (job.status === "in progress") return ["running", "Arranging"];
   return arrangeFailed(job) ? ["danger", "Didn’t fit"] : ["neutral", "Arranged"];
 }
 
 function camState(job: PlatesJob | undefined): [StageTone, string] | null {
   if (!job) return null;
-  if (job.status === "pending") return ["running", "Queued"];
-  if (job.status === "in progress") return ["running", "Running"];
-  return jobError(job) ? ["danger", "Failed"] : ["success", "Ready"];
+  if (job.status === "pending") return ["running", "CAM queued"];
+  if (job.status === "in progress") return ["running", "CAM running"];
+  return jobError(job) ? ["danger", "CAM failed"] : ["success", "CAM ready"];
 }
 
 function RunRow({ run, index, plateId }: { run: PlateJobRun; index: number; plateId: number }) {
@@ -65,12 +65,11 @@ function RunRow({ run, index, plateId }: { run: PlateJobRun; index: number; plat
         )}
       </td>
       <td>
-        {cam ? <StatusPill tone={cam[0]} label={cam[1]} /> : <span className={styles.mutedCell}>Not started</span>}
+        {cam ? <StatusPill tone={cam[0]} label={cam[1]} /> : <span className={styles.mutedCell} aria-label="Not started">–</span>}
         {cam && run.cam && jobError(run.cam) ? <span className={styles.historyError}>{jobError(run.cam)}</span> : null}
       </td>
       <td className={`${styles.mutedCell} ${styles.hideSm}`}>
-        {machine ?? "–"}
-        {seconds != null ? <span className="num"> · {formatDuration(seconds)}</span> : null}
+        {[machine, seconds != null ? formatDuration(seconds) : null].filter(Boolean).join(" · ")}
       </td>
       <td className={styles.actionCol}>
         {confirming ? (
@@ -92,8 +91,8 @@ function RunRow({ run, index, plateId }: { run: PlateJobRun; index: number; plat
             variant="ghost"
             size="sm"
             iconOnly
-            aria-label={`Delete attempt ${index + 1}`}
-            title="Delete attempt"
+            aria-label={`Delete job ${index + 1}`}
+            title="Delete job"
             onClick={() => setConfirming(true)}
           >
             <Trash2 aria-hidden />
@@ -108,21 +107,18 @@ function RunRow({ run, index, plateId }: { run: PlateJobRun; index: number; plat
 export function JobHistory({ view }: { view: PlateView }) {
   const ws = useWorkspace();
   const runs = buildPlateJobRuns(ws.jobs[view.plate.id] ?? []);
-  if (view.isDraft) return null;
+  if (view.isDraft || runs.length === 0) return null;
 
   return (
     <section className={styles.block} aria-labelledby="history-title">
       <div className={styles.blockHeader}>
         <h3 id="history-title" className={styles.blockTitle}>
-          Attempts <span className={`${styles.blockCount} num`}>{runs.length}</span>
+          Jobs <span className={`${styles.blockCount} num`}>{runs.length}</span>
         </h3>
       </div>
-      {runs.length === 0 ? (
-        <p className={styles.blockEmpty}>No arrange or CAM jobs yet.</p>
-      ) : (
-        <div className={styles.tableWrap}>
+      <div className={styles.tableWrap}>
           <table className={`${styles.table} ${styles.historyTable}`}>
-            <thead>
+            <thead className={styles.srOnlyHead}>
               <tr>
                 <th scope="col">#</th>
                 <th scope="col">Arrange</th>
@@ -139,8 +135,7 @@ export function JobHistory({ view }: { view: PlateView }) {
               ))}
             </tbody>
           </table>
-        </div>
-      )}
+      </div>
     </section>
   );
 }

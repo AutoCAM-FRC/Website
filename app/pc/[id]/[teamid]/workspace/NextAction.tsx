@@ -5,21 +5,22 @@ import { useRouter } from "next/navigation";
 import { Button, LinkButton, PrimaryButton } from "@/components/Buttons/Buttons";
 import { useWorkspace } from "./WorkspaceProvider";
 import type { PlateView } from "./usePlateView";
-import { camMachineId, formatInches, jobError } from "./model";
+import { camMachineId, jobError } from "./model";
 import { plateStepHref, workspaceHref } from "./links";
 import { machineName, useMachines } from "./useMachines";
 import { CamDownload } from "./CamDownload";
 import styles from "./workspace.module.css";
 
-function ActionRow({ text, detail, children, tone }: { text: ReactNode; detail?: ReactNode; children?: ReactNode; tone?: "danger" | "running" }) {
+function ActionRow({ text, children, tone }: { text?: ReactNode; children?: ReactNode; tone?: "danger" | "running" }) {
   return (
     <div className={`${styles.nextAction} ${tone ? styles[`next_${tone}`] : ""}`}>
       <div className={styles.nextText}>
-        <p className={styles.nextTitle}>
-          {tone === "running" ? <span className={styles.runningDot} aria-hidden="true" /> : null}
-          {text}
-        </p>
-        {detail ? <p className={styles.nextDetail}>{detail}</p> : null}
+        {text ? (
+          <p className={styles.nextTitle} role={tone === "danger" ? "alert" : undefined}>
+            {tone === "running" ? <span className={styles.runningDot} aria-hidden="true" /> : null}
+            {text}
+          </p>
+        ) : null}
       </div>
       {children ? <div className={styles.nextButtons}>{children}</div> : null}
     </div>
@@ -27,7 +28,7 @@ function ActionRow({ text, detail, children, tone }: { text: ReactNode; detail?:
 }
 
 function queueText(position: number | null) {
-  return position ? <>Position <span className="num">{position}</span> in the queue.</> : "Waiting for a runner to pick it up.";
+  return position ? <>Queued · <span className="num">#{position}</span></> : "Queued";
 }
 
 function ArrangeAction({ view }: { view: PlateView }) {
@@ -53,21 +54,14 @@ function ArrangeAction({ view }: { view: PlateView }) {
 
   return (
     <ActionRow
-      text={hadRun ? "Parts changed since the last arrangement" : `${view.partTotal} ${view.partTotal === 1 ? "part is" : "parts are"} ready to arrange`}
-      detail={
+      text={
         error ? (
           <span className={styles.fieldError} role="alert">
             {error}
           </span>
-        ) : (
-          <>
-            Arrange nests them on a{" "}
-            <span className="num">
-              {formatInches(view.plate.width)} × {formatInches(view.plate.length)} in
-            </span>{" "}
-            sheet{view.isDraft ? " and saves this plate" : ""}.
-          </>
-        )
+        ) : hadRun ? (
+          "Parts changed"
+        ) : null
       }
     >
       <PrimaryButton onClick={run} loading={busy}>
@@ -121,16 +115,16 @@ export function NextAction({ view }: { view: PlateView }) {
 
   switch (stage) {
     case "empty":
-      return <ActionRow text="Add parts to this plate" detail="Pick from the unplaced parts below, then arrange." />;
+      return null;
     case "ready":
       return <ArrangeAction view={view} />;
     case "arrange-queued":
-      return <ActionRow tone="running" text="Arrange is queued" detail={queueText(queuePosition)} />;
+      return <ActionRow tone="running" text={queueText(queuePosition)} />;
     case "arranging":
-      return <ActionRow tone="running" text="Arranging parts on the plate…" detail="This usually takes under a minute." />;
+      return <ActionRow tone="running" text="Arranging…" />;
     case "arrange-failed":
       return (
-        <ActionRow tone="danger" text="Some parts didn’t fit" detail={jobError(run?.arrange) ?? "Use a larger plate or fewer parts, then arrange again."}>
+        <ActionRow tone="danger" text={jobError(run?.arrange) ?? "Some parts didn’t fit"}>
           <LinkButton variant="primary" href={plateStepHref(ws, plateId, "arrangement", run?.arrange.id)}>
             Review arrangement
           </LinkButton>
@@ -138,7 +132,7 @@ export function NextAction({ view }: { view: PlateView }) {
       );
     case "arranged":
       return (
-        <ActionRow text="Arrangement ready" detail="Check the layout, then choose a machine and tools.">
+        <ActionRow>
           {viewArrangement}
           <LinkButton variant="primary" href={plateStepHref(ws, plateId, "cam", run?.arrange.id)}>
             Set up CAM
@@ -147,19 +141,19 @@ export function NextAction({ view }: { view: PlateView }) {
       );
     case "cam-queued":
       return (
-        <ActionRow tone="running" text="CAM is queued" detail={queueText(queuePosition)}>
+        <ActionRow tone="running" text={queueText(queuePosition)}>
           {viewArrangement}
         </ActionRow>
       );
     case "cam-running":
       return (
-        <ActionRow tone="running" text={machine ? `Generating toolpaths for ${machine}…` : "Generating toolpaths…"} detail="Fusion is building the setup and NC programs.">
+        <ActionRow tone="running" text={machine ? `CAM running · ${machine}` : "CAM running"}>
           {viewArrangement}
         </ActionRow>
       );
     case "cam-failed":
       return (
-        <ActionRow tone="danger" text="CAM finished with an error" detail={jobError(run?.cam) ?? "Fusion didn’t return details. Run CAM again, or check the Fusion server in team settings."}>
+        <ActionRow tone="danger" text={jobError(run?.cam) ?? "CAM failed"}>
           {viewArrangement}
           {run?.cam ? <RetryCamAction view={view} arrangeId={run.arrange.id} camId={run.cam.id} /> : null}
         </ActionRow>
@@ -168,7 +162,9 @@ export function NextAction({ view }: { view: PlateView }) {
       return run?.cam ? <CamDownload view={view} run={{ arrange: run.arrange, cam: run.cam }} machine={machine} /> : null;
     default:
       return (
-        <ActionRow text="Waiting" detail={<Button onClick={() => void ws.refreshJobs(plateId)}>Refresh</Button>} />
+        <ActionRow>
+          <Button onClick={() => void ws.refreshJobs(plateId)}>Refresh</Button>
+        </ActionRow>
       );
   }
 }

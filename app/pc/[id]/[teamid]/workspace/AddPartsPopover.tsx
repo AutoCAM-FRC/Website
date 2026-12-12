@@ -90,6 +90,7 @@ export function AddPartsPopover({
     <div className={styles.popoverRoot} ref={rootRef}>
       <Button
         ref={triggerRef}
+        aria-label="Add parts"
         variant={primary ? "primary" : "secondary"}
         size="sm"
         aria-expanded={open}
@@ -100,7 +101,7 @@ export function AddPartsPopover({
         onClick={() => (open ? close() : setOpen(true))}
       >
         <Plus aria-hidden />
-        Add parts
+        Add
       </Button>
       <AnimatePresence>
         {open ? (
@@ -119,14 +120,14 @@ export function AddPartsPopover({
               <input
                 ref={searchRef}
                 type="search"
-                placeholder="Filter unplaced parts"
+                placeholder="Filter"
                 aria-label="Filter unplaced parts"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
               />
             </div>
             <div className={styles.popoverList}>
-              {available.length === 0 ? <p className={styles.blockEmpty}>No unplaced parts match “{query}”.</p> : null}
+              {available.length === 0 ? <p className={styles.blockEmpty}>No matches</p> : null}
               {groupByEpic(available).map(([epic, parts]) => (
                 <fieldset key={epic} className={styles.popoverGroup}>
                   <legend>{epic}</legend>
@@ -161,7 +162,7 @@ export function AddPartsPopover({
                 Cancel
               </Button>
               <Button size="sm" variant="primary" disabled={chosenTotal === 0} onClick={addChosen}>
-                {chosenTotal > 0 ? `Add ${chosenTotal} ${chosenTotal === 1 ? "part" : "parts"}` : "Add parts"}
+                {chosenTotal > 0 ? <>Add <span className="num">{chosenTotal}</span></> : "Add"}
               </Button>
             </div>
           </motion.div>

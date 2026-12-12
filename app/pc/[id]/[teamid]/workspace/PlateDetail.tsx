@@ -7,7 +7,6 @@ import { Button, DangerButton } from "@/components/Buttons/Buttons";
 import { EmptyState } from "@/components/ui/ui";
 import { useWorkspace } from "./WorkspaceProvider";
 import { usePlateView } from "./usePlateView";
-import { StatusPill } from "./StatusPill";
 import { DimensionsRow } from "./DimensionsRow";
 import { ProgressStrip } from "./ProgressStrip";
 import { PlatePartsTable } from "./PlatePartsTable";
@@ -37,16 +36,15 @@ function DeletePlate({ plateId, label, isDraft }: { plateId: number; label: stri
 
   if (!confirming) {
     return (
-      <Button variant="ghost" size="sm" onClick={() => setConfirming(true)}>
+      <Button variant="ghost" size="sm" iconOnly aria-label={`Delete ${label}`} title="Delete plate" onClick={() => setConfirming(true)}>
         <Trash2 aria-hidden />
-        Delete plate
       </Button>
     );
   }
   return (
     <div className={styles.inlineConfirm} role="group" aria-label={`Delete ${label}`}>
       <span className={styles.inlineConfirmText}>
-        {isDraft ? `Remove ${label}?` : `Delete ${label} and its jobs? Its parts go back to unplaced.`}
+        {isDraft ? `Remove ${label}?` : `Delete ${label} and its jobs?`}
       </span>
       {error ? (
         <span className={styles.fieldError} role="alert">
@@ -57,7 +55,7 @@ function DeletePlate({ plateId, label, isDraft }: { plateId: number; label: stri
         Cancel
       </Button>
       <DangerButton size="sm" onClick={remove} loading={busy} autoFocus>
-        Delete plate
+        Delete
       </DangerButton>
     </div>
   );
@@ -75,7 +73,6 @@ export function PlateDetail({ plateId }: { plateId: number }) {
           <h2 id="plate-title" className={styles.detailTitle}>
             {view.label}
           </h2>
-          <StatusPill tone={view.isDraft ? "neutral" : view.status.tone} label={view.isDraft ? "Not saved yet" : view.status.label} />
         </div>
         <DeletePlate plateId={plateId} label={view.label} isDraft={view.isDraft} />
       </header>

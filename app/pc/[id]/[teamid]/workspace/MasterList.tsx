@@ -35,16 +35,15 @@ export function MasterList({ selection, onAddPlate }: { selection: Selection; on
         aria-current={unplacedCurrent ? "true" : undefined}
       >
         <Inbox aria-hidden className={styles.masterIcon} />
-        <span className={styles.masterName}>Unplaced parts</span>
+        <span className={styles.masterName} id="mt-parts-label">Unplaced</span>
         <span className={`${styles.masterCount} num`} aria-label={`${unplacedTotal} to place`}>
           {unplacedTotal}
         </span>
       </Link>
 
-      <h2 className={styles.masterHeading} id="master-plates">
+      <h2 className={styles.srOnly} id="master-plates">
         Plates
       </h2>
-      {views.length === 0 ? <p className={styles.masterEmpty}>No plates yet. Add one for each sheet you’ll cut.</p> : null}
       <ul className={styles.masterList} aria-labelledby="master-plates">
         {views.map((view) => {
           const current = selection.kind === "plate" && selection.plateId === view.plate.id;
@@ -59,11 +58,10 @@ export function MasterList({ selection, onAddPlate }: { selection: Selection; on
               >
                 <span className={styles.masterPlateTop}>
                   <span className={styles.masterName}>{view.label}</span>
-                  <StatusPill tone={view.isDraft ? "neutral" : view.status.tone} label={view.isDraft ? "Not saved" : view.status.label} />
+                  {view.isDraft ? null : <StatusPill tone={view.status.tone} label={view.status.label} />}
                 </span>
                 <span className={`${styles.masterMeta} num`}>
-                  {formatInches(view.plate.width)} × {formatInches(view.plate.length)} in · {view.partTotal}{" "}
-                  {view.partTotal === 1 ? "part" : "parts"}
+                  {formatInches(view.plate.width)} × {formatInches(view.plate.length)} in
                 </span>
               </Link>
             </li>
@@ -102,10 +100,10 @@ export function MasterSelect({ selection, onAddPlate }: { selection: Selection; 
           );
         }}
       >
-        <option value="unplaced">Unplaced parts ({unplacedTotal})</option>
+        <option value="unplaced">Unplaced ({unplacedTotal})</option>
         {views.map((view) => (
           <option key={view.plate.id} value={view.plate.id}>
-            {view.label} · {view.isDraft ? "Not saved" : view.status.label}
+            {view.isDraft ? view.label : `${view.label} · ${view.status.label}`}
           </option>
         ))}
       </select>

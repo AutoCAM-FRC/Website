@@ -21,7 +21,7 @@ const BUCKETS: Array<{ key: ProgressBucket; tone: StageTone; label: (n: number) 
 
 function Progress({ row }: { row: CategoryRow }) {
   const chips = BUCKETS.filter((b) => row.progress[b.key] > 0);
-  if (chips.length === 0) return <span className={styles.muted}>No plates yet</span>;
+  if (chips.length === 0) return null;
   return (
     <span className={styles.chips}>
       {chips.map((b) => (
@@ -42,16 +42,16 @@ function OverviewRow({ row, teamId }: { row: CategoryRow; teamId: number }) {
       <td className={`${styles.num} num`} data-label="Thickness">
         {formatInches(row.thickness)} in
       </td>
-      <td className={`${styles.num} num`} data-label="Unique parts">
+      <td className={`${styles.num} num`} data-unit={row.uniqueParts === 1 ? "part" : "parts"}>
         {row.uniqueParts}
       </td>
-      <td className={`${styles.num} num`} data-label="Left to place">
+      <td className={`${styles.num} num`} data-unit="to place">
         {row.leftToPlace}
       </td>
-      <td className={`${styles.num} num`} data-label="Plates">
+      <td className={`${styles.num} num`} data-unit={row.plateCount === 1 ? "plate" : "plates"}>
         {row.plateCount}
       </td>
-      <td className={styles.progress} data-label="Progress">
+      <td className={styles.progress}>
         <Progress row={row} />
       </td>
     </tr>
@@ -72,8 +72,7 @@ export default function Plates() {
           <Button onClick={retry}>Try again</Button>
         </EmptyState>
       ) : rows && rows.length === 0 ? (
-        <EmptyState title="No materials yet">
-          <p className={styles.muted}>Upload parts and approve their drafts; each material and thickness gets a row here.</p>
+        <EmptyState title="No parts yet">
           <LinkButton variant="primary" href="/dashboard/upload">
             Upload parts
           </LinkButton>
@@ -85,11 +84,15 @@ export default function Plates() {
             <thead>
               <tr>
                 <th scope="col">Material</th>
-                <th scope="col" className={styles.num}>Thickness</th>
-                <th scope="col" className={styles.num}>Unique parts</th>
-                <th scope="col" className={styles.num}>Left to place</th>
+                <th scope="col" className={styles.num}>
+                  <span className={styles.srOnly}>Thickness</span>
+                </th>
+                <th scope="col" className={styles.num}>Parts</th>
+                <th scope="col" className={styles.num}>To place</th>
                 <th scope="col" className={styles.num}>Plates</th>
-                <th scope="col">Progress</th>
+                <th scope="col">
+                  <span className={styles.srOnly}>Progress</span>
+                </th>
               </tr>
             </thead>
             <tbody>

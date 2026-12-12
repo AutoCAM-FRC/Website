@@ -139,31 +139,39 @@
     border: 0;
   }
 
-  .material {
-    flex: 1 1 60%;
-    font-size: var(--fs-section);
-  }
-
   .table .num {
     text-align: left;
     font-size: var(--fs-secondary);
   }
 
-  .table .num::before {
-    content: attr(data-label) " ";
+  .table .num[data-unit]::after {
+    content: " " attr(data-unit);
     color: var(--muted);
     font-family: var(--font-ui), system-ui, sans-serif;
     font-size: var(--fs-meta);
   }
 
-  /* Thickness sits beside the name, without a label. */
+  /* Name and thickness share the first line; the counts always start the next. */
+  .material {
+    flex: 1 1 0;
+    min-width: 0;
+    font-size: var(--fs-section);
+  }
+
   .row > :nth-child(2) {
     flex: none;
     font-size: var(--fs-body);
   }
 
-  .row > :nth-child(2)::before {
-    content: none;
+  .row::after {
+    content: "";
+    order: 1;
+    flex-basis: 100%;
+    height: 0;
+  }
+
+  .row > :nth-child(n + 3) {
+    order: 2;
   }
 
   .progress {

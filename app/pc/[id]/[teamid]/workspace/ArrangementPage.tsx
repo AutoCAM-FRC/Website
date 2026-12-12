@@ -9,7 +9,7 @@ import { StepPage, ArrangementPreview, useStepPlate } from "./StepPage";
 import { StatusPill } from "./StatusPill";
 import { arrangeFailed, excessParts, formatInches, jobError, oversizedParts, type PartCount } from "./model";
 import { plateStepHref, workspaceHref } from "./links";
-import styles from "./stepPage.module.css";
+import styles from "@/components/StepLayout/stepLayout.module.css";
 
 function LeftoverTable({ title, counts }: { title: string; counts: PartCount[] }) {
   const { parts } = useWorkspace();
@@ -91,7 +91,7 @@ export function ArrangementPage({ plateId }: { plateId: number }) {
     : job.status !== "completed"
       ? <StatusPill tone="running" label={job.status === "pending" ? "Queued" : "Arranging"} />
       : failed
-        ? <StatusPill tone="danger" label="Some parts didn’t fit" />
+        ? null
         : <StatusPill tone="neutral" label="Arranged" />;
 
   return (
@@ -102,40 +102,25 @@ export function ArrangementPage({ plateId }: { plateId: number }) {
       aside={
         <>
           <div className={styles.section}>
-            <h2 className={styles.sectionTitle}>Plate</h2>
-            <dl className={styles.facts}>
-              <div>
-                <dt>Size</dt>
-                <dd className="num">
-                  {formatInches(plate.width)} × {formatInches(plate.length)} in
-                </dd>
-              </div>
-              <div>
-                <dt>Measured thickness</dt>
-                <dd className="num">{formatInches(plate.true_depth)} in</dd>
-              </div>
-              <div>
-                <dt>Parts</dt>
-                <dd className="num">{view.partTotal}</dd>
-              </div>
-              <div>
-                <dt>Status</dt>
-                <dd>{status ?? "Not arranged"}</dd>
-              </div>
-            </dl>
+            <h2 className={styles.srOnly}>Plate</h2>
+            <p className={`${styles.stockSize} num`}>
+              {formatInches(plate.width)} × {formatInches(plate.length)} × {formatInches(plate.true_depth)} in
+            </p>
+            <p className={styles.sectionText}>
+              <span className="num">{view.partTotal}</span> {view.partTotal === 1 ? "part" : "parts"}
+            </p>
+            {status}
           </div>
           {failed ? (
             <div className={`${styles.section} ${styles.problem}`} role="alert">
-              <h2 className={styles.sectionTitle}>Some parts didn’t fit</h2>
-              <p className={styles.sectionText}>{jobError(job ?? undefined) ?? "Use a larger plate or fewer parts, then arrange again."}</p>
-              <LeftoverTable title="Didn’t fit on the plate" counts={excessParts(job ?? undefined)} />
+              <h2 className={styles.sectionTitle}>{jobError(job ?? undefined) ?? "Some parts didn’t fit"}</h2>
+              <LeftoverTable title="Didn’t fit" counts={excessParts(job ?? undefined)} />
               <LeftoverTable title="Larger than the plate" counts={oversizedParts(job ?? undefined)} />
               {leftovers.length > 0 ? (
                 <Button size="sm" onClick={returnLeftovers} loading={busy === "return"} disabled={returned || busy !== null}>
-                  {returned ? "Moved back to unplaced" : "Move these back to unplaced"}
+                  {returned ? "Moved to unplaced" : "Move to unplaced"}
                 </Button>
               ) : null}
-              <p className={styles.sectionText}>Change the plate size or its parts on the plate page, or arrange again as it is.</p>
             </div>
           ) : null}
           {error ? (
@@ -145,10 +130,9 @@ export function ArrangementPage({ plateId }: { plateId: number }) {
           ) : null}
         </>
       }
-      footerStatus={camStarted ? "CAM has already run on this arrangement." : null}
       footer={
         <>
-          <LinkButton href={backHref}>Back to plate</LinkButton>
+          <LinkButton href={backHref}>Back</LinkButton>
           {failed ? (
             <PrimaryButton onClick={arrangeAgain} loading={busy === "retry"} disabled={busy !== null}>
               Arrange again

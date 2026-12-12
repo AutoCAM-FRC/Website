@@ -10,6 +10,7 @@ import type { PlateView } from "./usePlateView";
 import { fetchJob } from "./api";
 import { formatDuration, machiningSeconds } from "./model";
 import { plateStepHref } from "./links";
+import { notifyTour, reportTourDownload } from "./tour";
 import styles from "./workspace.module.css";
 
 function programCount(job: PlatesJob): number | null {
@@ -48,6 +49,7 @@ export function CamDownload({
       link.download = `${view.label.replace(/\s+/g, "-").toLowerCase()}-cam`;
       link.rel = "noopener noreferrer";
       link.click();
+      await reportTourDownload(view.plate.id);
       setDownloaded(true);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Couldn’t download the CAM bundle.");
@@ -61,7 +63,7 @@ export function CamDownload({
     setError(null);
     try {
       await ws.deleteRun(view.plate.id, run);
-      window.dispatchEvent(new Event("autocam:tutorial-update"));
+      notifyTour();
     } catch (err) {
       console.error("Failed to delete downloaded CAM job:", err);
       setError("Couldn’t delete the jobs. Try again.");
@@ -72,18 +74,14 @@ export function CamDownload({
   return (
     <div className={styles.nextAction}>
       <div className={styles.nextText}>
-        <p className={styles.nextTitle}>CAM files ready to review</p>
-        <p className={styles.nextDetail}>
+        <p className={`${styles.nextDetail} num`}>
           {[
             machine,
-            seconds != null ? `${formatDuration(seconds)} machining` : null,
+            seconds != null ? formatDuration(seconds) : null,
             programs != null ? `${programs} ${programs === 1 ? "program" : "programs"}` : null,
           ]
             .filter(Boolean)
             .join(" · ")}
-        </p>
-        <p className={styles.nextDetail}>
-          Open the Fusion document and simulate the setup. Check stock, fixtures, tools and machine origin before running the NC programs.
         </p>
         {error ? (
           <p className={styles.fieldError} role="alert">
@@ -92,14 +90,12 @@ export function CamDownload({
         ) : null}
         {downloaded ? (
           <div className={styles.inlineConfirm} role="group" aria-label="After download">
-            <span className={styles.inlineConfirmText}>
-              Downloaded. Delete this plate’s CAM and arrange jobs, or keep them so teammates can download again?
-            </span>
+            <span className={styles.inlineConfirmText}>Delete jobs?</span>
             <Button size="sm" onClick={() => setDownloaded(false)} disabled={deleting}>
-              Keep jobs
+              Keep
             </Button>
-            <DangerButton size="sm" onClick={clearJobs} loading={deleting}>
-              Delete jobs
+            <DangerButton size="sm" onClick={clearJobs} loading={deleting} data-tour="delete-cam">
+              Delete
             </DangerButton>
           </div>
         ) : null}

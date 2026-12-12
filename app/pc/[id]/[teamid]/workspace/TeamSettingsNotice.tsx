@@ -99,21 +99,12 @@ export function TeamSettingsNotice({ teamId, material }: { teamId: string; mater
     <div className={styles.notice} role="status">
       <TriangleAlert aria-hidden className={styles.noticeIcon} />
       <div className={styles.noticeBody}>
-        <p className={styles.noticeTitle}>Team settings needed before CAM</p>
         {materialMissing ? (
-          <p className={styles.noticeText}>
-            {settings.isAdmin ? (
-              <>No team material is named <strong>{material}</strong>.</>
-            ) : (
-              <>This material isn’t in team settings. Ask a team admin to add it.</>
-            )}
+          <p className={styles.noticeTitle}>
+            “{material}” isn’t a team material{settings.isAdmin ? "" : " · ask an admin"}
           </p>
         ) : null}
-        {toolsMissing ? (
-          <p className={styles.noticeText}>
-            {settings.isAdmin ? "No tools are set up for this team." : "No tools are set up for this team. Ask a team admin to add them."}
-          </p>
-        ) : null}
+        {toolsMissing ? <p className={styles.noticeTitle}>No tools{settings.isAdmin ? "" : " · ask an admin"}</p> : null}
         {error ? (
           <p className={styles.fieldError} role="alert">
             {error}

@@ -7,6 +7,8 @@ export interface MachineInfo {
   id: number;
   name: string;
   can_run_plates?: boolean;
+  can_run_box_tubes?: boolean;
+  box_tube_default_orientation?: string;
 }
 
 const cache = new Map<string, Promise<MachineInfo[]>>();

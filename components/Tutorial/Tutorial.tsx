@@ -28,12 +28,12 @@ const copy: Array<[string, string]> = [
   ['Welcome to AutoCAM', 'This short tour uses sample robot parts in a practice team, so nothing you do here touches real work. You can skip it at any time.'],
   ['Your machine, material, and tools', 'The Machines, Materials, and Tools tabs hold the preset for this part: a Laguna IQ, AL 6061, and the AluminumIQ tool library.'],
   ['Upload a STEP file', 'Choose “Load tutorial part” to fill this form, then click Upload. This saves a practice copy using the normal upload flow.'],
-  ['Parts are grouped by stock', 'The AL 6061 card groups parts by nominal thickness. Click Next to open its plate workspace.'],
-  ['Choose parts and quantities', 'Available parts shows what is left to assign. One sample part is already on the tutorial plate.'],
-  ['Check the physical stock', 'Width, height, and measured thickness describe the sheet you will load. This plate is a 24 × 48 × 0.125 in sheet.'],
-  ['Review the arrangement', 'Click View arrangement in the highlighted job row to inspect the layout and open its CAM settings.'],
-  ['Choose tools and review CAM', 'The preset machine and all nine tools are selected. Click Start CAM to open the three-program result.'],
-  ['Inspect and download the result', 'Click the CAM result in the highlighted job row. The bundle contains the Fusion document and three verified NC programs. Review and simulate before any cutting.'],
+  ['Parts are grouped by stock', 'Each row is one material and thickness. Click Next to open the AL 6061 workspace.'],
+  ['Choose parts and quantities', 'These are the parts on the tutorial plate. Steppers set quantities; Add brings in parts still to place.'],
+  ['Check the physical stock', 'W, L and T are the width, length and measured thickness of the sheet you will load: 24 × 48 × 0.125 in.'],
+  ['Arrange the plate', 'Click Arrange. The CAM page opens when the layout is ready.'],
+  ['Choose tools and review CAM', 'The preset machine and all nine tools are selected. Click Start CAM.'],
+  ['Inspect and download the result', 'Click Download CAM. The bundle has the Fusion document and three verified NC programs. Review and simulate before any cutting.'],
   ['You are ready to use AutoCAM', 'Finish to remove the practice team. Next, create your own team, or cancel that step if a teammate is inviting you to theirs.'],
 ];
 
@@ -137,12 +137,14 @@ export default function Tutorial() {
       `/dashboard/settings/teams/${practice.team_id}?team=${practice.team_id}`,
       `/dashboard/upload?team=${practice.team_id}`,
       `/dashboard/plates?team=${practice.team_id}`,
-      ...Array<string>(6).fill(workspace),
+      ...Array<string>(6).fill(`${workspace}?plate=${practice.plate_id}`),
     ];
   }, [practice]);
 
   const destination = destinations[step];
-  const onRoute = !destination || path === destination.split('?')[0];
+  const destinationPath = destination?.split('?')[0];
+  // Workspace steps also run on that workspace's arrangement and CAM pages.
+  const onRoute = !destinationPath || path === destinationPath || (step >= 4 && path.startsWith(`${destinationPath}/`));
   const visible = running && onRoute;
 
   // Move to the next screen only when the step itself changes. Leaving the tour's
@@ -167,14 +169,14 @@ export default function Tutorial() {
       '[data-tour="fusion-inputs"]',
       '[data-tour="upload-form"]',
       '[data-tour="main"]',
-      state?.interactive ? '#mt-placement' : '#mt-parts',
+      '#mt-parts',
       '#mt-plates',
       state?.arranged
         ? `[data-tour="arrangement-result"][data-plate-id="${practice.plate_id}"]`
         : `[data-tour="arrange-action"][data-plate-id="${practice.plate_id}"]`,
       '#mt-arrange',
       `[data-tour="cam-result"][data-plate-id="${practice.plate_id}"]`,
-      '#mt-arrange',
+      `[data-tour="cam-result"][data-plate-id="${practice.plate_id}"]`,
     ];
     function measure() {
       const modal = Array.from(document.querySelectorAll('[data-tour-modal="true"]')).at(-1);
@@ -344,19 +346,19 @@ export default function Tutorial() {
   const interactiveCopy: Record<number, [string, string]> | null = state.interactive
     ? {
         0: copy[0],
-        4: ['Drag your part onto the plate', state.placed
-          ? 'Your part is placed. We added the robot gusset and mounting rail automatically. Click Next to check the stock.'
-          : 'Drag your uploaded part from Unassigned onto the empty plate on the right. We’ll add the other two sample parts after you place yours.'],
-        6: ['Arrange the three parts', 'Click Arrange at the bottom of your plate. The layout and CAM settings open when it is ready.'],
+        4: ['Add your part to the plate', state.placed
+          ? 'Your part is on the plate. We added the robot gusset and mounting rail too. Click Next to check the stock.'
+          : 'Click Add, tick your uploaded part, then Add 1. We’ll add the other two sample parts after yours.'],
+        6: ['Arrange the three parts', 'Click Arrange. The CAM page opens when the layout is ready.'],
         7: ['Choose tools and start CAM', state.camReady
           ? 'CAM is complete. Click Next to open your result.'
-          : 'Review the machine and selected tools, then click Start CAM at the bottom of the window. The result opens after a short preparation step.'],
-        8: ['Download your bundle', 'Click the completed CAM result, inspect the layout, then click Download CAM. The bundle includes the Fusion document and three NC programs.'],
+          : 'Review the machine and selected tools, then click Start CAM at the bottom right. The result is ready after a short preparation step.'],
+        8: ['Download your bundle', 'Click Download CAM. The bundle includes the Fusion document and three NC programs.'],
         9: [state.jobsDeleted ? 'You’re ready to use AutoCAM' : 'Delete the practice job', state.jobsDeleted
           ? practice.mode === 'demo'
             ? 'Your practice job is deleted. Finish to keep this workspace and try your own parts.'
             : 'Your practice job is deleted. Finish to create your team, or cancel that screen to join a teammate’s team.'
-          : 'Click Delete CAM job in the After download window. If you closed it, use Delete job beside your completed result. This removes the arrangement and CAM job but keeps the parts and stock.'],
+          : 'After the download, click Delete. If you chose Keep, use the trash icon in Jobs. This removes the arrangement and CAM job but keeps the parts and stock.'],
       }
     : null;
 
@@ -366,12 +368,12 @@ export default function Tutorial() {
     'Open the Machines, Materials, and Tools tabs.',
     uploadComplete ? null : 'Click Load tutorial part, then Upload.',
     null,
-    state.interactive && !state.placed ? 'Drag your uploaded part from Unassigned onto the empty plate.' : null,
+    state.interactive && !state.placed ? 'Click Add, tick your uploaded part, then Add 1.' : null,
     null,
-    'Click Arrange on your plate. The CAM settings open automatically.',
+    'Click Arrange. The CAM page opens automatically.',
     state.camReady ? null : 'Review the selected tools, then click Start CAM at the bottom right.',
-    'Open the completed CAM result, then click Download CAM.',
-    state.jobsDeleted ? null : 'Click Delete CAM job in the After download window.',
+    'Click Download CAM.',
+    state.jobsDeleted ? null : 'Click Delete after the download.',
   ];
   const hint = actionHint[step];
 
@@ -381,7 +383,7 @@ export default function Tutorial() {
     (uploadComplete
       ? 'Your practice part is saved. You don’t need to upload it again.'
       : practice.mode === 'demo' && step === 7
-        ? 'Inspect the preset tools, then close this window and click the completed CAM tile to review the result.'
+        ? 'CAM already ran on this plate with the preset machine and tools. Click Next to open the result.'
         : practice.mode === 'demo' && step === LAST_STEP
           ? 'Finish the tour to keep this workspace and upload your own STEP files.'
           : copy[step][1]);

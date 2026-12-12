@@ -19,10 +19,21 @@ export function PlatePartsTable({ view }: { view: PlateView }) {
   const anyUnplaced = ws.parts.some((part) => ws.unplaced(part.id) > 0);
 
   return (
-    <section className={styles.block} aria-labelledby="plate-parts-title" data-tour="plate-drop" data-plate-id={view.plate.id}>
+    <section
+      className={styles.block}
+      aria-labelledby="plate-parts-title"
+      id="mt-parts"
+      data-tour="plate-drop"
+      data-plate-id={view.plate.id}
+    >
       <div className={styles.blockHeader}>
         <h3 id="plate-parts-title" className={styles.blockTitle}>
-          Parts on this plate <span className={`${styles.blockCount} num`}>{view.partTotal}</span>
+          Parts <span className={`${styles.blockCount} num`}>{view.partTotal}</span>
+          {view.locked ? (
+            <span className={styles.lockIcon} role="img" aria-label="Locked while a job runs" title="Locked while a job runs">
+              <Lock aria-hidden />
+            </span>
+          ) : null}
         </h3>
         <AddPartsPopover
           plateId={plateId}
@@ -31,23 +42,12 @@ export function PlatePartsTable({ view }: { view: PlateView }) {
           disabledReason={view.locked ? "Parts are locked while a job runs" : "Every part is already on a plate"}
         />
       </div>
-      {view.locked ? (
-        <p className={styles.lockNote}>
-          <Lock aria-hidden />
-          Parts are locked while this plate’s job runs.
-        </p>
-      ) : null}
-      {rows.length === 0 ? (
-        <p className={styles.blockEmpty}>
-          {anyUnplaced ? "No parts yet. Use Add parts to choose from the unplaced list." : "No parts on this plate, and nothing is left to place."}
-        </p>
-      ) : (
+      {rows.length === 0 ? null : (
         <div className={styles.tableWrap}>
           <table className={styles.table}>
-            <thead>
+            <thead className={styles.srOnlyHead}>
               <tr>
                 <th scope="col">Part</th>
-                <th scope="col" className={styles.hideSm}>Subsystem</th>
                 <th scope="col" className={styles.numCol}>
                   Quantity
                 </th>
@@ -65,7 +65,6 @@ export function PlatePartsTable({ view }: { view: PlateView }) {
                       <span className={styles.partName}>{part.name}</span>
                       {part.ticket ? <span className={styles.partTicket}>{part.ticket}</span> : null}
                     </th>
-                    <td className={`${styles.mutedCell} ${styles.hideSm}`}>{part.epic}</td>
                     <td className={styles.numCol}>
                       {view.locked ? (
                         <span className="num">{qty}</span>

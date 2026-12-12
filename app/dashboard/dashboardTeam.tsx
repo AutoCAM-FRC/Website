@@ -39,7 +39,8 @@ export function DashboardEventsProvider({
   const [userEmail, setUserEmail] = useState<string | null>(null);
   const [sessionExpiresAt, setSessionExpiresAt] = useState<string | null>(null);
   const [teamsRefreshCount, setTeamsRefreshCount] = useState(0);
-  const [draftCount, setDraftCount] = useState(0);
+  // Count per team, so switching teams never shows the previous team's number.
+  const [draftState, setDraftState] = useState<{ teamId: number | null; count: number }>({ teamId: null, count: 0 });
   const [draftCountRefresh, setDraftCountRefresh] = useState(0);
   const [categoriesVersion, setCategoriesVersion] = useState(0);
 
@@ -74,10 +75,7 @@ export function DashboardEventsProvider({
 
   // Fetch draft count when team changes or when notified
   useEffect(() => {
-    if (!team) {
-      setDraftCount(0);
-      return;
-    }
+    if (!team) return;
 
     const teamId = team.id;
     let mounted = true;
@@ -87,7 +85,7 @@ export function DashboardEventsProvider({
         const res = await fetch(`/api/teams/${teamId}/drafts/count`);
         if (res.ok && mounted) {
           const data = await res.json();
-          setDraftCount(data.count ?? 0);
+          setDraftState({ teamId, count: data.count ?? 0 });
         }
       } catch (err) {
         console.error("Failed to fetch draft count:", err);
@@ -103,6 +101,8 @@ export function DashboardEventsProvider({
       clearInterval(interval);
     };
   }, [team, draftCountRefresh]);
+
+  const draftCount = team && draftState.teamId === team.id ? draftState.count : 0;
 
   const value = useMemo(
     () => ({

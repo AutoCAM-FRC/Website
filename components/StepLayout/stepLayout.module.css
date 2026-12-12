@@ -208,7 +208,8 @@ legend.sectionTitle + * {
 
 .depthRow {
   display: flex;
-  align-items: flex-end;
+  flex-wrap: wrap;
+  align-items: center;
   gap: var(--space-2);
 }
 
@@ -404,4 +405,15 @@ legend.sectionTitle + * {
   .loadingRows {
     animation: none;
   }
+}
+
+.times {
+  color: var(--muted);
+}
+
+.stockSize {
+  margin: 0;
+  color: var(--text-strong);
+  font-size: var(--fs-body);
+  white-space: nowrap;
 }

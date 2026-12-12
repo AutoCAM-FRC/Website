@@ -6,60 +6,12 @@ import { LinkButton, PrimaryButton } from "@/components/Buttons/Buttons";
 import { useWorkspace } from "./WorkspaceProvider";
 import { StepPage, ArrangementPreview, useStepPlate } from "./StepPage";
 import { InchInput, SaveIndicator } from "./DimensionsRow";
-import { useCamSetup, type ToolGroup } from "./useCamSetup";
+import { useCamSetup } from "./useCamSetup";
+import { MachinePicker, ToolPicker } from "@/components/StepLayout/CamPickers";
 import { arrangeFailed, formatInches } from "./model";
 import { startPlateJob } from "./api";
 import { workspaceHref } from "./links";
-import styles from "./stepPage.module.css";
-
-function ToolGroupField({
-  group,
-  selected,
-  onToggle,
-  onToggleAll,
-}: {
-  group: ToolGroup;
-  selected: string[];
-  onToggle: (id: string) => void;
-  onToggleAll: (ids: string[]) => void;
-}) {
-  const ids = group.tools.map((t) => t.id);
-  const count = ids.filter((id) => selected.includes(id)).length;
-  const all = count === ids.length && ids.length > 0;
-  const allId = useId();
-  return (
-    <fieldset className={styles.toolGroup}>
-      <legend className={styles.srOnly}>{group.libraryName}</legend>
-      <div className={styles.toolGroupHead}>
-        <input
-          id={allId}
-          type="checkbox"
-          checked={all}
-          ref={(el) => {
-            if (el) el.indeterminate = count > 0 && !all;
-          }}
-          onChange={() => onToggleAll(ids)}
-        />
-        <label htmlFor={allId} className={styles.toolGroupName}>
-          {group.libraryName}
-        </label>
-        <span className={`${styles.toolGroupCount} num`}>
-          {count}/{ids.length}
-        </span>
-      </div>
-      <ul className={styles.toolList}>
-        {group.tools.map((tool) => (
-          <li key={tool.id}>
-            <label className={styles.check}>
-              <input type="checkbox" checked={selected.includes(tool.id)} onChange={() => onToggle(tool.id)} />
-              <span>{tool.name}</span>
-            </label>
-          </li>
-        ))}
-      </ul>
-    </fieldset>
-  );
-}
+import styles from "@/components/StepLayout/stepLayout.module.css";
 
 /** Start CAM for one arrangement: preview on the left, machine and tools on the right. */
 export function CamPage({ plateId }: { plateId: number }) {
@@ -85,11 +37,11 @@ export function CamPage({ plateId }: { plateId: number }) {
   const backHref = workspaceHref(ws, { plate: plateId });
 
   const blocker = !arrange
-    ? "Arrange this plate before setting up CAM."
+    ? "Arrange this plate first"
     : existingCam
-      ? "CAM has already started for this arrangement. Delete that attempt on the plate page to run it again."
+      ? "CAM already ran on this arrangement"
       : null;
-  const missing = cam.loading ? null : cam.machineId == null ? "Choose a machine." : cam.selected.length === 0 ? "Choose at least one tool." : null;
+  const missing = cam.loading ? null : cam.machineId == null ? "Pick a machine" : cam.selected.length === 0 ? "Pick a tool" : null;
   const canStart = !blocker && !missing && !cam.loading && cam.tools.length > 0;
 
   async function start() {
@@ -132,59 +84,28 @@ export function CamPage({ plateId }: { plateId: number }) {
             </div>
           ) : null}
           <div className={styles.section}>
-            <h2 className={styles.sectionTitle}>Stock</h2>
-            <dl className={styles.facts}>
-              <div>
-                <dt>Plate size</dt>
-                <dd className="num">
-                  {formatInches(plate.width)} × {formatInches(plate.length)} in
-                </dd>
-              </div>
-            </dl>
+            <h2 className={styles.srOnly}>Stock</h2>
             <div className={styles.depthRow}>
-              <InchInput id={depthId} label="Measured thickness" value={plate.true_depth} step="0.001" onChange={(v) => ws.updatePlate(plateId, { true_depth: v })} />
+              <span className={`${styles.stockSize} num`} aria-label={`Plate ${plate.width} by ${plate.length} inches`}>
+                {formatInches(plate.width)} × {formatInches(plate.length)} in
+              </span>
+              <span className={styles.times} aria-hidden="true">
+                ×
+              </span>
+              <InchInput id={depthId} label="Measured thickness" prefix="T" value={plate.true_depth} step="0.001" onChange={(v) => ws.updatePlate(plateId, { true_depth: v })} />
               <SaveIndicator status={ws.saveStatus[plateId]} />
             </div>
           </div>
 
-          <fieldset className={styles.section}>
-            <legend className={styles.sectionTitle}>Machine</legend>
-            {cam.loading ? (
-              <div className={styles.loadingRows} role="status" aria-label="Loading machines" />
-            ) : cam.machines.length === 0 ? (
-              <p className={styles.sectionText}>No plate-capable machines are set up. Add one in team settings.</p>
-            ) : (
-              <div className={styles.radioList}>
-                {cam.machines.map((machine) => (
-                  <label key={machine.id} className={`${styles.radio} ${cam.machineId === machine.id ? styles.radioOn : ""}`}>
-                    <input
-                      type="radio"
-                      name="machine"
-                      value={machine.id}
-                      checked={cam.machineId === machine.id}
-                      onChange={() => cam.selectMachine(machine.id)}
-                    />
-                    <span>{machine.name}</span>
-                  </label>
-                ))}
-              </div>
-            )}
-          </fieldset>
+          <MachinePicker machines={cam.machines} loading={cam.loading} value={cam.machineId} onChange={cam.selectMachine} />
 
-          <div className={styles.section}>
-            <h2 className={styles.sectionTitle}>
-              Tools <span className={`${styles.toolGroupCount} num`}>{cam.selected.length} selected</span>
-            </h2>
-            {cam.loading ? (
-              <div className={styles.loadingRows} role="status" aria-label="Loading tools" />
-            ) : cam.tools.length === 0 ? (
-              <p className={styles.sectionText}>No tools match this machine and material. Add tools in team settings under Fusion inputs.</p>
-            ) : (
-              cam.groups.map((group) => (
-                <ToolGroupField key={group.libraryId} group={group} selected={cam.selected} onToggle={cam.toggleTool} onToggleAll={cam.toggleGroup} />
-              ))
-            )}
-          </div>
+          <ToolPicker
+            loading={cam.loading}
+            groups={cam.groups}
+            selected={cam.selected}
+            onToggle={cam.toggleTool}
+            onToggleAll={cam.toggleGroup}
+          />
           {cam.error || error ? (
             <p className={styles.error} role="alert">
               {error ?? cam.error}
