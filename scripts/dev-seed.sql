@@ -106,6 +106,9 @@ SELECT pl.cat_id, pl.id, pa.id, a.qty FROM (VALUES
 JOIN seed_plate_ids pl ON pl.cat = a.cat AND pl.name = a.plate
 JOIN seed_part_ids pa ON pa.name = a.part AND pa.cat_id = pl.cat_id;
 
+-- parts.quantity is what is left to place.
+UPDATE parts p SET quantity = p.original_quantity - a.q FROM (SELECT part_id, sum(quantity) q FROM parts_to_plates GROUP BY part_id) a WHERE a.part_id = p.id AND p.quantity = p.original_quantity;
+
 -- Jobs. States per plate:
 --  Al .125 Plate 1: arranged + CAM done          Al .125 Plate 2: arranged, CAM running
 --  Al .125 Plate 3: arrange queued                Al .25 Plate 1: arranged, no CAM
