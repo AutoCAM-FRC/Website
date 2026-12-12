@@ -18,6 +18,9 @@ type TabEvents = {
   triggerTeamsRefresh: () => void;
   draftCount: number;
   notifyDraftCountChange: () => void;
+  /** Bumps when part categories or their plates change, so the sidebar tree reloads. */
+  categoriesVersion: number;
+  notifyCategoriesChanged: () => void;
 };
 
 const Ctx = createContext<TabEvents | null>(null);
@@ -38,6 +41,7 @@ export function DashboardEventsProvider({
   const [teamsRefreshCount, setTeamsRefreshCount] = useState(0);
   const [draftCount, setDraftCount] = useState(0);
   const [draftCountRefresh, setDraftCountRefresh] = useState(0);
+  const [categoriesVersion, setCategoriesVersion] = useState(0);
 
   useEffect(() => {
     async function checkEmailVerification() {
@@ -116,8 +120,10 @@ export function DashboardEventsProvider({
       triggerTeamsRefresh: () => setTeamsRefreshCount((c) => c + 1),
       draftCount,
       notifyDraftCountChange: () => setDraftCountRefresh((c) => c + 1),
+      categoriesVersion,
+      notifyCategoriesChanged: () => setCategoriesVersion((c) => c + 1),
     }),
-    [team, teamsLoaded, emailVerified, guest, isLoadingAuth, userId, userEmail, sessionExpiresAt, teamsRefreshCount, draftCount]
+    [team, teamsLoaded, emailVerified, guest, isLoadingAuth, userId, userEmail, sessionExpiresAt, teamsRefreshCount, draftCount, categoriesVersion]
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

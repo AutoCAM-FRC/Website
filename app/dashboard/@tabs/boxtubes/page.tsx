@@ -5,7 +5,9 @@ import { demoFetch } from '@/lib/demo/client';
 
 import styles from "./boxtubes.module.css";
 import { BoxTube, Material } from "@/app/types";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { EpicFilter, epicOf } from "./EpicFilter";
 import { useDashboardEvents } from "@/app/dashboard/dashboardTeam";
 import { DangerButton, LinkButton, PrimaryButton, SecondaryButton } from "@/components/Buttons/Buttons";
 import { Badge, Card, CardGrid, EmptyState, Page } from "@/components/ui/ui";
@@ -133,8 +135,17 @@ function BoxTubeCard({
   );
 }
 
-export default function Boxtubes() {
+export default function BoxtubesPage() {
+  return (
+    <Suspense fallback={<PageSkeleton />}>
+      <Boxtubes />
+    </Suspense>
+  );
+}
+
+function Boxtubes() {
   const { team, teamsLoaded } = useDashboardEvents();
+  const epicParam = useSearchParams().get("epic");
   const [boxtubes, setBoxTubes] = useState<BoxTubeWithStatus[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [machines, setMachines] = useState<CamMachine[]>([]);
@@ -688,8 +699,11 @@ export default function Boxtubes() {
 
   if (isLoading) return <PageSkeleton />;
 
+  const epic = epicParam && boxtubes.some((tube) => epicOf(tube) === epicParam) ? epicParam : null;
+  const visibleTubes = epic ? boxtubes.filter((tube) => epicOf(tube) === epic) : boxtubes;
+
   return (
-    <Page title="Box tubes">
+    <Page title={epic ? `Box tubes · ${epic}` : "Box tubes"}>
       {boxtubes.length === 0 ? (
         <EmptyState title="No box tubes yet">
           <p className={styles.emptyText}>Box tubes you upload appear here, ready for CAM.</p>
@@ -699,8 +713,14 @@ export default function Boxtubes() {
         </EmptyState>
       ) : (
         <>
+          <EpicFilter tubes={boxtubes} current={epic} />
+          {epicParam && !epic ? (
+            <p className={styles.epicEmpty} role="status">
+              No box tubes in “{epicParam}”. Showing all subsystems.
+            </p>
+          ) : null}
           <CardGrid className="page-enter">
-            {boxtubes.map((boxtube) => (
+            {visibleTubes.map((boxtube) => (
               <BoxTubeCard
                 key={boxtube.id}
                 boxtube={boxtube}

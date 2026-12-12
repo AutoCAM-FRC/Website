@@ -10,10 +10,11 @@ import { useRouter } from "next/navigation";
 import { authClient } from "@/lib/auth/client";
 import trpcClient from '@/lib/trpc/client';
 import Image from "next/image";
-import { useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import Link from "next/link";
-import { Check, ChevronsUpDown, LogOut, PanelLeft, Plus, Search, TriangleAlert, UserPlus, UserRound, X } from "lucide-react";
+import { Check, ChevronsUpDown, LogOut, Menu, PanelLeft, Plus, Search, TriangleAlert, UserPlus, UserRound, X } from "lucide-react";
+import { SidebarNav, type NavItem } from "./sidebar/SidebarNav";
 import { GhostButton, PrimaryButton, SecondaryButton } from "@/components/Buttons/Buttons";
 import { useSelectedLayoutSegment, usePathname } from "next/navigation";
 import { inferRouterOutputs } from "@trpc/server";
@@ -481,13 +482,6 @@ function SidebarSearch() {
   );
 }
 
-interface NavItem {
-  key: string;
-  href: string;
-  label: string;
-  icon: string;
-}
-
 const PRIMARY_NAV: NavItem[] = [
   { key: "plates", href: "/dashboard/plates", label: "Plates", icon: "/dashboard/Sidebar/Plates.svg" },
   { key: "boxtubes", href: "/dashboard/boxtubes", label: "Box tubes", icon: "/dashboard/Sidebar/boxtubes.svg" },
@@ -500,27 +494,6 @@ const SECONDARY_NAV: NavItem[] = [
   { key: "quantities", href: "/dashboard/quantities", label: "Quantities", icon: "/dashboard/Sidebar/quantities.svg" },
   { key: "settings", href: "/dashboard/settings/personal", label: "Settings", icon: "/dashboard/Sidebar/settings.svg" },
 ];
-
-function NavLink({ item, active, collapsed, badge }: { item: NavItem; active: boolean; collapsed: boolean; badge?: number }) {
-  const badgeLabel = badge ? `${badge} ${item.label.toLowerCase().replace(/s$/, "")}${badge === 1 ? "" : "s"}` : "";
-  return (
-    <Link
-      href={item.href}
-      className={`${styles.sidebarItem} ${active ? styles.sidebarItemActive : ""}`}
-      aria-current={active ? "page" : undefined}
-      aria-label={collapsed ? (badge ? `${item.label}, ${badgeLabel}` : item.label) : undefined}
-      title={collapsed ? item.label : undefined}
-    >
-      <Image loading="eager" src={item.icon} width={16} height={16} alt="" aria-hidden className={styles.sidebaricon} />
-      {!collapsed && <span className={styles.sidebarLabel}>{item.label}</span>}
-      {badge ? (
-        <span className={collapsed ? styles.draftBadgeCollapsed : styles.draftBadge} aria-label={collapsed ? undefined : badgeLabel}>
-          <span aria-hidden={collapsed || undefined}>{badge}</span>
-        </span>
-      ) : null}
-    </Link>
-  );
-}
 
 function ProfileMenu({ collapsed }: { collapsed: boolean }) {
   const [username, setUsername] = useState("");
@@ -643,62 +616,111 @@ function ProfileMenu({ collapsed }: { collapsed: boolean }) {
 
 function Sidebar() {
   const tab = useCurrentTab();
-  const { isCollapsed, toggleSidebar } = useSidebar();
-  const { draftCount } = useDashboardEvents();
+  const { isCollapsed, toggleSidebar, isMobile, isDrawerOpen, setDrawerOpen } = useSidebar();
+  const asideRef = useRef<HTMLElement>(null);
+
+  // The phone drawer behaves like a dialog: focus moves in, Escape closes it.
+  useEffect(() => {
+    if (!isDrawerOpen) return;
+    const previous = document.activeElement as HTMLElement | null;
+    asideRef.current?.querySelector<HTMLElement>("a[aria-current='page'], a, button")?.focus();
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") setDrawerOpen(false);
+    }
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      previous?.focus?.();
+    };
+  }, [isDrawerOpen, setDrawerOpen]);
+
+  const hiddenDrawer = isMobile && !isDrawerOpen;
 
   return (
-    <aside
-      className={`${styles.sidebar} ${isCollapsed ? styles.sidebarCollapsed : ""}`}
-      aria-label="Sidebar"
-    >
-      <div className={styles.topSidebar}>
-        <button
-          type="button"
-          className={styles.menuToggle}
-          onClick={toggleSidebar}
-          aria-label={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-          aria-expanded={!isCollapsed}
-        >
-          <PanelLeft aria-hidden />
-        </button>
-        {!isCollapsed && (
-          <Link href="/" className={styles.brand} aria-label="AutoCAM home">
-            <Image loading="eager" src="/index/Document.svg" width={28} height={28} alt="" aria-hidden className={styles.logoicon} />
-            <span className={styles.logoText + " secondarytextGradient"}>AutoCAM</span>
-          </Link>
-        )}
-      </div>
-      <div className={styles.teamDropdownWrapper}>
-        <TeamDropdown />
-      </div>
-      {!isCollapsed && (
-        <div className={styles.sidebarSearchWrapper}>
-          <SidebarSearch />
+    <>
+      {isMobile ? (
+        <div
+          className={`${styles.drawerScrim} ${isDrawerOpen ? styles.drawerScrimOpen : ""}`}
+          aria-hidden="true"
+          onClick={() => setDrawerOpen(false)}
+        />
+      ) : null}
+      <aside
+        ref={asideRef}
+        id="app-sidebar"
+        className={`${styles.sidebar} ${isCollapsed ? `${styles.sidebarCollapsed} sidebar-rail` : ""} ${isMobile ? styles.sidebarDrawer : ""} ${isDrawerOpen ? styles.sidebarDrawerOpen : ""}`}
+        aria-label="Sidebar"
+        inert={hiddenDrawer || undefined}
+        role={isDrawerOpen ? "dialog" : undefined}
+        aria-modal={isDrawerOpen || undefined}
+      >
+        <div className={styles.topSidebar}>
+          <button
+            type="button"
+            className={styles.menuToggle}
+            onClick={toggleSidebar}
+            aria-label={isMobile ? "Close menu" : isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+            aria-expanded={isMobile ? undefined : !isCollapsed}
+          >
+            {isMobile ? <X aria-hidden /> : <PanelLeft aria-hidden />}
+          </button>
+          {!isCollapsed && (
+            <Link href="/" className={styles.brand} aria-label="AutoCAM home">
+              <Image loading="eager" src="/index/Document.svg" width={28} height={28} alt="" aria-hidden className={styles.logoicon} />
+              <span className={styles.logoText + " secondarytextGradient"}>AutoCAM</span>
+            </Link>
+          )}
         </div>
-      )}
-      <nav className={styles.sidebarItems} aria-label="Main">
-        <ul className={styles.navList}>
-          {PRIMARY_NAV.map(item => (
-            <li key={item.key}>
-              <NavLink
-                item={item}
-                active={tab === item.key}
-                collapsed={isCollapsed}
-                badge={item.key === "drafts" && draftCount > 0 ? draftCount : undefined}
-              />
-            </li>
-          ))}
-        </ul>
-        <ul className={styles.navList}>
-          {SECONDARY_NAV.map(item => (
-            <li key={item.key}>
-              <NavLink item={item} active={tab === item.key} collapsed={isCollapsed} />
-            </li>
-          ))}
-        </ul>
-      </nav>
-      <ProfileMenu collapsed={isCollapsed} />
-    </aside>
+        <div className={styles.teamDropdownWrapper}>
+          <TeamDropdown />
+        </div>
+        {!isCollapsed && (
+          <div className={styles.sidebarSearchWrapper}>
+            <SidebarSearch />
+          </div>
+        )}
+        <Suspense fallback={<div className={styles.navFallback} />}>
+          <SidebarNav tab={tab} primary={PRIMARY_NAV} secondary={SECONDARY_NAV} />
+        </Suspense>
+        <ProfileMenu collapsed={isCollapsed} />
+      </aside>
+    </>
+  );
+}
+
+const SECTION_TITLES: Record<string, string> = {
+  plates: "Plates",
+  boxtubes: "Box tubes",
+  queue: "Queue",
+  upload: "Upload",
+  drafts: "Drafts",
+  quantities: "Quantities",
+  settings: "Settings",
+  jobs: "Jobs",
+};
+
+/** Phone-only bar: menu button, wordmark, the section you are in. */
+function MobileTopBar() {
+  const tab = useCurrentTab();
+  const { isMobile, isDrawerOpen, setDrawerOpen } = useSidebar();
+  if (!isMobile) return null;
+  return (
+    <header className={styles.mobileBar}>
+      <button
+        type="button"
+        className={styles.menuToggle}
+        aria-label="Open menu"
+        aria-controls="app-sidebar"
+        aria-expanded={isDrawerOpen}
+        onClick={() => setDrawerOpen(true)}
+      >
+        <Menu aria-hidden />
+      </button>
+      <Link href="/dashboard/plates" className={styles.brand} aria-label="AutoCAM home">
+        <Image loading="eager" src="/index/Document.svg" width={22} height={22} alt="" aria-hidden className={styles.logoicon} />
+      </Link>
+      <span className={styles.mobileBarTitle}>{SECTION_TITLES[tab] ?? "AutoCAM"}</span>
+    </header>
   );
 }
 
@@ -708,14 +730,24 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
     <div className={styles.container}>
       <SidebarProvider>
         <DashboardEventsProvider>
-          <div className={styles.mainContent}>
-            <Sidebar />
-            <main className={styles.main} data-tour="main">{children}</main>
-          </div>
+          <ShellFrame>{children}</ShellFrame>
           <EmailVerificationModal />
           <EmailVerificationWarning />
         </DashboardEventsProvider>
       </SidebarProvider>
+    </div>
+  );
+}
+
+function ShellFrame({ children }: { children: React.ReactNode }) {
+  const { isDrawerOpen } = useSidebar();
+  return (
+    <div className={styles.mainContent}>
+      <Sidebar />
+      <main className={styles.main} data-tour="main" inert={isDrawerOpen || undefined}>
+        <MobileTopBar />
+        {children}
+      </main>
     </div>
   );
 }

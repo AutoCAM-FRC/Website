@@ -11,13 +11,17 @@ import {
 } from "react";
 
 interface SidebarContextType {
+  /** Below the compact breakpoint the sidebar is an off-canvas drawer. */
+  isMobile: boolean;
+  isDrawerOpen: boolean;
+  setDrawerOpen: (open: boolean) => void;
   isCollapsed: boolean;
   setIsCollapsed: (value: boolean) => void;
   toggleSidebar: () => void;
 }
 
 const COMPACT_BREAKPOINT_PX = 768;
-const SIDEBAR_EXPANDED_PX = 220;
+const SIDEBAR_EXPANDED_PX = 256;
 const SIDEBAR_COLLAPSED_PX = 60;
 const COMPACT_QUERY = `(max-width: ${COMPACT_BREAKPOINT_PX}px)`;
 
@@ -33,34 +37,35 @@ const getCompactSnapshot = () => window.matchMedia(COMPACT_QUERY).matches;
 const getCompactServerSnapshot = () => false;
 
 export function SidebarProvider({ children }: { children: ReactNode }) {
-  // Narrow screens start collapsed so content is never pushed off screen;
-  // an explicit user choice wins until the window crosses the breakpoint.
-  const isCompact = useSyncExternalStore(
+  // Phones get a drawer over the page; wider screens choose between the full
+  // sidebar and the 60px rail.
+  const isMobile = useSyncExternalStore(
     subscribeToCompact,
     getCompactSnapshot,
     getCompactServerSnapshot
   );
-  const [choice, setChoice] = useState<{ compact: boolean; collapsed: boolean } | null>(null);
-  const isCollapsed = choice && choice.compact === isCompact ? choice.collapsed : isCompact;
+  const [railChoice, setRailChoice] = useState(false);
+  const [drawer, setDrawer] = useState<{ open: boolean; mobile: boolean }>({ open: false, mobile: false });
+  const isCollapsed = !isMobile && railChoice;
+  // The drawer closes itself whenever the window leaves the phone layout.
+  const isDrawerOpen = isMobile && drawer.open && drawer.mobile;
 
   useEffect(() => {
-    document.documentElement.style.setProperty(
-      "--sidebar-width",
-      `${isCollapsed ? SIDEBAR_COLLAPSED_PX : SIDEBAR_EXPANDED_PX}px`
-    );
-  }, [isCollapsed]);
+    const width = isMobile ? 0 : isCollapsed ? SIDEBAR_COLLAPSED_PX : SIDEBAR_EXPANDED_PX;
+    document.documentElement.style.setProperty("--sidebar-width", `${width}px`);
+  }, [isCollapsed, isMobile]);
 
-  const setIsCollapsed = useCallback(
-    (collapsed: boolean) => setChoice({ compact: isCompact, collapsed }),
-    [isCompact]
-  );
-  const toggleSidebar = useCallback(
-    () => setChoice({ compact: isCompact, collapsed: !isCollapsed }),
-    [isCompact, isCollapsed]
-  );
+  const setIsCollapsed = useCallback((collapsed: boolean) => setRailChoice(collapsed), []);
+  const toggleSidebar = useCallback(() => {
+    if (isMobile) setDrawer({ open: false, mobile: true });
+    else setRailChoice((value) => !value);
+  }, [isMobile]);
+  const setDrawerOpen = useCallback((open: boolean) => setDrawer({ open, mobile: true }), []);
 
   return (
-    <SidebarContext.Provider value={{ isCollapsed, setIsCollapsed, toggleSidebar }}>
+    <SidebarContext.Provider
+      value={{ isMobile, isDrawerOpen, setDrawerOpen, isCollapsed, setIsCollapsed, toggleSidebar }}
+    >
       {children}
     </SidebarContext.Provider>
   );

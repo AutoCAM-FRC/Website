@@ -1,146 +1,104 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import Link from "next/link";
-import { PartCategory, Team } from "@/app/types";
 import { useDashboardEvents } from "@/app/dashboard/dashboardTeam";
 import PageSkeleton from "@/components/PageSkeleton/PageSkeleton";
 import { NoTeam } from "@/components/ui/NoTeam";
-import { Badge, Card, CardGrid, EmptyState, Page } from "@/components/ui/ui";
+import { EmptyState, Page } from "@/components/ui/ui";
+import { Button, LinkButton } from "@/components/Buttons/Buttons";
+import { StatusPill } from "@/app/pc/[id]/[teamid]/workspace/StatusPill";
+import { formatInches, type StageTone } from "@/app/pc/[id]/[teamid]/workspace/model";
+import { usePlatesOverview, type CategoryRow, type ProgressBucket } from "./usePlatesOverview";
 import styles from "./plates.module.css";
 
-interface EpicCount {
-  epic: string;
-  count: number;
-}
+const BUCKETS: Array<{ key: ProgressBucket; tone: StageTone; label: (n: number) => string }> = [
+  { key: "ready", tone: "success", label: (n) => `${n} ready` },
+  { key: "running", tone: "running", label: (n) => `${n} running` },
+  { key: "attention", tone: "danger", label: (n) => `${n} failed` },
+  { key: "toCam", tone: "neutral", label: (n) => `${n} to CAM` },
+  { key: "toArrange", tone: "neutral", label: (n) => `${n} to arrange` },
+];
 
-function countPartsByEpic(category: PartCategory): EpicCount[] {
-  const counts = new Map<string, number>();
-  for (const part of category.parts ?? []) {
-    counts.set(part.epic, (counts.get(part.epic) ?? 0) + 1);
-  }
-  return Array.from(counts, ([epic, count]) => ({ epic, count }));
-}
-
-interface PartCatCardProps {
-  partcat: PartCategory;
-  teamid: number;
-}
-
-function PartCatCard({ partcat, teamid }: PartCatCardProps) {
-  const parts = partcat.parts ?? [];
-  const quantity = parts.reduce((sum, { quantity }) => sum + quantity, 0);
+function Progress({ row }: { row: CategoryRow }) {
+  const chips = BUCKETS.filter((b) => row.progress[b.key] > 0);
+  if (chips.length === 0) return <span className={styles.muted}>No plates yet</span>;
   return (
-    <Link href={`/pc/${partcat.id}/${teamid}`} className={styles.cardLink}>
-    <Card interactive>
-      <div className={styles.cardHead}>
-        <h2 className={styles.material}>{partcat.material}</h2>
-        <Badge>
-          <span className="num">{partcat.thickness} in</span>
-        </Badge>
-      </div>
-      <dl className={styles.stats}>
-        <div>
-          <dt>Quantity</dt>
-          <dd className="num">{quantity}</dd>
-        </div>
-        <div>
-          <dt>Unique parts</dt>
-          <dd className="num">{parts.length}</dd>
-        </div>
-      </dl>
-      {parts.length > 0 ? (
-        <ul className={styles.epics} aria-label="Parts by subsystem">
-          <li className={styles.epicsHead} aria-hidden="true">
-            <span>Subsystem</span>
-            <span>Parts</span>
-          </li>
-          {countPartsByEpic(partcat).map(({ epic, count }) => (
-            <li key={epic}>
-              <span>{epic}</span>
-              <span className="num">{count}</span>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className={styles.noParts}>No parts yet</p>
-      )}
-    </Card>
-    </Link>
+    <span className={styles.chips}>
+      {chips.map((b) => (
+        <StatusPill key={b.key} tone={b.tone} label={b.label(row.progress[b.key])} />
+      ))}
+    </span>
   );
 }
 
-async function fetchPartCategories({
-  team,
-}: {
-  team: Team | null;
-}): Promise<PartCategory[] | undefined> {
-  if (team !== null) {
-    const response = await fetch(`/api/teams/${team.id}/pc`, {
-      method: "GET",
-      headers: {
-        "Content-Type": "application/json",
-      },
-    });
-    if (response.ok) {
-      const data = await response.json();
-      for (const cat of data) {
-        const partsResponse = await fetch(`/api/pc/${cat.id}/parts`, {
-          method: "GET",
-          headers: {
-            "Content-Type": "application/json",
-          },
-        });
-        if (partsResponse.ok) {
-          const partsData = await partsResponse.json();
-          cat.parts = partsData;
-        } else {
-          cat.parts = [];
-        }
-      }
-      return data;
-    }
-    return [];
-  }
+function OverviewRow({ row, teamId }: { row: CategoryRow; teamId: number }) {
+  return (
+    <tr className={styles.row}>
+      <th scope="row" className={styles.material}>
+        <Link href={`/pc/${row.id}/${teamId}`} className={styles.rowLink}>
+          {row.material}
+        </Link>
+      </th>
+      <td className={`${styles.num} num`} data-label="Thickness">
+        {formatInches(row.thickness)} in
+      </td>
+      <td className={`${styles.num} num`} data-label="Unique parts">
+        {row.uniqueParts}
+      </td>
+      <td className={`${styles.num} num`} data-label="Left to place">
+        {row.leftToPlace}
+      </td>
+      <td className={`${styles.num} num`} data-label="Plates">
+        {row.plateCount}
+      </td>
+      <td className={styles.progress} data-label="Progress">
+        <Progress row={row} />
+      </td>
+    </tr>
+  );
 }
 
 export default function Plates() {
   const { team, teamsLoaded } = useDashboardEvents();
-  const [partcats, setCategories] = useState<PartCategory[]>([]);
-  const [isLoading, setIsLoading] = useState(false);
-
-  useEffect(() => {
-    let mounted = true;
-    if (!team) {
-      return () => {
-        mounted = false;
-      };
-    }
-    const load = async () => {
-      setIsLoading(true);
-      const categories = await fetchPartCategories({ team });
-      if (mounted && categories) setCategories(categories);
-      if (mounted) setIsLoading(false);
-    };
-    load();
-    return () => {
-      mounted = false;
-    };
-  }, [team]);
+  const { rows, error, retry } = usePlatesOverview(team);
 
   if (!team && teamsLoaded) return <NoTeam />;
-  if (!team || isLoading) return <PageSkeleton />;
+  if (!team || (!rows && !error)) return <PageSkeleton />;
 
   return (
     <Page title="Plates">
-      {partcats.length === 0 ? (
-        <EmptyState title="No categories yet" />
+      {error ? (
+        <EmptyState title={error}>
+          <Button onClick={retry}>Try again</Button>
+        </EmptyState>
+      ) : rows && rows.length === 0 ? (
+        <EmptyState title="No materials yet">
+          <p className={styles.muted}>Upload parts and approve their drafts; each material and thickness gets a row here.</p>
+          <LinkButton variant="primary" href="/dashboard/upload">
+            Upload parts
+          </LinkButton>
+        </EmptyState>
       ) : (
-        <CardGrid className="page-enter">
-          {partcats.map((partcat) => (
-            <PartCatCard key={partcat.id} partcat={partcat} teamid={team.id} />
-          ))}
-        </CardGrid>
+        <div className={styles.tableWrap}>
+          <table className={styles.table}>
+            <caption className={styles.srOnly}>Materials and their plates</caption>
+            <thead>
+              <tr>
+                <th scope="col">Material</th>
+                <th scope="col" className={styles.num}>Thickness</th>
+                <th scope="col" className={styles.num}>Unique parts</th>
+                <th scope="col" className={styles.num}>Left to place</th>
+                <th scope="col" className={styles.num}>Plates</th>
+                <th scope="col">Progress</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows?.map((row) => (
+                <OverviewRow key={row.id} row={row} teamId={team.id} />
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </Page>
   );
