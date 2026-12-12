@@ -785,3 +785,17 @@
     animation: none;
   }
 }
+
+/* Phones: keep the sidebar off-canvas from the first paint, before the
+   client knows it is on a phone, so it never renders open and slides away. */
+@media (max-width: 768px) {
+  .sidebar:not(.sidebarDrawerOpen) {
+    transform: translateX(-100%);
+    visibility: hidden;
+  }
+
+  .main {
+    margin-left: 0;
+    transition: none;
+  }
+}
