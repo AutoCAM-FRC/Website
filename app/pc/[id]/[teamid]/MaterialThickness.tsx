@@ -247,7 +247,7 @@ export default function MaterialThickness({
   const showPlateSection = hasPlates || platesLoading;
 
   return (
-    <main className={styles.page}>
+    <div className={styles.page}>
       <Header
         teamid={teamid}
         material={partcategory?.material}
@@ -333,6 +333,6 @@ export default function MaterialThickness({
           ) : null}
         </div>
       ) : null}
-    </main>
+    </div>
   );
 }
