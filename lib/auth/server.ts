@@ -13,6 +13,8 @@ import { TutorialProgress } from "../db/schema/tutorial";
 import { createKeyDigest } from "./keyDigest";
 import { withVerifiedLanding } from "./verificationUrl";
 import { AUTHENTIK_PROVIDER_ID, authentikConfig, authentikDefaultTeamId } from "./authentik";
+import { syncSsoAvatar } from "../avatar/ssoSync";
+import { deleteUserAvatars } from "../avatar/storage";
 
 const authentik = authentikConfig();
 
@@ -33,12 +35,17 @@ export const auth = betterAuth({
     user: { create: { after: async (created) => {
       await db.insert(TutorialProgress).values({ user_id: created.id }).onConflictDoNothing();
     } } },
-    // Valor SSO users join the configured team the first time they link Authentik.
-    account: { create: { after: async (account) => {
-      const teamId = authentikDefaultTeamId();
-      if (account.providerId !== AUTHENTIK_PROVIDER_ID || teamId === null) return;
-      await db.insert(TeamMembers).values({ team_id: teamId, user_id: account.userId }).onConflictDoNothing();
-    } } },
+    // Valor SSO pictures are refreshed whenever the account's tokens are stored or
+    // renewed, and SSO users join the configured team when they first link Authentik.
+    account: {
+      create: { after: async (account) => {
+        await syncSsoAvatar(account);
+        const teamId = authentikDefaultTeamId();
+        if (account.providerId !== AUTHENTIK_PROVIDER_ID || teamId === null) return;
+        await db.insert(TeamMembers).values({ team_id: teamId, user_id: account.userId }).onConflictDoNothing();
+      } },
+      update: { after: async (account) => { await syncSsoAvatar(account); } },
+    },
   },
   account: {
     // Lets an existing email/password user sign in with Valor SSO using the same email.
@@ -66,7 +73,7 @@ export const auth = betterAuth({
     autoSignInAfterVerification: true,
   },
   user: {
-    deleteUser: { enabled: true },
+    deleteUser: { enabled: true, afterDelete: async (deleted) => { await deleteUserAvatars(deleted.id); } },
     changeEmail: { enabled: true }
   },
   baseURL: process.env.BASE_URL,
