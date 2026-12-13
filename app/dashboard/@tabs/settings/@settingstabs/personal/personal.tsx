@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { MailCheck, MailWarning } from "lucide-react";
 import { Button, DangerButton, PrimaryButton, SecondaryButton } from "@/components/Buttons/Buttons";
 import { SettingsDialog } from "../../SettingsDialog";
+import { ProfilePicture } from "./ProfilePicture";
 import { authClient } from "@/lib/auth/client";
 import { useRouter } from "next/navigation";
 
@@ -161,6 +162,7 @@ export default function PersonalSettingsPage() {
     <div className={ui.stack}>
       <form onSubmit={handleSubmit} className={`${ui.section} ${styles.form}`}>
         <h2 className={ui.sectionTitle}>Profile</h2>
+        <ProfilePicture name={originalUsername} email={originalEmail} />
         <div className={ui.field}>
           <label className={ui.label} htmlFor="settings-name">Name</label>
           <input

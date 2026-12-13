@@ -8,6 +8,10 @@ export const user = pgTable("user", {
   email: text("email").notNull().unique(),
   emailVerified: boolean("email_verified").default(false).notNull(),
   image: text("image"),
+  // Picture from Valor SSO (Authentik), refreshed on each SSO sign-in.
+  ssoImage: text("sso_image"),
+  // S3 key of the picture the user uploaded; wins over ssoImage.
+  avatarKey: text("avatar_key"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at")
     .defaultNow()

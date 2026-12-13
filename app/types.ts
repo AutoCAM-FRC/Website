@@ -76,6 +76,9 @@ export interface Collaborator {
   name: string;
   role: "Owner" | "Admin" | "Member" | "pending";
   email: string;
+  /** Present for members; pending invites have no account yet. */
+  userId?: string;
+  avatarUrl?: string | null;
 }
 
 export interface ApiKey {

@@ -32,3 +32,37 @@
   width: 14px;
   height: 14px;
 }
+
+.pictureRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.pictureBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.pictureMeta {
+  margin: 0;
+  font-size: var(--fs-meta);
+  color: var(--muted);
+}
+
+.pictureLoading {
+  opacity: 0.5;
+}
+
+/* The button opens the picker; the input itself stays out of sight and focus. */
+.fileInput {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

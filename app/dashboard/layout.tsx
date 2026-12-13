@@ -18,6 +18,8 @@ import { GhostButton, PrimaryButton, SecondaryButton } from "@/components/Button
 import { useSelectedLayoutSegment, usePathname } from "next/navigation";
 import { inferRouterOutputs } from "@trpc/server";
 import { AppRouter } from "@/lib/api";
+import { Avatar } from "@/components/Avatar/Avatar";
+import { useMyAvatar } from "@/components/Avatar/useMyAvatar";
 
 type TeamList = inferRouterOutputs<AppRouter>["teams"]["get"];
 
@@ -522,6 +524,7 @@ function NavLink({ item, active, collapsed, badge }: { item: NavItem; active: bo
 }
 
 function ProfileMenu({ collapsed }: { collapsed: boolean }) {
+  const { avatar } = useMyAvatar();
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
   const [open, setOpen] = useState(false);
@@ -627,7 +630,11 @@ function ProfileMenu({ collapsed }: { collapsed: boolean }) {
         aria-label={`Account: ${username || email || "you"}`}
         onClick={() => setOpen(value => !value)}
       >
-        <Image loading="eager" src="/dashboard/UserIcon.svg" width={32} height={32} alt="" aria-hidden id={styles.profileicon} />
+        {avatar ? (
+          <Avatar name={avatar.name || username} email={avatar.email || email} seed={avatar.userId} src={avatar.src} size={28} decorative className={styles.profileAvatar} />
+        ) : (
+          <Image loading="eager" src="/dashboard/UserIcon.svg" width={32} height={32} alt="" aria-hidden id={styles.profileicon} />
+        )}
         {!collapsed && (
           <span id={styles.profileinfo}>
             <span id={styles.username}>{username}</span>

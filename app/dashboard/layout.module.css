@@ -520,6 +520,7 @@
   padding: 0 !important;
 }
 
+.profileAvatar,
 #profileicon {
   flex: none;
   width: 28px;
