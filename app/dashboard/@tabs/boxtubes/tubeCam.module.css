@@ -1,0 +1,71 @@
+/* Box tube CAM page: orientation schematic, material and orientation pickers. */
+.preview {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  min-height: 320px;
+  background: var(--surface-1);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+}
+
+.previewSvg {
+  width: min(100%, 420px);
+  height: auto;
+}
+
+.tube rect {
+  fill: var(--surface-3);
+  stroke: var(--text);
+  stroke-width: 2;
+  transition: all var(--dur-base, 200ms) var(--ease-out);
+}
+
+.tube .tubeInner {
+  fill: var(--surface-1);
+  stroke: var(--border-strong);
+  stroke-width: 1;
+}
+
+.axes line {
+  stroke: var(--muted);
+  stroke-width: 2;
+}
+
+.axes path {
+  fill: var(--muted);
+}
+
+.axes text {
+  fill: var(--muted);
+  font: 500 13px var(--font-mono), ui-monospace, monospace;
+}
+
+.segmented {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-1);
+}
+
+.select {
+  width: 100%;
+  height: var(--control-h);
+  padding: 0 var(--space-3);
+  background: var(--bg);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  color: var(--text-strong);
+  font: 400 var(--fs-body) var(--font-ui), system-ui, sans-serif;
+}
+
+.select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tube rect {
+    transition: none;
+  }
+}

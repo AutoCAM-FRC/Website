@@ -6,7 +6,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-  width: var(--sidebar-width, 220px);
+  width: var(--sidebar-width, 256px);
   height: 100%;
   padding: var(--space-3) var(--space-3) var(--space-3);
   box-sizing: border-box;
@@ -589,7 +589,7 @@
   flex: 1;
   min-width: 0;
   min-height: 100vh;
-  margin-left: var(--sidebar-width, 220px);
+  margin-left: var(--sidebar-width, 256px);
   background: var(--bg);
   transition: margin-left var(--dur-base) var(--ease-out);
 }
@@ -717,11 +717,86 @@
   }
 }
 
+/* ---------- Phone drawer ---------- */
+.navFallback {
+  flex: 1;
+}
+
+.sidebarDrawer {
+  width: min(300px, 86vw);
+  padding-inline: var(--space-3);
+  transform: translateX(-100%);
+  transition: transform var(--dur-base) var(--ease-out), visibility 0s linear var(--dur-base);
+  visibility: hidden;
+}
+
+.sidebarDrawerOpen {
+  transform: none;
+  visibility: visible;
+  box-shadow: 16px 0 48px -16px rgba(0, 0, 0, 0.8);
+  transition: transform var(--dur-base) var(--ease-out), visibility 0s;
+}
+
+.drawerScrim {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  background: rgba(0, 0, 0, 0.6);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--dur-base) var(--ease-out);
+}
+
+.drawerScrimOpen {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.mobileBar {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 48px;
+  padding: 0 var(--space-3) 0 var(--space-2);
+  background: var(--surface-1);
+  border-bottom: 1px solid var(--border);
+}
+
+.mobileBarTitle {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-strong);
+  font-size: var(--fs-section);
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .sidebarDrawer,
+  .sidebarDrawerOpen,
+  .drawerScrim,
   .sidebar,
   .main,
   .verificationWarning {
     transition: none;
     animation: none;
+  }
+}
+
+/* Phones: keep the sidebar off-canvas from the first paint, before the
+   client knows it is on a phone, so it never renders open and slides away. */
+@media (max-width: 768px) {
+  .sidebar:not(.sidebarDrawerOpen) {
+    transform: translateX(-100%);
+    visibility: hidden;
+  }
+
+  .main {
+    margin-left: 0;
+    transition: none;
   }
 }

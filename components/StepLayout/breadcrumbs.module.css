@@ -1,0 +1,47 @@
+/* Breadcrumb trail used above step pages (Plates / material / plate / step). */
+.trail {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--muted);
+  font-size: var(--fs-secondary);
+}
+
+.trail li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.trail a {
+  color: var(--muted);
+  text-decoration: none;
+  border-radius: 4px;
+}
+
+.trail a:hover {
+  color: var(--text-strong);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.trail a:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.trail [aria-current="page"] {
+  color: var(--text);
+}
+
+.sep {
+  width: 12px;
+  height: 12px;
+  color: var(--border-strong);
+}
+

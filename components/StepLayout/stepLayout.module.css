@@ -1,0 +1,419 @@
+/* Arrangement and CAM pages: big preview left, settings right, actions pinned to the bottom. */
+.page {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+.body {
+  flex: 1;
+  width: 100%;
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: var(--space-5) var(--space-6) var(--space-6);
+  box-sizing: border-box;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-bottom: var(--space-5);
+}
+
+.title {
+  margin: 0;
+  color: var(--text-strong);
+  font-size: var(--fs-page);
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.titleSub {
+  margin-left: var(--space-2);
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  gap: var(--space-5);
+  align-items: start;
+}
+
+/* Preview */
+.preview {
+  margin: 0;
+}
+
+.previewFrame {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  max-height: calc(100vh - 260px);
+  min-height: 280px;
+  margin: 0 auto;
+  overflow: hidden;
+  background: var(--surface-1);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+}
+
+.previewImage {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.previewSkeleton {
+  width: 100%;
+  height: 100%;
+  min-height: 280px;
+  background: var(--surface-2);
+  animation: breathe 1.4s var(--ease-out) infinite;
+}
+
+@keyframes breathe {
+  50% {
+    opacity: 0.5;
+  }
+}
+
+.previewNote {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  margin: 0;
+  padding: var(--space-5);
+  color: var(--muted);
+  font-size: var(--fs-secondary);
+  text-align: center;
+}
+
+.previewNote p {
+  margin: 0;
+}
+
+.previewLinks {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.previewCaption {
+  margin-top: var(--space-2);
+  color: var(--muted);
+  font-size: var(--fs-meta);
+}
+
+/* Settings column */
+.aside {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+  margin: 0;
+  padding: var(--space-4);
+  background: var(--surface-1);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+}
+
+.section .section {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.sectionTitle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  color: var(--text-strong);
+  font-size: var(--fs-body);
+  font-weight: 600;
+}
+
+/* <legend> ignores flex on its parent, so give it room. */
+legend.sectionTitle {
+  float: left;
+  margin-bottom: var(--space-3);
+}
+
+legend.sectionTitle + * {
+  clear: both;
+}
+
+.sectionText {
+  margin: 0;
+  color: var(--text);
+  font-size: var(--fs-secondary);
+  line-height: 1.45;
+}
+
+.problem {
+  border-color: rgba(240, 96, 90, 0.45);
+}
+
+.problem > .sectionTitle {
+  color: var(--danger);
+}
+
+.facts {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.facts div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.facts dt {
+  color: var(--muted);
+  font-size: var(--fs-secondary);
+}
+
+.facts dd {
+  margin: 0;
+  color: var(--text-strong);
+  font-size: var(--fs-body);
+}
+
+.depthRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.rows {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--border);
+  color: var(--text);
+  font-size: var(--fs-secondary);
+}
+
+.row:last-child {
+  border-bottom: 0;
+}
+
+/* Machine radio list */
+.radioList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.radio,
+.check {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 36px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  color: var(--text);
+  font-size: var(--fs-body);
+  cursor: pointer;
+  transition: border-color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out);
+}
+
+.radio:hover,
+.check:hover {
+  background: var(--surface-3);
+}
+
+.radioOn {
+  border-color: var(--muted);
+  background: var(--surface-3);
+  color: var(--text-strong);
+}
+
+.radio input,
+.check input,
+.toolGroupHead input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.radio:has(input:focus-visible),
+.check:has(input:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+/* Tools */
+.toolGroup {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.toolGroup + .toolGroup {
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border);
+}
+
+.toolGroupHead {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 32px;
+  padding: 0 var(--space-3);
+}
+
+.toolGroupName {
+  flex: 1;
+  color: var(--text-strong);
+  font-size: var(--fs-secondary);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.toolGroupCount {
+  color: var(--muted);
+  font-size: var(--fs-meta);
+  font-weight: 400;
+}
+
+.toolList {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: var(--space-1) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.toolList .check {
+  min-height: 32px;
+  border-color: transparent;
+  font-size: var(--fs-secondary);
+}
+
+.loadingRows {
+  height: 72px;
+  border-radius: var(--radius-control);
+  background: var(--surface-2);
+  animation: breathe 1.4s var(--ease-out) infinite;
+}
+
+.error {
+  margin: 0;
+  color: var(--danger);
+  font-size: var(--fs-secondary);
+}
+
+/* Sticky action bar */
+.footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-6);
+  background: var(--surface-1);
+  border-top: 1px solid var(--border);
+}
+
+.footerStatus {
+  min-width: 0;
+  color: var(--muted);
+  font-size: var(--fs-secondary);
+}
+
+.footerActions {
+  display: flex;
+  flex: none;
+  margin-left: auto;
+  gap: var(--space-2);
+}
+
+@media (max-width: 1024px) {
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .previewFrame {
+    max-height: 60vh;
+  }
+}
+
+@media (max-width: 768px) {
+  .body {
+    padding: var(--space-4) var(--space-4) var(--space-5);
+  }
+
+  .title {
+    font-size: 20px;
+  }
+
+  .footer {
+    padding: var(--space-3) var(--space-4);
+  }
+
+  .footerStatus:empty {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .previewSkeleton,
+  .loadingRows {
+    animation: none;
+  }
+}
+
+.times {
+  color: var(--muted);
+}
+
+.stockSize {
+  margin: 0;
+  color: var(--text-strong);
+  font-size: var(--fs-body);
+  white-space: nowrap;
+}

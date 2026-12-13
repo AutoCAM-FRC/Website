@@ -1,794 +1,151 @@
 "use client";
+
+import { Suspense, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { Download, Timer } from "lucide-react";
 import { NoTeam } from "@/components/ui/NoTeam";
 import PageSkeleton from "@/components/PageSkeleton/PageSkeleton";
-import { demoFetch } from '@/lib/demo/client';
-
-import styles from "./boxtubes.module.css";
-import { BoxTube, Material } from "@/app/types";
-import { useEffect, useMemo, useRef, useState } from "react";
 import { useDashboardEvents } from "@/app/dashboard/dashboardTeam";
-import { DangerButton, LinkButton, PrimaryButton, SecondaryButton } from "@/components/Buttons/Buttons";
+import { Button, LinkButton } from "@/components/Buttons/Buttons";
 import { Badge, Card, CardGrid, EmptyState, Page } from "@/components/ui/ui";
-import Image from "next/image";
-import { BoxTubeCamModal } from "./BoxTubeCamModal";
-import { tubeJobStatus, hasDownloadableResult, resultError, type TubeJobStatus } from "@/lib/jobResult";
+import { formatDuration } from "@/app/pc/[id]/[teamid]/workspace/model";
+import { EpicFilter, epicOf } from "./EpicFilter";
+import { useBoxTubes } from "./useBoxTubes";
+import { downloadTubeBundle, type BoxTubeWithStatus } from "./boxTubeApi";
+import { tubeCamHref } from "./links";
+import styles from "./boxtubes.module.css";
 
-type BoxTubeStatus = TubeJobStatus;
+function TubeAction({ tube, epic }: { tube: BoxTubeWithStatus; epic: string | null }) {
+  const [downloading, setDownloading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-type BoxTubeWithStatus = Omit<BoxTube, "status"> & BoxTubeStatus;
+  async function download() {
+    if (tube.completedJobId == null) return;
+    setDownloading(true);
+    setError(null);
+    try {
+      await downloadTubeBundle(tube.completedJobId, tube.name);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Couldn’t download the CAM bundle.");
+    } finally {
+      setDownloading(false);
+    }
+  }
 
-type CamToolItem = {
-  id: string;
-  name: string;
-  guid: string;
-  libraryId: number;
-  libraryName: string;
-  default_selected?: boolean;
-  machine_ids?: number[];
-};
-
-type CamMachine = {
-  id: number;
-  name: string;
-  can_run_box_tubes?: boolean;
-  box_tube_default_orientation?: "vertical" | "horizontal";
-};
-
-function formatMachiningTime(seconds: number): string {
-  const totalSeconds = Math.max(0, Math.round(seconds));
-  const hours = Math.floor(totalSeconds / 3600);
-  const minutes = Math.floor((totalSeconds % 3600) / 60);
-  const secs = totalSeconds % 60;
-  if (hours > 0) return `${hours}h ${minutes}m`;
-  if (minutes > 0) return `${minutes}m ${secs}s`;
-  return `${secs}s`;
+  if (tube.status === "completed") {
+    return (
+      <>
+        {error ? (
+          <p className={styles.btError} role="alert">
+            {error}
+          </p>
+        ) : null}
+        <Button onClick={download} loading={downloading} disabled={tube.completedJobId == null}>
+          <Download aria-hidden />
+          Download
+        </Button>
+      </>
+    );
+  }
+  if (tube.status === "in progress") return <Badge accent>CAM running</Badge>;
+  if (tube.queuePosition != null) {
+    return (
+      <Badge>
+        Queued · <span className="num">#{tube.queuePosition}</span>
+      </Badge>
+    );
+  }
+  if (tube.status === "error") {
+    return (
+      <>
+        <p className={styles.btError} role="alert">
+          {tube.error ?? "CAM failed"}
+        </p>
+        <LinkButton href={tubeCamHref(tube.id, epic)}>Run CAM again</LinkButton>
+      </>
+    );
+  }
+  return <LinkButton href={tubeCamHref(tube.id, epic)}>Run CAM</LinkButton>;
 }
 
-const PREFERRED_MATERIAL_PATTERN = /alum/i;
-const DEFAULT_MATERIAL_NAME = "Aluminum";
-const DEFAULT_ORIENTATION = "vertical";
-
-function findPreferredMaterialId(materials: Material[]): number | null {
-  const match = materials.find((material) =>
-    PREFERRED_MATERIAL_PATTERN.test(material.name)
-  );
-  if (match) return match.id;
-  return materials[0]?.id ?? null;
-}
-
-function getPreferredMaterialName(materials: Material[]): string {
-  return (
-    materials.find((material) =>
-      PREFERRED_MATERIAL_PATTERN.test(material.name)
-    )?.name ?? DEFAULT_MATERIAL_NAME
-  );
-}
-
-function getMaterialNameById(
-  materials: Material[],
-  materialId: number | null
-): string | null {
-  if (materialId == null) return null;
-  const material = materials.find((item) => item.id === materialId);
-  return material?.name ?? null;
-}
-
-function BoxTubeCard({
-  boxtube,
-  onRequestCam,
-  requesting,
-  jobError,
-  onShowError,
-  onDownload,
-  downloading,
-}: {
-  boxtube: BoxTubeWithStatus;
-  onRequestCam: (boxtube: BoxTubeWithStatus) => void;
-  requesting: boolean;
-  jobError?: string;
-  onShowError?: () => void;
-  onDownload?: (boxtube: BoxTubeWithStatus) => void;
-  downloading?: boolean;
-}) {
-  const downloadReady = boxtube.completedJobId != null;
-  const pendingWithQueue =
-    boxtube.status === "pending" && boxtube.queuePosition != null;
+function TubeCard({ tube, epic }: { tube: BoxTubeWithStatus; epic: string | null }) {
   return (
     <Card className={styles.btCard}>
       <div className={styles.btHead}>
-        <h2 className={styles.btName} title={boxtube.name}>
-          {boxtube.name}
+        <h2 className={styles.btName} title={tube.name}>
+          {tube.name}
         </h2>
-        <span className={`${styles.btQty} num`}>&times;{boxtube.quantity}</span>
+        <span className={`${styles.btQty} num`} aria-label={`Quantity ${tube.quantity}`}>
+          ×{tube.quantity}
+        </span>
       </div>
-      <p className={styles.btMeta}>{boxtube.epic ?? ""}</p>
-      {boxtube.status === "completed" && boxtube.machiningTimeSeconds != null ? (
-        <p className={styles.btMeta}>
-          Machining time{" "}
-          <span className="num">{formatMachiningTime(boxtube.machiningTimeSeconds)}</span>
+      {epic ? null : <p className={styles.btMeta}>{epicOf(tube)}</p>}
+      {tube.status === "completed" && tube.machiningTimeSeconds != null ? (
+        <p className={`${styles.btMeta} num`} title="Machining time">
+          <Timer aria-hidden className={styles.btIcon} />
+          <span className={styles.srOnly}>Machining time </span>
+          {formatDuration(tube.machiningTimeSeconds)}
         </p>
       ) : null}
       <div className={styles.btActions}>
-        {boxtube.status === "completed" ? (
-          <PrimaryButton
-            disabled={downloading || !downloadReady}
-            onClick={() => onDownload?.(boxtube)}
-          >
-            <Image src="/dashboard/download.svg" alt="" width={16} height={16} />
-            Download
-          </PrimaryButton>
-        ) : boxtube.status === "in progress" ? (
-          <Badge accent>Running CAM</Badge>
-        ) : pendingWithQueue ? (
-          <Badge>In queue &middot; {boxtube.queuePosition}</Badge>
-        ) : jobError ? (
-          <DangerButton onClick={onShowError}>View error</DangerButton>
-        ) : (
-          <SecondaryButton disabled={requesting} onClick={() => onRequestCam(boxtube)}>
-            {requesting ? "Starting\u2026" : "Run CAM"}
-          </SecondaryButton>
-        )}
+        <TubeAction tube={tube} epic={epic} />
       </div>
     </Card>
   );
 }
 
-export default function Boxtubes() {
+function Boxtubes() {
   const { team, teamsLoaded } = useDashboardEvents();
-  const [boxtubes, setBoxTubes] = useState<BoxTubeWithStatus[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [machines, setMachines] = useState<CamMachine[]>([]);
-  const [tools, setTools] = useState<
-    Array<{
-      id: number;
-      name: string;
-      machine_ids?: number[];
-      material_ids?: number[];
-      default_selected?: boolean;
-    }>
-  >([]);
-  const [requestingJob, setRequestingJob] = useState<Record<number, boolean>>(
-    {}
-  );
-  const [jobErrors, setJobErrors] = useState<Record<number, string>>({});
-  const [activeError, setActiveError] = useState<{
-    message: string;
-    boxTubeName?: string;
-    boxTubeId?: number;
-  } | null>(null);
-  const [downloading, setDownloading] = useState<Record<number, boolean>>({});
-  const [camModalOpen, setCamModalOpen] = useState(false);
-  const [camModalTube, setCamModalTube] = useState<BoxTubeWithStatus | null>(
-    null
-  );
-  const [camModalError, setCamModalError] = useState<string | null>(null);
-  const [camModalLoading, setCamModalLoading] = useState(false);
-  const [camSubmitting, setCamSubmitting] = useState(false);
-  const [camSelectedMachineId, setCamSelectedMachineId] = useState<
-    number | null
-  >(null);
-  const [camSelectedToolIds, setCamSelectedToolIds] = useState<string[]>([]);
-  const [camToolItems, setCamToolItems] = useState<CamToolItem[]>([]);
-  const [camOrientation, setCamOrientation] = useState(DEFAULT_ORIENTATION);
-  const [materials, setMaterials] = useState<Material[]>([]);
-  const [camMaterialId, setCamMaterialId] = useState<number | null>(null);
-  const [camMaterialOverride, setCamMaterialOverride] = useState(false);
-  const boxtubesRef = useRef<BoxTubeWithStatus[]>([]);
-  const eligibleMachines = useMemo(
-    () => machines.filter((machine) => machine.can_run_box_tubes),
-    [machines]
-  );
-  const activeMaterialId = useMemo(() => {
+  const epicParam = useSearchParams().get("epic");
+  const { tubes, error, retry } = useBoxTubes(team?.id ?? null);
+
+  if (!team && teamsLoaded) return <NoTeam />;
+  if (!team || (!tubes && !error)) return <PageSkeleton />;
+
+  if (error || !tubes) {
     return (
-      camMaterialId ??
-      team?.box_tube_material_id ??
-      findPreferredMaterialId(materials)
-    );
-  }, [camMaterialId, materials, team]);
-  const eligibleMaterialToolIds = useMemo(() => {
-    if (activeMaterialId == null) return null;
-    const matched = tools
-      .filter((tool) =>
-        (tool.material_ids ?? []).some((id) => id === activeMaterialId)
-      )
-      .map((tool) => tool.id);
-    return matched.length > 0 ? new Set(matched) : null;
-  }, [activeMaterialId, tools]);
-  const availableCamTools = useMemo(() => {
-    const machineFiltered =
-      camSelectedMachineId == null
-        ? camToolItems
-        : camToolItems.filter((tool) => {
-            const machineIds = tool.machine_ids ?? [];
-            if (machineIds.length === 0) return true;
-            return machineIds.includes(camSelectedMachineId);
-          });
-    if (!eligibleMaterialToolIds) return machineFiltered;
-    return machineFiltered.filter((tool) =>
-      eligibleMaterialToolIds.has(tool.libraryId)
-    );
-  }, [camSelectedMachineId, camToolItems, eligibleMaterialToolIds]);
-  const camModalBusy = camModalLoading || camSubmitting;
-
-  useEffect(() => {
-    let mounted = true;
-    const loadBoxTubes = async () => {
-      if (team === null || team === undefined) {
-        setBoxTubes([]);
-        setIsLoading(false);
-        return;
-      }
-      setIsLoading(true);
-      const response = await demoFetch(`/api/teams/${team.id}/boxTubes`, {
-        method: "GET",
-        cache: "no-store",
-        headers: {
-          "Content-Type": "application/json",
-          "Cache-Control": "no-cache",
-        },
-      });
-      if (response.ok) {
-        const data = await response.json();
-        if (mounted) {
-          const statusedData = (
-            await Promise.all(
-              data.map(async (bt: BoxTube) => {
-                const meta = await fetchJobMeta(bt.id);
-                return { ...bt, ...meta };
-              })
-            )
-          ).filter(Boolean) as BoxTubeWithStatus[];
-          setBoxTubes(statusedData);
-        }
-      }
-      if (mounted) {
-        setIsLoading(false);
-      }
-    };
-    loadBoxTubes();
-    return () => {
-      mounted = false;
-    };
-  }, [team]);
-
-  useEffect(() => {
-    const loadMachinesAndTools = async () => {
-      if (!team) return;
-      try {
-        const [mRes, tRes, materialsRes] = await Promise.all([
-          demoFetch(`/api/teams/${team.id}/machines`),
-          demoFetch(`/api/teams/${team.id}/tools`),
-          demoFetch(`/api/teams/${team.id}/materials`),
-        ]);
-        if (mRes.ok) {
-          const machineData = (await mRes.json()) as CamMachine[];
-          setMachines(
-            machineData.map((machine) => ({
-              ...machine,
-              can_run_box_tubes: Boolean(machine.can_run_box_tubes),
-              box_tube_default_orientation:
-                machine.box_tube_default_orientation === "horizontal"
-                  ? "horizontal"
-                  : DEFAULT_ORIENTATION,
-            }))
-          );
-        }
-        if (tRes.ok) {
-          setTools(
-            (await tRes.json()) as Array<{
-              id: number;
-              name: string;
-              machine_ids?: number[];
-              default_selected?: boolean;
-            }>
-          );
-        }
-        if (materialsRes.ok) {
-          setMaterials((await materialsRes.json()) as Material[]);
-        } else {
-          setMaterials([]);
-        }
-      } catch (err) {
-        console.error("Failed to load machines/tools", err);
-        setMaterials([]);
-      }
-    };
-    loadMachinesAndTools();
-  }, [team]);
-
-  useEffect(() => {
-    if (!camModalOpen || !team) return;
-    let mounted = true;
-    setCamModalLoading(true);
-    setCamModalError(null);
-    async function loadToolItems() {
-      try {
-        const libraryTools = await Promise.all(
-          tools.map(async (toolLibrary) => {
-            try {
-              const libraryRes = await demoFetch(
-                `/api/tools/${toolLibrary.id}/library`
-              );
-              if (!libraryRes.ok) {
-                console.error(
-                  "Failed to load tool library",
-                  toolLibrary.id,
-                  await libraryRes.text()
-                );
-                return [];
-              }
-              const libraryData = (await libraryRes.json()) as {
-                data?: Array<{
-                  guid?: string;
-                  description?: string;
-                  default_selected?: boolean;
-                }>;
-              };
-              if (!Array.isArray(libraryData.data)) return [];
-              return libraryData.data.map((toolItem, index) => {
-                const guid = toolItem.guid ?? `tool-${index + 1}`;
-                const name = toolItem.description || `Tool ${index + 1}`;
-                return {
-                  id: `${toolLibrary.id}:${guid}`,
-                  name,
-                  guid,
-                  libraryId: toolLibrary.id,
-                  libraryName: toolLibrary.name,
-                  default_selected: Boolean(toolItem.default_selected),
-                  machine_ids: toolLibrary.machine_ids,
-                } as CamToolItem;
-              });
-            } catch (err) {
-              console.error(
-                "Error loading tool library",
-                toolLibrary.id,
-                err
-              );
-              return [];
-            }
-          })
-        );
-        if (!mounted) return;
-        setCamToolItems(libraryTools.flat());
-      } catch (err) {
-        console.error("Failed to load tool libraries", err);
-        if (!mounted) return;
-        setCamModalError("Failed to load tool libraries.");
-        setCamToolItems([]);
-      } finally {
-        if (mounted) {
-          setCamModalLoading(false);
-        }
-      }
-    }
-    loadToolItems();
-    return () => {
-      mounted = false;
-    };
-  }, [camModalOpen, team, tools]);
-
-  useEffect(() => {
-    if (!camModalOpen) return;
-    setCamSelectedMachineId((prev) => {
-      if (prev != null && eligibleMachines.some((m) => m.id === prev))
-        return prev;
-      return eligibleMachines[0]?.id ?? null;
-    });
-  }, [camModalOpen, eligibleMachines]);
-
-  useEffect(() => {
-    if (!camModalOpen) return;
-    if (camSelectedMachineId == null) {
-      setCamOrientation(DEFAULT_ORIENTATION);
-      return;
-    }
-    const machine = machines.find((m) => m.id === camSelectedMachineId);
-    const defaultOrientation =
-      machine?.box_tube_default_orientation === "horizontal"
-        ? "horizontal"
-        : DEFAULT_ORIENTATION;
-    setCamOrientation(defaultOrientation);
-  }, [camModalOpen, camSelectedMachineId, machines]);
-
-  useEffect(() => {
-    if (!camModalOpen) return;
-    const preferredId =
-      team?.box_tube_material_id ?? findPreferredMaterialId(materials);
-    setCamMaterialId(preferredId ?? null);
-    setCamMaterialOverride(false);
-  }, [camModalOpen, materials, team]);
-
-  useEffect(() => {
-    if (!camModalOpen) return;
-    setCamSelectedToolIds((prev) => {
-      const valid = prev.filter((id) =>
-        availableCamTools.some((tool) => tool.id === id)
-      );
-      if (valid.length > 0) return valid;
-      const defaults = availableCamTools
-        .filter((tool) => tool.default_selected)
-        .map((tool) => tool.id);
-      if (defaults.length > 0) return defaults;
-      if (availableCamTools.length > 0)
-        return availableCamTools.map((tool) => tool.id);
-      return [];
-    });
-  }, [camModalOpen, availableCamTools]);
-
-  useEffect(() => {
-    boxtubesRef.current = boxtubes;
-  }, [boxtubes]);
-
-  useEffect(() => {
-    if (!team) return;
-    let cancelled = false;
-
-    const refreshJobStatuses = async () => {
-      const current = boxtubesRef.current;
-      if (current.length === 0) return;
-      const updates = await Promise.all(
-        current.map(async (bt) => ({
-          id: bt.id,
-          meta: await fetchJobMeta(bt.id),
-        }))
-      );
-      if (cancelled) return;
-      setBoxTubes((prev) =>
-        prev.map((bt) => {
-          const next = updates.find((u) => u.id === bt.id);
-          return next ? { ...bt, ...next.meta } : bt;
-        })
-      );
-    };
-
-    refreshJobStatuses();
-    const interval = setInterval(() => {
-      refreshJobStatuses().catch(() => {});
-    }, 5000);
-
-    return () => {
-      cancelled = true;
-      clearInterval(interval);
-    };
-  }, [team]);
-
-  async function fetchJobMeta(boxTubeId: number): Promise<BoxTubeStatus> {
-    try {
-      const response = await demoFetch(`/api/boxTubes/${boxTubeId}/jobs`, {
-        method: "GET",
-        cache: "no-store",
-        headers: {
-          "Content-Type": "application/json",
-          "Cache-Control": "no-cache",
-        },
-      });
-      if (!response.ok)
-        return {
-          status: "pending",
-          completedJobId: null,
-          queuePosition: null,
-          machiningTimeSeconds: null,
-        };
-      const jobs: Array<{
-        status?: string;
-        id?: number;
-        queue_position?: number;
-        response?: unknown;
-      }> = await response.json();
-      if (!Array.isArray(jobs) || jobs.length === 0)
-        return {
-          status: "pending",
-          completedJobId: null,
-          queuePosition: null,
-          machiningTimeSeconds: null,
-        };
-      return tubeJobStatus(jobs);
-    } catch (err) {
-      console.error("Failed to fetch jobs for box tube", boxTubeId, err);
-      return {
-        status: "pending",
-        completedJobId: null,
-        queuePosition: null,
-        machiningTimeSeconds: null,
-      };
-    }
-  }
-
-  function openCamModal(boxtube: BoxTubeWithStatus) {
-    setJobErrors((prev) => {
-      const next = { ...prev };
-      delete next[boxtube.id];
-      return next;
-    });
-    setCamModalTube(boxtube);
-    setCamOrientation(DEFAULT_ORIENTATION);
-    setCamModalError(null);
-    setCamModalOpen(true);
-  }
-
-  function closeCamModal() {
-    setCamModalOpen(false);
-    setCamModalTube(null);
-    setCamModalError(null);
-    setCamModalLoading(false);
-    setCamSubmitting(false);
-    setCamSelectedToolIds([]);
-    setCamToolItems([]);
-    setCamMaterialOverride(false);
-    setCamMaterialId(null);
-  }
-
-  function handleToggleMaterialOverride() {
-    setCamMaterialOverride((prev) => {
-      const next = !prev;
-      if (!next) {
-        setCamMaterialId(
-          team?.box_tube_material_id ?? findPreferredMaterialId(materials)
-        );
-      }
-      return next;
-    });
-  }
-
-  function handleSelectMaterial(materialId: number) {
-    setCamMaterialId(materialId);
-  }
-
-  function toggleCamTool(toolId: string) {
-    setCamSelectedToolIds((prev) =>
-      prev.includes(toolId)
-        ? prev.filter((id) => id !== toolId)
-        : [...prev, toolId]
+      <Page title="Box tubes">
+        <EmptyState title={error ?? "Couldn’t load box tubes."}>
+          <Button onClick={retry}>Try again</Button>
+        </EmptyState>
+      </Page>
     );
   }
 
-  function toggleCamToolLibrary(toolIds: string[]) {
-    if (toolIds.length === 0) return;
-    setCamSelectedToolIds((prev) => {
-      const allSelected = toolIds.every((id) => prev.includes(id));
-      if (allSelected) {
-        return prev.filter((id) => !toolIds.includes(id));
-      }
-      const next = new Set(prev);
-      for (const id of toolIds) next.add(id);
-      return Array.from(next);
-    });
-  }
-
-  async function submitCamJob() {
-    if (!team || !camModalTube) return;
-    setCamModalError(null);
-    if (camSelectedMachineId == null) {
-      setCamModalError("Select a machine to continue.");
-      return;
-    }
-    if (availableCamTools.length === 0) {
-      setCamModalError(
-        "No tools match this machine. Update your Tool Library in Settings → Fusion Inputs."
-      );
-      return;
-    }
-    const selectedTools = camSelectedToolIds.filter((id) =>
-      availableCamTools.some((tool) => tool.id === id)
-    );
-    const selectedToolItems = availableCamTools.filter((tool) =>
-      selectedTools.includes(tool.id)
-    );
-    if (selectedToolItems.length === 0) {
-      setCamModalError("Select at least one tool to continue.");
-      return;
-    }
-    const toolLibraryIds = Array.from(
-      new Set(selectedToolItems.map((tool) => tool.libraryId))
-    );
-    const toolItems = selectedToolItems.map((tool) => ({
-      tool_id: tool.libraryId,
-      tool_guid: tool.guid,
-    }));
-    setCamSubmitting(true);
-    setRequestingJob((prev) => ({ ...prev, [camModalTube.id]: true }));
-    try {
-      const materialIdToSend = activeMaterialId ?? null;
-      const payload: Record<string, unknown> = {
-        machine_id: camSelectedMachineId,
-        tool_ids: toolLibraryIds,
-        tool_items: toolItems,
-        orientation: camOrientation,
-      };
-
-      if (materialIdToSend != null) {
-        payload.material_id = materialIdToSend;
-      }
-
-      const res = await demoFetch(`/api/boxTubes/${camModalTube.id}/jobs`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-      if (!res.ok) {
-        const message = await res.text();
-        setCamModalError(message || "Failed to request CAM job.");
-        setJobErrors((prev) => ({
-          ...prev,
-          [camModalTube.id]: message || "Failed to request CAM job.",
-        }));
-        return;
-      }
-      const nextStatus = await fetchJobMeta(camModalTube.id);
-      setBoxTubes((prev) =>
-        prev.map((bt) =>
-          bt.id === camModalTube.id ? { ...bt, ...nextStatus } : bt
-        )
-      );
-      closeCamModal();
-    } catch (err) {
-      console.error("Failed to request CAM job:", err);
-      setCamModalError("Failed to request CAM job.");
-      setJobErrors((prev) => ({
-        ...prev,
-        [camModalTube.id]: "Failed to request CAM job.",
-      }));
-    } finally {
-      setCamSubmitting(false);
-      setRequestingJob((prev) => {
-        const next = { ...prev };
-        delete next[camModalTube.id];
-        return next;
-      });
-    }
-  }
-
-  async function downloadBoxTube(bt: BoxTubeWithStatus) {
-    const { id: boxTubeId, name, completedJobId } = bt;
-    setActiveError(null);
-    setDownloading((prev) => ({ ...prev, [boxTubeId]: true }));
-    try {
-      if (!completedJobId) {
-        throw new Error(
-          "No CAM bundle available yet. Please try again once the job completes."
-        );
-      }
-      const res = await demoFetch(`/api/jobs/${completedJobId}`);
-      if (!res.ok) {
-        const message = await res.text();
-        throw new Error(message || "Failed to fetch CAM bundle.");
-      }
-      const data = await res.json();
-      if (!hasDownloadableResult(data)) throw new Error(resultError(data.response) ?? "This job has no verified CAM bundle. Generate CAM again.");
-      const url = typeof data?.file === "string" ? data.file : null;
-      if (!url) {
-        throw new Error("No CAM bundle available for this job.");
-      }
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = `${name ?? "boxtube"}-cam`;
-      link.target = "_blank";
-      link.rel = "noopener noreferrer";
-      link.click();
-    } catch (err) {
-      const message =
-        err instanceof Error
-          ? err.message
-          : "Failed to download CAM file for this box tube.";
-      setActiveError({ message, boxTubeName: name });
-    } finally {
-      setDownloading((prev) => {
-        const next = { ...prev };
-        delete next[boxTubeId];
-        return next;
-      });
-    }
-  }
-
-  // Show no team card if user has no team
-  if (!team && teamsLoaded) {
-    return <NoTeam />;
-  }
-  if (!team) return <PageSkeleton />;
-
-  if (isLoading) return <PageSkeleton />;
+  const epic = epicParam && tubes.some((tube) => epicOf(tube) === epicParam) ? epicParam : null;
+  const visible = epic ? tubes.filter((tube) => epicOf(tube) === epic) : tubes;
 
   return (
-    <Page title="Box tubes">
-      {boxtubes.length === 0 ? (
+    <Page title={epic ? `Box tubes · ${epic}` : "Box tubes"}>
+      {tubes.length === 0 ? (
         <EmptyState title="No box tubes yet">
-          <p className={styles.emptyText}>Box tubes you upload appear here, ready for CAM.</p>
           <LinkButton variant="primary" href="/dashboard/upload?type=box_tube">
             Upload a box tube
           </LinkButton>
         </EmptyState>
       ) : (
         <>
+          <EpicFilter tubes={tubes} current={epic} />
+          {epicParam && !epic ? (
+            <p className={styles.epicEmpty} role="status">
+              No “{epicParam}” box tubes
+            </p>
+          ) : null}
           <CardGrid className="page-enter">
-            {boxtubes.map((boxtube) => (
-              <BoxTubeCard
-                key={boxtube.id}
-                boxtube={boxtube}
-                onRequestCam={openCamModal}
-                requesting={Boolean(requestingJob[boxtube.id])}
-                jobError={boxtube.error ?? jobErrors[boxtube.id]}
-                onShowError={
-                  (boxtube.error ?? jobErrors[boxtube.id])
-                    ? () =>
-                        setActiveError({
-                          message: boxtube.error ?? jobErrors[boxtube.id],
-                          boxTubeId: boxtube.id,
-                          boxTubeName: boxtube.name,
-                        })
-                    : undefined
-                }
-                onDownload={downloadBoxTube}
-                downloading={Boolean(downloading[boxtube.id])}
-              />
+            {visible.map((tube) => (
+              <TubeCard key={tube.id} tube={tube} epic={epic} />
             ))}
           </CardGrid>
-          <BoxTubeCamModal
-            open={camModalOpen}
-            loading={camModalBusy}
-            error={camModalError}
-            machines={eligibleMachines}
-            selectedMachineId={camSelectedMachineId}
-            onSelectMachine={setCamSelectedMachineId}
-            availableTools={availableCamTools.map((tool) => ({
-              id: tool.id,
-              name: tool.name,
-              libraryId: tool.libraryId,
-              libraryName: tool.libraryName,
-            }))}
-            selectedToolIds={camSelectedToolIds}
-            onToggleTool={toggleCamTool}
-            onToggleToolLibrary={toggleCamToolLibrary}
-            materials={materials}
-            materialOverride={camMaterialOverride}
-            selectedMaterialId={activeMaterialId}
-            onToggleMaterialOverride={handleToggleMaterialOverride}
-            onSelectMaterial={handleSelectMaterial}
-            fallbackMaterialName={
-              getMaterialNameById(materials, activeMaterialId) ??
-              getPreferredMaterialName(materials)
-            }
-            orientation={camOrientation}
-            onSelectOrientation={setCamOrientation}
-            onClose={closeCamModal}
-            onSubmit={submitCamJob}
-          />
-          {activeError ? (
-            <div
-              className={styles.errorModalOverlay}
-              role="presentation"
-              onClick={() => setActiveError(null)}
-            >
-              <div
-                className={styles.errorModal}
-                role="dialog"
-                aria-modal="true"
-                onClick={(e) => e.stopPropagation()}
-              >
-                <h3>CAM needs attention</h3>
-                {activeError.boxTubeName ? (
-                  <p className={styles.errorModalSubtitle}>
-                    Box Tube: {activeError.boxTubeName}
-                  </p>
-                ) : null}
-                <p className={styles.errorModalBody}>{activeError.message}</p>
-                {activeError.boxTubeId != null ? (
-                  <button type="button" onClick={() => {
-                    const tube = boxtubes.find(item => item.id === activeError.boxTubeId);
-                    if (tube) { setActiveError(null); openCamModal(tube); }
-                  }}>Retry CAM</button>
-                ) : null}
-                <button
-                  type="button"
-                  className={styles.errorModalClose}
-                  onClick={() => setActiveError(null)}
-                >
-                  Close
-                </button>
-              </div>
-            </div>
-          ) : null}
         </>
       )}
     </Page>
+  );
+}
+
+export default function BoxtubesPage() {
+  return (
+    <Suspense fallback={<PageSkeleton />}>
+      <Boxtubes />
+    </Suspense>
   );
 }

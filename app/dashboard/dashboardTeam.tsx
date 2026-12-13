@@ -18,6 +18,9 @@ type TabEvents = {
   triggerTeamsRefresh: () => void;
   draftCount: number;
   notifyDraftCountChange: () => void;
+  /** Bumps when part categories or their plates change, so the sidebar tree reloads. */
+  categoriesVersion: number;
+  notifyCategoriesChanged: () => void;
 };
 
 const Ctx = createContext<TabEvents | null>(null);
@@ -36,8 +39,10 @@ export function DashboardEventsProvider({
   const [userEmail, setUserEmail] = useState<string | null>(null);
   const [sessionExpiresAt, setSessionExpiresAt] = useState<string | null>(null);
   const [teamsRefreshCount, setTeamsRefreshCount] = useState(0);
-  const [draftCount, setDraftCount] = useState(0);
+  // Count per team, so switching teams never shows the previous team's number.
+  const [draftState, setDraftState] = useState<{ teamId: number | null; count: number }>({ teamId: null, count: 0 });
   const [draftCountRefresh, setDraftCountRefresh] = useState(0);
+  const [categoriesVersion, setCategoriesVersion] = useState(0);
 
   useEffect(() => {
     async function checkEmailVerification() {
@@ -70,10 +75,7 @@ export function DashboardEventsProvider({
 
   // Fetch draft count when team changes or when notified
   useEffect(() => {
-    if (!team) {
-      setDraftCount(0);
-      return;
-    }
+    if (!team) return;
 
     const teamId = team.id;
     let mounted = true;
@@ -83,7 +85,7 @@ export function DashboardEventsProvider({
         const res = await fetch(`/api/teams/${teamId}/drafts/count`);
         if (res.ok && mounted) {
           const data = await res.json();
-          setDraftCount(data.count ?? 0);
+          setDraftState({ teamId, count: data.count ?? 0 });
         }
       } catch (err) {
         console.error("Failed to fetch draft count:", err);
@@ -99,6 +101,8 @@ export function DashboardEventsProvider({
       clearInterval(interval);
     };
   }, [team, draftCountRefresh]);
+
+  const draftCount = team && draftState.teamId === team.id ? draftState.count : 0;
 
   const value = useMemo(
     () => ({
@@ -116,8 +120,10 @@ export function DashboardEventsProvider({
       triggerTeamsRefresh: () => setTeamsRefreshCount((c) => c + 1),
       draftCount,
       notifyDraftCountChange: () => setDraftCountRefresh((c) => c + 1),
+      categoriesVersion,
+      notifyCategoriesChanged: () => setCategoriesVersion((c) => c + 1),
     }),
-    [team, teamsLoaded, emailVerified, guest, isLoadingAuth, userId, userEmail, sessionExpiresAt, teamsRefreshCount, draftCount]
+    [team, teamsLoaded, emailVerified, guest, isLoadingAuth, userId, userEmail, sessionExpiresAt, teamsRefreshCount, draftCount, categoriesVersion]
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

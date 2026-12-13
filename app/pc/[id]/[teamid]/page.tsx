@@ -1,15 +1,11 @@
-import MaterialThickness from "./MaterialThickness";
-import { MaterialEventsProvider } from "./materialEvents";
+import { Suspense } from "react";
+import PageSkeleton from "@/components/PageSkeleton/PageSkeleton";
+import { Workspace } from "./workspace/Workspace";
 
-export default async function PC({
-  params,
-}: {
-  params: Promise<{ id: string; teamid: string }>;
-}) {
-  const { id, teamid } = await params;
+export default function CategoryWorkspacePage() {
   return (
-    <MaterialEventsProvider>
-      <MaterialThickness pcid={id} teamid={teamid} />
-    </MaterialEventsProvider>
+    <Suspense fallback={<PageSkeleton />}>
+      <Workspace />
+    </Suspense>
   );
 }

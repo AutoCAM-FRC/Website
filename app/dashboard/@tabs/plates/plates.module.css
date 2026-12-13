@@ -1,80 +1,182 @@
-.cardHead {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  margin-bottom: var(--space-4);
+/* Plates overview: one dense row per material and thickness. */
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
 }
 
-.material {
+.muted {
   margin: 0;
-  font-size: var(--fs-section);
-  font-weight: 600;
-  color: var(--text-strong);
-}
-
-.stats {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--space-4);
-  margin: 0 0 var(--space-4);
-  padding-bottom: var(--space-4);
-  border-bottom: 1px solid var(--border);
-}
-
-.stats dt {
-  font-size: var(--fs-meta);
-  font-weight: 400;
   color: var(--muted);
-}
-
-.stats dd {
-  margin: 2px 0 0;
-  font-size: 20px;
-  font-weight: 500;
-  color: var(--text-strong);
-}
-
-.epics {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
   font-size: var(--fs-secondary);
 }
 
-.epics li {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--space-3);
-  color: var(--text);
-}
-
-.noParts {
-  margin: 0;
-  font-size: var(--fs-secondary);
-  color: var(--muted);
-}
-
-.epicsHead {
-  font-size: var(--fs-meta);
-  color: var(--muted);
-}
-
-.epics li.epicsHead {
-  color: var(--muted);
-}
-
-.cardLink {
-  display: block;
-  color: inherit;
-  text-decoration: none;
+.tableWrap {
+  overflow-x: auto;
+  background: var(--surface-1);
+  border: 1px solid var(--border);
   border-radius: var(--radius-card);
 }
 
-.cardLink:focus-visible {
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--fs-body);
+}
+
+.table thead th {
+  height: 36px;
+  padding: 0 var(--space-4);
+  background: var(--surface-2);
+  border-bottom: 1px solid var(--border);
+  color: var(--muted);
+  font-size: var(--fs-meta);
+  font-weight: 500;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.row {
+  position: relative;
+  transition: background-color var(--dur-fast) var(--ease-out);
+}
+
+.row:hover {
+  background: var(--surface-3);
+}
+
+.row > * {
+  height: 52px;
+  padding: var(--space-2) var(--space-4);
+  border-bottom: 1px solid var(--border);
+  color: var(--text);
+  text-align: left;
+  vertical-align: middle;
+}
+
+.row:last-child > * {
+  border-bottom: 0;
+}
+
+.table .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.material {
+  font-weight: 500;
+}
+
+/* The material link covers the whole row, so the row is one click target. */
+.rowLink {
+  color: var(--text-strong);
+  text-decoration: none;
+}
+
+.rowLink::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.rowLink:focus-visible {
+  outline: none;
+}
+
+.rowLink:focus-visible::after {
   outline: 2px solid var(--accent);
-  outline-offset: 2px;
+  outline-offset: -2px;
+  border-radius: var(--radius-control);
+}
+
+.row:hover .rowLink {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.progress {
+  width: 40%;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+/* Phones: each row becomes a stacked list item. */
+@media (max-width: 768px) {
+  .table thead {
+    display: none;
+  }
+
+  .table,
+  .table tbody {
+    display: block;
+  }
+
+  .row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-1) var(--space-3);
+    padding: var(--space-3) var(--space-4);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .row:last-child {
+    border-bottom: 0;
+  }
+
+  .row > * {
+    display: block;
+    height: auto;
+    padding: 0;
+    border: 0;
+  }
+
+  .table .num {
+    text-align: left;
+    font-size: var(--fs-secondary);
+  }
+
+  .table .num[data-unit]::after {
+    content: " " attr(data-unit);
+    color: var(--muted);
+    font-family: var(--font-ui), system-ui, sans-serif;
+    font-size: var(--fs-meta);
+  }
+
+  /* Name and thickness share the first line; the counts always start the next. */
+  .material {
+    flex: 1 1 0;
+    min-width: 0;
+    font-size: var(--fs-section);
+  }
+
+  .row > :nth-child(2) {
+    flex: none;
+    font-size: var(--fs-body);
+  }
+
+  .row::after {
+    content: "";
+    order: 1;
+    flex-basis: 100%;
+    height: 0;
+  }
+
+  .row > :nth-child(n + 3) {
+    order: 2;
+  }
+
+  .progress {
+    flex-basis: 100%;
+    width: auto;
+    margin-top: var(--space-1);
+  }
 }

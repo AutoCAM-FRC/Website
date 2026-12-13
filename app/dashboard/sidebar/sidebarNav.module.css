@@ -1,0 +1,327 @@
+/* GitHub-style repo nav: compact rows, a file-tree guide line, gold marks the current item. */
+.nav {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: var(--space-4);
+  min-height: 0;
+  margin-inline: calc(-1 * var(--space-3));
+  padding: var(--space-2) var(--space-3) 0;
+  border-top: 1px solid var(--border);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+
+.list,
+.children,
+.flyoutList {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* ---------- Rows ---------- */
+.row,
+.sectionRow {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  height: 32px;
+  border-radius: 6px;
+  color: var(--muted);
+  font: 500 var(--fs-body) / 1 var(--font-ui), system-ui, sans-serif;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out);
+}
+
+.row {
+  padding: 0 var(--space-2);
+  border: 0;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+:global(.sidebar-rail) .row {
+  justify-content: center;
+  padding: 0;
+}
+
+.row:hover,
+.sectionRow:hover {
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text-strong);
+}
+
+.sectionLink {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  height: 100%;
+  padding: 0 var(--space-2);
+  border-radius: 6px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.disclosure {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  margin-right: var(--space-1);
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
+}
+
+.disclosure:hover {
+  background: var(--surface-3);
+  color: var(--text-strong);
+}
+
+.chevron {
+  width: 14px;
+  height: 14px;
+  transition: transform var(--dur-base) var(--ease-out);
+}
+
+.chevronOpen {
+  transform: rotate(90deg);
+}
+
+.icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  opacity: 0.75;
+  transition: opacity var(--dur-fast) var(--ease-out);
+}
+
+.row:hover .icon,
+.sectionRow:hover .icon,
+.within .icon {
+  opacity: 1;
+}
+
+.label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Current location: raised row, strong label, gold icon, 2px gold tick in the gutter. */
+.current,
+.current:hover {
+  background: var(--surface-3);
+  color: var(--text-strong);
+}
+
+.row.current::before,
+.sectionRow.current::before {
+  content: "";
+  position: absolute;
+  top: 7px;
+  bottom: 7px;
+  left: calc(-1 * var(--space-2) - 1px);
+  width: 2px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+
+.current .icon {
+  opacity: 1;
+  /* Tints the white SVG icon to --accent (#dbc826). */
+  filter: brightness(0) saturate(100%) invert(77%) sepia(62%) saturate(651%) hue-rotate(5deg) brightness(95%) contrast(87%);
+}
+
+/* Section that holds the current page: strong label, no fill. */
+.within {
+  color: var(--text-strong);
+}
+
+.row:focus-visible,
+.sectionLink:focus-visible,
+.disclosure:focus-visible,
+.child:focus-visible,
+.flyoutHead:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+/* ---------- Nested tree ---------- */
+.childrenClip {
+  overflow: hidden;
+}
+
+.children {
+  margin: 2px 0 var(--space-1) 15px;
+  padding-left: var(--space-2);
+  border-left: 1px solid var(--border);
+}
+
+.child {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 30px;
+  padding: 0 var(--space-2);
+  border-radius: 6px;
+  color: var(--muted);
+  font-size: var(--fs-secondary);
+  text-decoration: none;
+  transition: color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out);
+}
+
+.child:hover {
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text-strong);
+}
+
+/* The current child lights up its stretch of the guide line. */
+.children .child.current::before {
+  content: "";
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  left: calc(-1 * var(--space-2) - 1.5px);
+  width: 2px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+
+.childLabel {
+  display: flex;
+  flex: 1;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.childName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.childDetail {
+  flex: none;
+  color: var(--muted);
+  font: 400 var(--fs-meta) var(--font-mono), ui-monospace, monospace;
+}
+
+.childCount,
+.count {
+  flex: none;
+  min-width: 20px;
+  color: var(--muted);
+  font: 400 var(--fs-meta) / 1 var(--font-mono), ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.count {
+  padding: 2px 6px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--surface-3);
+  color: var(--text-strong);
+  text-align: center;
+}
+
+.badgeDot {
+  position: absolute;
+  top: 2px;
+  right: 4px;
+  min-width: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font: 600 10px / 16px var(--font-mono), ui-monospace, monospace;
+  text-align: center;
+}
+
+.childEmpty {
+  margin: 0;
+  padding: var(--space-1) var(--space-2);
+  color: var(--muted);
+  font-size: var(--fs-meta);
+}
+
+.childSkeleton {
+  height: 12px;
+  margin: 9px var(--space-2);
+  border-radius: 4px;
+  background: var(--surface-3);
+}
+
+.childSkeleton:nth-child(2) {
+  width: 60%;
+}
+
+/* ---------- Collapsed-rail flyout ---------- */
+.flyout {
+  position: fixed;
+  z-index: 300;
+  display: flex;
+  flex-direction: column;
+  width: 260px;
+  max-height: min(70vh, 480px);
+  padding: var(--space-1);
+  overflow-y: auto;
+  background: var(--surface-2);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  box-shadow: 0 12px 32px -8px rgba(0, 0, 0, 0.6);
+}
+
+.flyoutHead {
+  display: flex;
+  align-items: center;
+  height: 30px;
+  margin-bottom: 2px;
+  padding: 0 var(--space-2);
+  border-bottom: 1px solid var(--border);
+  border-radius: 6px 6px 0 0;
+  color: var(--text-strong);
+  font-size: var(--fs-secondary);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.flyoutHead:hover {
+  color: var(--accent-hover);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chevron,
+  .row,
+  .child {
+    transition: none;
+  }
+}
+
+:global(.sidebar-rail) .nav {
+  margin-inline: calc(-1 * var(--space-2));
+  padding-inline: var(--space-2);
+}
