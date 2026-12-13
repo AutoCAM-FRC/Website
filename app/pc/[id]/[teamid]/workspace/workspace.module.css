@@ -1,7 +1,6 @@
 /* Category workspace: master list on the left, the selected plate on the right. */
 .page {
   width: 100%;
-  max-width: 1440px;
   margin: 0 auto;
   padding: var(--space-5) var(--space-6) var(--space-7);
   box-sizing: border-box;

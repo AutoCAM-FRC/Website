@@ -11,7 +11,35 @@ export interface PickerMachine {
 export interface PickerToolGroup {
   libraryId: number;
   libraryName: string;
-  tools: Array<{ id: string; name: string }>;
+  tools: Array<{ id: string; name: string; type?: string }>;
+}
+
+type ToolKind = "endmill" | "drill" | "other";
+
+const KIND_ORDER: ToolKind[] = ["endmill", "drill", "other"];
+const KIND_LABEL: Record<ToolKind, string> = { endmill: "End mills", drill: "Drill bits", other: "Other" };
+
+/** Sorts a tool into end mills or drill bits by its Fusion type, falling back to its name. */
+export function toolKind(tool: { name: string; type?: string }): ToolKind {
+  const text = (tool.type ?? tool.name).toLowerCase();
+  if (text.includes("drill")) return "drill";
+  if (text.includes("mill")) return "endmill";
+  return tool.type ? "other" : "endmill";
+}
+
+function ToolRows({ tools, selected, onToggle }: { tools: PickerToolGroup["tools"]; selected: string[]; onToggle: (id: string) => void }) {
+  return (
+    <ul className={styles.toolList}>
+      {tools.map((tool) => (
+        <li key={tool.id}>
+          <label className={styles.check}>
+            <input type="checkbox" checked={selected.includes(tool.id)} onChange={() => onToggle(tool.id)} />
+            <span>{tool.name}</span>
+          </label>
+        </li>
+      ))}
+    </ul>
+  );
 }
 
 /** Radio list of machines; the section's purpose is clear from the machine names. */
@@ -63,6 +91,7 @@ function ToolGroupField({
   const count = ids.filter((id) => selected.includes(id)).length;
   const all = count === ids.length && ids.length > 0;
   const allId = useId();
+  const kinds = KIND_ORDER.map((kind) => ({ kind, tools: group.tools.filter((t) => toolKind(t) === kind) })).filter((k) => k.tools.length > 0);
   return (
     <fieldset className={styles.toolGroup}>
       <legend className={styles.srOnly}>{group.libraryName}</legend>
@@ -83,16 +112,16 @@ function ToolGroupField({
           {count}/{ids.length}
         </span>
       </div>
-      <ul className={styles.toolList}>
-        {group.tools.map((tool) => (
-          <li key={tool.id}>
-            <label className={styles.check}>
-              <input type="checkbox" checked={selected.includes(tool.id)} onChange={() => onToggle(tool.id)} />
-              <span>{tool.name}</span>
-            </label>
-          </li>
-        ))}
-      </ul>
+      {kinds.length > 1 ? (
+        kinds.map(({ kind, tools }) => (
+          <div key={kind} className={styles.toolKind}>
+            <h3 className={styles.toolKindName}>{KIND_LABEL[kind]}</h3>
+            <ToolRows tools={tools} selected={selected} onToggle={onToggle} />
+          </div>
+        ))
+      ) : (
+        <ToolRows tools={group.tools} selected={selected} onToggle={onToggle} />
+      )}
     </fieldset>
   );
 }
