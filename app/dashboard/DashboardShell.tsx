@@ -6,6 +6,8 @@ import {
 } from "@/app/dashboard/dashboardTeam";
 import { SidebarProvider, useSidebar } from "@/app/dashboard/sidebarContext";
 import styles from "./layout.module.css";
+import { Avatar } from "@/components/Avatar/Avatar";
+import { useMyAvatar } from "@/components/Avatar/useMyAvatar";
 import { useRouter } from "next/navigation";
 import { authClient } from "@/lib/auth/client";
 import trpcClient from '@/lib/trpc/client';
@@ -468,6 +470,7 @@ const SECONDARY_NAV: NavItem[] = [
 ];
 
 function ProfileMenu({ collapsed }: { collapsed: boolean }) {
+  const { avatar } = useMyAvatar();
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
   const [open, setOpen] = useState(false);
@@ -573,7 +576,11 @@ function ProfileMenu({ collapsed }: { collapsed: boolean }) {
         aria-label={`Account: ${username || email || "you"}`}
         onClick={() => setOpen(value => !value)}
       >
-        <Image loading="eager" src="/dashboard/UserIcon.svg" width={32} height={32} alt="" aria-hidden id={styles.profileicon} />
+        {avatar ? (
+          <Avatar name={avatar.name || username} email={avatar.email || email} seed={avatar.userId} src={avatar.src} size={28} decorative className={styles.profileAvatar} />
+        ) : (
+          <Image loading="eager" src="/dashboard/UserIcon.svg" width={32} height={32} alt="" aria-hidden id={styles.profileicon} />
+        )}
         {!collapsed && (
           <span id={styles.profileinfo}>
             <span id={styles.username}>{username}</span>

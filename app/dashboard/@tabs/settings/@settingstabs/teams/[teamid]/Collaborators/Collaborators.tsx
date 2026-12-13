@@ -9,6 +9,7 @@ import { useEffect, useRef, useState, FormEvent, useCallback } from "react";
 import { Collaborator } from "@/app/types";
 import { authClient } from "@/lib/auth/client";
 import { Alert } from "@/components/Auth/AuthVisuals";
+import { Avatar } from "@/components/Avatar/Avatar";
 
 interface CollaboratorsProps {
   optional?: boolean;
@@ -107,6 +108,8 @@ export default function CollaboratorsSettingsPage({
         name: string;
         admin: boolean;
         isOwner: boolean;
+        userId: string;
+        avatarUrl: string | null;
       }[] = await membersRes.json();
       const invites: { email: string; admin: boolean }[] =
         await invitesRes.json();
@@ -116,6 +119,8 @@ export default function CollaboratorsSettingsPage({
           id: idx + 1,
           email: m.email,
           name: m.name,
+          userId: m.userId,
+          avatarUrl: m.avatarUrl,
           role: (m.isOwner ? "Owner" : m.admin ? "Admin" : "Member") as
             | "Owner"
             | "Admin"
@@ -498,14 +503,25 @@ function CollaboratorRow({
 
   return (
     <li className={styles.row}>
-      <div className={styles.who}>
-        <span className={styles.name}>
-          {collaborator.name}
-          {isCurrentUser && <span className={styles.you}>You</span>}
-        </span>
-        {collaborator.email && collaborator.email !== collaborator.name && (
-          <span className={styles.email}>{collaborator.email}</span>
-        )}
+      <div className={styles.person}>
+        <Avatar
+          name={collaborator.role === "pending" ? null : collaborator.name}
+          email={collaborator.email}
+          seed={collaborator.userId ?? collaborator.email}
+          src={collaborator.avatarUrl}
+          size={32}
+          decorative
+          className={styles.personAvatar}
+        />
+        <div className={styles.who}>
+          <span className={styles.name}>
+            {collaborator.name}
+            {isCurrentUser && <span className={styles.you}>You</span>}
+          </span>
+          {collaborator.email && collaborator.email !== collaborator.name && (
+            <span className={styles.email}>{collaborator.email}</span>
+          )}
+        </div>
       </div>
       <div className={styles.roleCell} ref={menuRef}>
         {canChangeRole ? (

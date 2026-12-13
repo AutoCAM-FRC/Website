@@ -8,10 +8,15 @@ import { checkUserTeam, CommonAuthorization, IDPolicy, parseSchema, registerTeam
 import { scopeNames as scopes } from "@/lib/scopes";
 import { registry } from "@/lib/openapi/registry";
 import { createSelectSchema } from "drizzle-zod";
+import { resolveAvatar } from "@/lib/avatar/resolve";
 
 const Member = createSelectSchema(TeamMembers).omit({ user_id: true, team_id: true })
   .extend(createSelectSchema(user).pick({ email: true, name: true }).shape)
-  .extend({ isOwner: zod.boolean() });
+  .extend({
+    isOwner: zod.boolean(),
+    userId: zod.string(),
+    avatarUrl: zod.string().nullable().openapi({ description: "Profile picture URL, or null to draw initials" }),
+  });
 
 registerTeamEndpoint([scopes.teams.read], {
   method: "get",
@@ -44,7 +49,13 @@ export const GET = routeFactory(async (req, authType, tx, id) => {
   return routeResponse(200, await parseSchema((await tx.query.TeamMembers.findMany({
     where: eq(TeamMembers.team_id, id),
     with: { user: true },
-  })).map(x => ({ ...x, ...x.user, isOwner: ownerId === x.user_id })), zod.array(Member)));
+  })).map(x => ({
+    ...x,
+    ...x.user,
+    isOwner: ownerId === x.user_id,
+    userId: x.user_id,
+    avatarUrl: resolveAvatar(x.user).src,
+  })), zod.array(Member)));
 }, {
   user: { idPolicy: IDPolicy.Required },
   apiKey: { scopes: [scopes.teams.read], idPolicy: IDPolicy.Forbidden }
