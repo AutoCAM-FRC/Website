@@ -1,7 +1,6 @@
 /* Settings shell: shared page header, then a section nav beside the content. */
 .page {
   width: 100%;
-  max-width: 1280px;
   margin: 0 auto;
   padding: var(--space-5) var(--space-6) var(--space-7);
   box-sizing: border-box;
@@ -102,7 +101,6 @@
 
 .content {
   min-width: 0;
-  max-width: 880px;
 }
 
 @media (max-width: 860px) {

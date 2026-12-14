@@ -10,6 +10,8 @@ export interface ToolItem {
   guid: string;
   libraryId: number;
   libraryName: string;
+  /** Fusion tool type, e.g. "flat end mill" or "drill". */
+  type?: string;
   default_selected?: boolean;
   machine_ids?: number[];
   material_ids?: number[];
@@ -41,7 +43,7 @@ export async function loadToolItems(teamId: string | number): Promise<ToolItem[]
           console.error("Failed to load tool library", library.id, await libraryRes.text());
           return [];
         }
-        const data = (await libraryRes.json()) as { data?: Array<{ guid?: string; description?: string; default_selected?: boolean }> };
+        const data = (await libraryRes.json()) as { data?: Array<{ guid?: string; description?: string; type?: string; default_selected?: boolean }> };
         if (!Array.isArray(data.data)) return [];
         return data.data.map((tool, index) => {
           const guid = tool.guid ?? `tool-${index + 1}`;
@@ -51,6 +53,7 @@ export async function loadToolItems(teamId: string | number): Promise<ToolItem[]
             guid,
             libraryId: library.id,
             libraryName: library.name,
+            type: typeof tool.type === "string" ? tool.type : undefined,
             default_selected: Boolean(tool.default_selected),
             machine_ids: library.machine_ids,
             material_ids: library.material_ids,
