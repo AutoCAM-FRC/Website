@@ -331,11 +331,12 @@ export function NestStudio({
   const [starterKey] = useState(randomKey);
   const { edit, saved, change } = nest;
   // Live, the nest places what isn't on a plate yet; it changes as others send sheets to CAM.
+  // A part the server no longer lists was deleted (all made, its sheet deleted as cut): nothing to place.
   const availableKey = live && nest.available ? JSON.stringify(nest.available) : "";
   const parts = useMemo(() => {
     if (!availableKey) return allParts;
     const available = JSON.parse(availableKey) as Record<string, number>;
-    return allParts.map((p) => ({ ...p, demand: Math.max(0, available[p.id] ?? p.demand) }));
+    return allParts.map((p) => ({ ...p, demand: Math.max(0, available[p.id] ?? 0) }));
   }, [allParts, availableKey]);
   const byId = useMemo(() => new Map(parts.map((p) => [p.id, p])), [parts]);
   const {

@@ -39,8 +39,8 @@ function categoryChildren(categories: SidebarCategory[], teamId: number, current
     href: `/pc/${cat.id}/${teamId}`,
     label: cat.material,
     detail: formatThickness(cat.thickness),
-    count: cat.plateCount,
-    countLabel: cat.plateCount === 1 ? "sheet" : "sheets",
+    count: cat.partCount,
+    countLabel: cat.partCount === 1 ? "part" : "parts",
     current: cat.id === currentId,
   }));
 }

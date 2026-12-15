@@ -43,7 +43,7 @@ interface DeletedPlate {
 
 type State = { teamId: number; rows: DeletedPlate[] | null; error: string | null };
 
-const when = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+const when = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 
 /** Cut sheets deleted from the nest page, newest first: what was made, and which tickets are finished. */
 export default function RecentlyDeleted() {
@@ -102,7 +102,9 @@ export default function RecentlyDeleted() {
                   <span className={styles.mono}>
                     {row.length} × {row.width}
                   </span>
-                  <time dateTime={row.deleted_at}>{when.format(new Date(row.deleted_at))}</time>
+                  <span>
+                    Deleted <time dateTime={row.deleted_at}>{when.format(new Date(row.deleted_at))}</time>
+                  </span>
                 </span>
                 {row.layout ? (
                   <Button size="sm" onClick={() => setRestoring(row)}>
