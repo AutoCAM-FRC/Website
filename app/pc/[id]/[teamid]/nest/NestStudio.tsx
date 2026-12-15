@@ -7,10 +7,12 @@ import {
   useMemo,
   useRef,
   useState,
+  type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from "react";
 import { flushSync } from "react-dom";
+import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
   Check,
@@ -46,10 +48,20 @@ import {
 import { groupOrder, splitEpic, useGroups, type PartGroup } from "./groups";
 import { asSettled, shareSettled, useNestPlan } from "./useNestPlan";
 import { useSharedNest, type NestState } from "./useSharedNest";
-import { SheetCamButton, SheetCamPanel, SheetJobBar, type CamSelection, type ToolWarning } from "./SheetCam";
+import {
+  DeleteSheetDialog,
+  deleteSheetBody,
+  SheetCamButton,
+  SheetCamPanel,
+  SheetJobBar,
+  useDownloaded,
+  type CamSelection,
+  type ToolWarning,
+} from "./SheetCam";
 import { useCamSetup } from "../workspace/useCamSetup";
 import type { NestSheetEdit, NestCounts } from "@/lib/nesting/nestDoc";
 import styles from "./studio.module.css";
+import { randomUUID } from "@/lib/uuid";
 
 interface StudioSheet extends SheetSize {
   key: string;
@@ -95,7 +107,7 @@ interface Hand {
 }
 
 /** A sheet key no one else will pick: sheets are shared, so keys come from many browsers. */
-const randomKey = () => `s${crypto.randomUUID().replace(/-/g, "").slice(0, 10)}`;
+const randomKey = () => `s${randomUUID().replace(/-/g, "").slice(0, 10)}`;
 
 /** A new sheet at a size. */
 const newSheet = (size: SheetSize): StudioSheet => {
@@ -309,8 +321,11 @@ export function NestStudio({
   categoryId: number;
   teamId: string | number;
   material: string;
-  /** The page header; NestStudio hands it the sheet buttons for its right side. */
-  header: (actions: ReactNode) => ReactNode;
+  /**
+   * The page header; NestStudio hands it the sheet buttons for its right side,
+   * and inside a sheet, a check for its back link (it may hold the click to ask first).
+   */
+  header: (actions: ReactNode, onBack?: (e: ReactMouseEvent<HTMLAnchorElement>) => void) => ReactNode;
 }) {
   const nest = useSharedNest(categoryId, live);
   const [starterKey] = useState(randomKey);
@@ -344,7 +359,6 @@ export function NestStudio({
   );
   // Parts already on plates (every copy assigned) have nothing to nest: no stack for them.
   const nestable = useMemo(() => parts.filter((p) => p.demand > 0), [parts]);
-  const onPlates = parts.length - nestable.length;
   const { groups, moveGroup } = useGroups(nestable, epics, edit.group_order, setGroupOrder);
   const millsById = useMemo(
     () => new Map(mills.map((m) => [m.id, m])),
@@ -627,7 +641,28 @@ export function NestStudio({
     pushed.current = true;
     zoomTo(key, key);
   };
+  // Leaving a sheet whose CAM you downloaded: ask once whether it's cut and can be deleted.
+  const router = useRouter();
+  const leaveDoc = focusKey ? (saved.get(focusKey) ?? null) : null;
+  const leaveJob = leaveDoc?.locked && leaveDoc.camJob?.status === "done" ? leaveDoc.camJob.id : null;
+  const leaveDownloaded = useDownloaded(leaveJob);
+  const [notNow, setNotNow] = useState<number[]>([]);
+  /** Where you were going when asked: back to all sheets, or a link's address. */
+  const [leaving, setLeaving] = useState<{ href: string | null } | null>(null);
+  const askToLeave = leaveJob !== null && leaveDownloaded && !notNow.includes(leaveJob);
+  const goOn = (to: { href: string | null }) => (to.href ? router.push(to.href) : exitSheet());
+  /** Back to all sheets, asking first about a downloaded sheet that's still here. */
   function closeSheet() {
+    if (askToLeave) setLeaving({ href: null });
+    else exitSheet();
+  }
+  const onBackLink = (e: ReactMouseEvent<HTMLAnchorElement>) => {
+    if (!askToLeave || e.metaKey || e.ctrlKey || e.shiftKey) return;
+    e.preventDefault();
+    setLeaving({ href: e.currentTarget.href });
+  };
+  /** Out of the sheet, now. closeSheet asks first when it should. */
+  function exitSheet() {
     if (!focusKey) return;
     // Back out the way we came in, so the browser's Back doesn't reopen it.
     if (pushed.current) {
@@ -663,10 +698,17 @@ export function NestStudio({
     asked.current = null;
     setFocusKey(sheets[n - 1].key);
   }, [sheets, ready]);
+  // Closing the tab or reloading: the browser's own "Leave site?" is all it allows.
+  useEffect(() => {
+    if (!askToLeave) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [askToLeave]);
   useEffect(() => {
     if (!focusKey) return;
     const key = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !e.defaultPrevented) closeSheet();
+      if (e.key === "Escape" && !e.defaultPrevented && !leaving) closeSheet();
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
@@ -1110,22 +1152,26 @@ export function NestStudio({
 
   // ── Stack pieces ──
 
+  /** Copies of a part still in the palette: on no sheet yet, kept-out ones included. */
+  const leftOf = (id: number) =>
+    Math.max(0, (byId.get(id)?.demand ?? 0) - placedOf(id));
   const groupCount = (group: PartGroup) => {
-    let placed = 0;
+    let left = 0;
     let total = 0;
     for (const id of group.partIds) {
-      if (!byId.get(id)?.outline) continue;
-      placed += Math.min(placedOf(id), want(id));
-      total += want(id);
+      left += leftOf(id);
+      total += byId.get(id)?.demand ?? 0;
     }
-    return { placed, total };
+    return { left, total };
   };
 
-  const count = (placed: number, total: number) => (
+  /** How many are still here to drag onto a sheet. */
+  const count = (left: number, total: number) => (
     <span
-      className={`${styles.count} ${total > 0 && placed >= total ? styles.countDone : ""}`}
+      className={`${styles.count} ${total > 0 && left === 0 ? styles.countDone : ""}`}
+      title={left === 0 ? "All on sheets" : `${left} still to place on a sheet`}
     >
-      {placed}/{total}
+      {left} left
     </span>
   );
 
@@ -1176,21 +1222,20 @@ export function NestStudio({
         className={styles.heldButton}
         onPointerDown={stop}
         onClick={() => setHeld({ ...held, [part.id]: held[part.id] - 1 })}
-        title="Held back from this run. Click to put one back."
+        title="You took this off a sheet, so the auto-nest leaves it out. Click to let it place one again."
       >
-        {held[part.id]} held
+        {held[part.id]} kept out
       </button>
     ) : null;
 
   const tile = (part: NestPart) => {
-    const placed = placedOf(part.id);
-    const need = want(part.id);
+    const left = leftOf(part.id);
     const { code, label } = splitEpic(part.name);
     return (
       <li
         key={part.id}
         data-tray-part={part.id}
-        className={`${styles.tile} ${need > 0 && placed >= need ? styles.tileDone : ""} ${hover === part.id ? styles.tileHot : ""} ${(draggingPart?.partId === part.id && draggingPart.from === "tray") || hand?.partId === part.id ? styles.lifted : ""} ${bump?.id === `part:${part.id}` ? styles.shake : ""} ${!part.outline ? styles.tileDisabled : ""}`}
+        className={`${styles.tile} ${part.demand > 0 && left === 0 ? styles.tileDone : ""} ${hover === part.id ? styles.tileHot : ""} ${(draggingPart?.partId === part.id && draggingPart.from === "tray") || hand?.partId === part.id ? styles.lifted : ""} ${bump?.id === `part:${part.id}` ? styles.shake : ""} ${!part.outline ? styles.tileDisabled : ""}`}
         onPointerDown={(e) =>
           part.outline &&
           startDrag({ kind: "part", partId: part.id, from: "tray" }, e, (ev) =>
@@ -1206,7 +1251,7 @@ export function NestStudio({
         </span>
         <span className={styles.tileName}>{label}</span>
         <span className={styles.tileMeta}>
-          {count(placed, need)}
+          {count(left, part.demand)}
           {code ? <span className={styles.tileCode}>{code}</span> : null}
           <PartFlags part={part} />
           {heldButton(part)}
@@ -1224,7 +1269,7 @@ export function NestStudio({
 
   /** One stack in the palette: its name row, and its parts under it when open. */
   const stack = (group: PartGroup) => {
-    const { placed, total } = groupCount(group);
+    const { left, total } = groupCount(group);
     const opened = isOpen(group.id);
     return (
       <li
@@ -1241,7 +1286,7 @@ export function NestStudio({
           <span className={styles.stackLabel}>
             {splitEpic(group.name).label}
           </span>
-          {count(placed, total)}
+          {count(left, total)}
           <ChevronDown size={14} className={styles.chevron} />
         </div>
         {/* Always there, so opening and closing can animate its height. */}
@@ -1660,9 +1705,13 @@ export function NestStudio({
                   warnings={toolWarnings(sheet)}
                   onSend={async (selection) => {
                     await sendToCam(sheet.key, selection);
-                    closeSheet();
+                    exitSheet();
                   }}
                   onUnlock={() => nest.act("unlock", { plate_id: doc!.plate_id })}
+                  onDelete={async () => {
+                    await nest.act("finish", { plate_id: doc!.plate_id });
+                    exitSheet();
+                  }}
                 />
                 <h3 className={styles.focusHeading}>
                   Parts <span className={styles.mono}>{result.placed.length}</span>
@@ -1799,7 +1848,7 @@ export function NestStudio({
       data-optimizing={optimizing || undefined}
       className={`${styles.studio} ${dragging ? styles.isDragging : ""} ${holding ? styles.isHolding : ""}`}
     >
-      {header(focusView ? null : sheetButtons)}
+      {header(focusView ? null : sheetButtons, focusView ? onBackLink : undefined)}
       {nest.error || nest.notice ? (
         <p className={styles.banner} role="status">
           <span>{nest.error ?? nest.notice}</span>
@@ -1821,15 +1870,30 @@ export function NestStudio({
           {groups.length === 0 ? (
             <p className={styles.note}>Nothing left to nest.</p>
           ) : null}
-          {onPlates > 0 ? (
-            <p className={styles.note}>
-              {onPlates === 1 ? "1 part is" : `${onPlates} parts are`} already on plates or sent sheets.
-            </p>
-          ) : null}
         </aside>
         {sheetGrid}
       </div>}
 
+      {leaving && leaveDoc?.locked ? (
+        <DeleteSheetDialog
+          title={`Delete ${sheetName(leaveDoc.key)} before you go?`}
+          body={`You downloaded its CAM. If it’s been cut, delete it now. ${deleteSheetBody(
+            Object.values(leaveDoc.locked.counts).reduce((n, c) => n + c, 0),
+          )}`}
+          cancelLabel="Not now"
+          onDelete={async () => {
+            await nest.act("finish", { plate_id: leaveDoc.plate_id });
+            setLeaving(null);
+            goOn(leaving);
+          }}
+          onCancel={() => {
+            setNotNow((ids) => [...ids, leaveJob!]);
+            setLeaving(null);
+            goOn(leaving);
+          }}
+          onDismiss={() => setLeaving(null)}
+        />
+      ) : null}
       {hand && byId.get(hand.partId) ? (
         <div
           className={styles.hand}

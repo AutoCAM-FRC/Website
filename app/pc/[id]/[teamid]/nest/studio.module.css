@@ -965,6 +965,49 @@
   margin-top: var(--space-2);
 }
 
+.dangerButton:not(:disabled) {
+  border-color: color-mix(in srgb, var(--danger) 55%, transparent);
+  color: var(--danger);
+}
+
+.dangerButton:hover:not(:disabled) {
+  background: var(--danger);
+  color: #fff;
+}
+
+/* Asks before a cut sheet is deleted (SheetCam.tsx). */
+.dialog {
+  width: min(400px, calc(100vw - 32px));
+  padding: var(--space-4);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-card);
+  background: var(--surface-1);
+  color: var(--text);
+  box-shadow: 0 24px 48px rgb(0 0 0 / 0.45);
+}
+
+.dialog::backdrop {
+  background: rgb(0 0 0 / 0.55);
+}
+
+.dialogTitle {
+  margin: 0 0 var(--space-2);
+  color: var(--text-strong);
+  font-size: var(--fs-title, 16px);
+  font-weight: 600;
+}
+
+.dialogBody {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--fs-secondary);
+  line-height: 1.45;
+}
+
+.dialog .camActions {
+  margin-top: var(--space-4);
+}
+
 /* A sheet sent to CAM: its layout is fixed. */
 .sheetLocked {
   border-color: color-mix(in srgb, var(--accent) 35%, var(--border));
@@ -990,31 +1033,11 @@
 
 /* ── A sent sheet's job, under the sheet ──────────────────────────────────── */
 
-.jobBar {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  margin-top: 2px;
-  padding: 8px 10px 7px;
-  border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--border));
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--accent) 5%, var(--surface-1));
-  font-size: 11px;
-  animation: jobBarIn 320ms var(--ease-out) both;
-}
-
 @keyframes jobBarIn {
   from {
     opacity: 0;
     transform: translateY(-6px);
   }
-}
-
-.jobTop {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
 }
 
 .jobLabel {
@@ -1058,14 +1081,6 @@
   color: var(--on-accent);
 }
 
-.jobTrack {
-  position: relative;
-  height: 6px;
-  overflow: hidden;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--text) 10%, transparent);
-}
-
 .jobFill {
   position: relative;
   height: 100%;
@@ -1104,40 +1119,115 @@
   color: var(--danger);
 }
 
-.jobSteps {
+/* Inside a sheet: the CAM job as one bar per step (SheetJobBar large). */
+.camCard {
+  --tone: var(--accent);
   display: flex;
-  justify-content: space-between;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 12px;
+  background: var(--surface-1);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+
+.camCard_failed {
+  --tone: var(--danger);
+}
+
+.camCardLabel {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  color: var(--text-strong);
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.camCardLabel svg {
+  color: var(--tone);
+}
+
+.camCardSpin {
+  animation: camCardSpin 1s linear infinite;
+}
+
+@keyframes camCardSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.camSegs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
   margin: 0;
   padding: 0;
   list-style: none;
-  color: var(--muted);
-  font-size: 10px;
 }
 
-.stepDone {
+.camSegs li {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.camSegTrack {
+  height: 6px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--text) 10%, transparent);
+}
+
+/* A step that passed stays yellow, even when a later one failed. */
+.segDone .camSegTrack {
+  background: var(--accent);
+}
+
+.segNow .camSegTrack {
+  background: repeating-linear-gradient(-45deg, var(--tone) 0 6px, color-mix(in srgb, var(--tone) 45%, transparent) 6px 12px);
+  background-size: 17px 100%;
+  animation: camSegStripe 0.8s linear infinite;
+}
+
+.segFailed .camSegTrack {
+  background: var(--danger);
+}
+
+@keyframes camSegStripe {
+  to {
+    background-position: 17px 0;
+  }
+}
+
+.camSegName {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.segDone .camSegName {
   color: var(--text);
 }
 
-.stepNow {
-  color: var(--accent);
+.segNow .camSegName,
+.segFailed .camSegName {
+  color: var(--tone);
   font-weight: 600;
 }
 
-.job_failed .stepNow {
-  color: var(--danger);
+.camCardSub {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  text-align: center;
 }
 
-.jobBarLarge {
-  padding: 12px 14px 10px;
-  font-size: var(--fs-meta, 12px);
-}
-
-.jobBarLarge .jobTrack {
-  height: 8px;
-}
-
-.jobBarLarge .jobTitle {
-  white-space: normal;
+@media (prefers-reduced-motion: reduce) {
+  .camCardSpin,
+  .segNow .camSegTrack {
+    animation: none;
+  }
 }
 
 /* ── Inside a sheet: it full size, CAM beside it ──────────────────────────── */
@@ -1219,6 +1309,31 @@
 
 .camPanel .camActions {
   margin-top: 0;
+}
+
+.camButtons {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+/* The CAM panel's buttons: Download full width, the rarer two halved beneath it. */
+.bigButton {
+  justify-content: center;
+  height: 42px;
+  font-size: var(--fs-body, 14px);
+  font-weight: 600;
+}
+
+.camSecondary {
+  display: grid;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  gap: var(--space-2);
+}
+
+.camSecondary > .button {
+  justify-content: center;
 }
 
 .focusParts {

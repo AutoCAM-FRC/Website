@@ -6,6 +6,7 @@ import { Plus, X } from "lucide-react";
 import styles from "./ToolLibraryEditorModal.module.css";
 import { Button, DangerButton, PrimaryButton, SecondaryButton } from "@/components/Buttons/Buttons";
 import { ToolLibrary, ToolItem, createEmptyTool } from "./types";
+import { randomUUID } from "@/lib/uuid";
 import BasicInfoSection from "./sections/BasicInfoSection";
 import GeometrySection from "./sections/GeometrySection";
 import PostProcessSection from "./sections/PostProcessSection";
@@ -137,12 +138,12 @@ export default function ToolLibraryEditorModal({
 
     const toolToDuplicate = library.data[selectedToolIndex];
     const duplicatedTool = structuredClone(toolToDuplicate) as ToolItem;
-    duplicatedTool.guid = crypto.randomUUID();
+    duplicatedTool.guid = randomUUID();
     duplicatedTool.last_modified = Date.now();
     if (duplicatedTool["start-values"]?.presets) {
       duplicatedTool["start-values"].presets = duplicatedTool["start-values"].presets.map(preset => ({
         ...preset,
-        guid: crypto.randomUUID(),
+        guid: randomUUID(),
       }));
     }
 

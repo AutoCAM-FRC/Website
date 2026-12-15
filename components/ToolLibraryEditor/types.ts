@@ -1,4 +1,5 @@
 // Tool Library Editor Types
+import { randomUUID } from "@/lib/uuid";
 // Based on Fusion 360 tool library JSON format
 
 export interface ToolGeometry {
@@ -146,7 +147,7 @@ export function createEmptyTool(): ToolItem {
     type: "flat end mill",
     unit: "inches",
     default_selected: false,
-    guid: crypto.randomUUID(),
+    guid: randomUUID(),
     last_modified: Date.now(),
     geometry: {
       DC: 0.25,
@@ -163,7 +164,7 @@ export function createEmptyTool(): ToolItem {
     "start-values": {
       presets: [
         {
-          guid: crypto.randomUUID(),
+          guid: randomUUID(),
           name: "Default preset",
           "tool-coolant": "flood",
           n: 10000,
@@ -180,7 +181,7 @@ export function createEmptyTool(): ToolItem {
 // Helper to create a new empty preset
 export function createEmptyPreset(): Preset {
   return {
-    guid: crypto.randomUUID(),
+    guid: randomUUID(),
     name: "New preset",
     "tool-coolant": "flood",
     n: 10000,

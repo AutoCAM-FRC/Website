@@ -56,7 +56,7 @@ export interface SharedNest extends NestState {
   /** Share finished layouts of saved sheets. */
   shareLayouts: (entries: LayoutShare[]) => void;
   /** POST to /api/pc/{id}/nest/{action}; the saved nest it returns is shown. */
-  act: (action: "cam" | "unlock", body: unknown) => Promise<void>;
+  act: (action: "cam" | "unlock" | "finish", body: unknown) => Promise<void>;
 }
 
 const EMPTY: NestEdit = { version: 0, defaults: DEFAULT_NEST_DEFAULTS, held: {}, group_order: [], sheets: [] };
@@ -252,7 +252,7 @@ export function useSharedNest(categoryId: number, live: boolean): SharedNest {
   );
 
   const act = useCallback(
-    async (action: "cam" | "unlock", body: unknown) => {
+    async (action: "cam" | "unlock" | "finish", body: unknown) => {
       const res = await demoFetch(`${base.current}/${action}`, {
         method: "POST",
         headers: { "content-type": "application/json" },

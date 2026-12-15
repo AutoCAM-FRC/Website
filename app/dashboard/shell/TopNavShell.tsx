@@ -9,16 +9,20 @@ import { AccountMenu, DraftsButton, NewMenu } from "./menus";
 import styles from "./shell.module.css";
 
 /** The only top-level sections: creating things lives in "New", settings in the account menu. */
+/** At the foot of the sidebar, apart from the sections. */
+const FOOTER: NavItem[] = [
+  { key: "deleted", href: "/dashboard/deleted", label: "Recently deleted", icon: "/dashboard/Sidebar/Deleted.svg" },
+];
+
 export const SECTIONS: NavItem[] = [
   { key: "plates", href: "/dashboard/plates", label: "Plates", icon: "/dashboard/Sidebar/Plates.svg" },
   { key: "boxtubes", href: "/dashboard/boxtubes", label: "Box tubes", icon: "/dashboard/Sidebar/boxtubes.svg" },
-  { key: "queue", href: "/dashboard/queue", label: "Queue", icon: "/dashboard/Sidebar/Queue.svg" },
 ];
 
 const PAGE_LABELS: Record<string, string> = {
   plates: "Plates",
   boxtubes: "Box tubes",
-  queue: "Queue",
+  deleted: "Recently deleted",
   upload: "Upload",
   drafts: "Drafts",
   settings: "Settings",
@@ -77,7 +81,7 @@ export function TopNavFrame({
       <div className={styles.body}>
         <aside className={styles.sideNav} aria-label="Sidebar">
           <Suspense fallback={null}>
-            <SidebarNav tab={tab} primary={SECTIONS} secondary={[]} />
+            <SidebarNav tab={tab} primary={SECTIONS} secondary={FOOTER} />
           </Suspense>
         </aside>
         <main className={styles.main} data-tour="main">

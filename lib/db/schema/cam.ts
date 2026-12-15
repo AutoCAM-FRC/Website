@@ -138,6 +138,40 @@ export const Drafts = pgTable("drafts", {
   updated_at: timestamp().notNull().defaultNow(),
 });
 
+/**
+ * Sheets that were cut and deleted, newest last: what was on each and which
+ * Jira tickets have nothing left to make. Read by the Jira connector through
+ * GET /api/deleted-plates (lib/api/deletedPlates.ts). Rows outlive the plate,
+ * its parts and its material, so they hold copies, not references.
+ */
+export const DeletedPlates = pgTable("deleted_plates", {
+  id: integer().primaryKey().generatedAlwaysAsIdentity(),
+  team_id: integer().notNull().references(() => Teams.id, { onDelete: "cascade" }),
+  deleted_at: timestamp().notNull().defaultNow(),
+  deleted_by: text().references(() => user.id, { onDelete: "set null" }),
+  plate_id: integer().notNull(),
+  name: text().notNull(),
+  width: doublePrecision().notNull(),
+  length: doublePrecision().notNull(),
+  true_depth: doublePrecision().notNull(),
+  category_id: integer().notNull(),
+  material: text().notNull(),
+  thickness: doublePrecision().notNull(),
+  cam_job_id: integer(),
+  /** DeletedPlatePart[]: each part on the sheet, how many were made, and how many are left anywhere. */
+  parts: jsonb().notNull(),
+  /** DeletedPlateTicket[]: each ticket on the sheet, done once the team has no part or box tube left for it. */
+  tickets: jsonb().notNull(),
+  /** The plate's own nest settings and locked layout, to restore it; null on deletions from before restore. */
+  nest: jsonb(),
+  /** The plate's jobs, kept (not deleted) so a restored sheet has its CAM again. */
+  job_ids: jsonb(),
+  /** PartOutline[] of the parts on it, to draw the sheet once the parts are gone. */
+  outlines: jsonb(),
+  restored_at: timestamp(),
+  restored_by: text().references(() => user.id, { onDelete: "set null" }),
+});
+
 export const PartsRelations = relations(Parts, ({ one }) => ({
   category: one(PartCategories, {
     fields: [Parts.category_id],

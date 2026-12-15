@@ -1,6 +1,6 @@
 import { GetObjectCommand, HeadObjectCommand } from "@aws-sdk/client-s3";
 import { eq } from "drizzle-orm";
-import { client } from "../aws";
+import { client, isMissingObject } from "../aws";
 import { PartCategories, Parts } from "@/lib/db/schema/cam";
 import { DxfError, parseDxf, type Point } from "@/lib/nesting/dxf";
 import { scopeNames as scopes } from "../scopes";
@@ -26,7 +26,7 @@ const cache = new Map<string, PartOutline>();
 
 const round = (points: Point[]): Point[] => points.map(([x, y]) => [Math.round(x * 1e4) / 1e4, Math.round(y * 1e4) / 1e4]);
 
-async function outlineFor(part: { id: number; category_id: number }, teamId: number): Promise<PartOutline> {
+export async function outlineFor(part: { id: number; category_id: number }, teamId: number): Promise<PartOutline> {
   const location = { Bucket: process.env.AUTOCAM_BUCKET, Key: `teams/${teamId}/pc/${part.category_id}/parts/${part.id}` };
   // A re-upload changes the ETag, so only new files are downloaded and parsed.
   const head = await client.send(new HeadObjectCommand(location));
@@ -70,7 +70,15 @@ export const GET = routeFactory(async (req, authType, tx, id) => {
   const outlines = await Promise.all(
     parts.map((part) =>
       outlineFor(part, pc!.team_id).catch(
-        (error): PartOutline => ({ part_id: part.id, kind: "unknown", error: error instanceof Error ? error.message : "Couldn’t read the part file." })
+        (error): PartOutline => ({
+          part_id: part.id,
+          kind: "unknown",
+          error: isMissingObject(error)
+            ? "No part file: upload its DXF again."
+            : error instanceof Error && error.message && error.message !== "UnknownError"
+              ? error.message
+              : "Couldn’t read the part file.",
+        })
       )
     )
   );

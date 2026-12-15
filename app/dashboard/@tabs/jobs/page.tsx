@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 
-// Pending work is managed on the Queue page; this route is kept for old links.
+// Kept for old links; jobs are followed on each material's nest page now.
 export default function Jobs(): never {
-  redirect("/dashboard/queue");
+  redirect("/dashboard/plates");
 }

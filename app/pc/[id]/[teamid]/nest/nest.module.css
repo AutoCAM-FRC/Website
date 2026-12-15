@@ -311,18 +311,3 @@
   color: var(--text-strong);
 }
 
-/* To the plates workspace, beside the title. */
-.plates {
-  align-self: center;
-  padding: 3px 10px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  color: var(--muted);
-  font-size: var(--fs-meta);
-  text-decoration: none;
-}
-
-.plates:hover {
-  border-color: var(--accent);
-  color: var(--text-strong);
-}
