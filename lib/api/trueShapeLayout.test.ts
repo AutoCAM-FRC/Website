@@ -1,5 +1,5 @@
-import { afterEach, describe, expect, test } from "vitest";
-import { Arrangement, Layout, layoutProblem, trueShapeLayoutsEnabled } from "./jobValidation";
+import { describe, expect, test } from "vitest";
+import { Arrangement, Layout, layoutProblem } from "./jobValidation";
 
 const hash = "a".repeat(64);
 const base = {
@@ -64,22 +64,5 @@ describe("layouts", () => {
     expect(Layout.safeParse({ frame: 0.5, spacing: 0.26, placements: [] }).success).toBe(false);
     expect(Layout.safeParse({ frame: 0.5, spacing: 0.26, placements: [{ index: 0, x: "1", y: 0, angle: 0 }] }).success).toBe(false);
     expect(Layout.safeParse({ frame: 0.5, spacing: 0.26, placements: [{ index: 0, x: Infinity, y: 0, angle: 0 }] }).success).toBe(false);
-  });
-});
-
-describe("rollout flag", () => {
-  const before = process.env.AUTOCAM_TRUE_SHAPE_LAYOUTS;
-  afterEach(() => {
-    if (before === undefined) delete process.env.AUTOCAM_TRUE_SHAPE_LAYOUTS;
-    else process.env.AUTOCAM_TRUE_SHAPE_LAYOUTS = before;
-  });
-
-  test("layouts are off unless the server opts in", () => {
-    delete process.env.AUTOCAM_TRUE_SHAPE_LAYOUTS;
-    expect(trueShapeLayoutsEnabled()).toBe(false);
-    process.env.AUTOCAM_TRUE_SHAPE_LAYOUTS = "true";
-    expect(trueShapeLayoutsEnabled()).toBe(false);
-    process.env.AUTOCAM_TRUE_SHAPE_LAYOUTS = "1";
-    expect(trueShapeLayoutsEnabled()).toBe(true);
   });
 });

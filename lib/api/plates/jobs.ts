@@ -13,7 +13,7 @@ import { scopeNames as scopes } from "@/lib/scopes";
 import { checkUserTeam, CommonAuthorization, Conflict, parseSchema, routeFactory, routeResponse, ValidationError } from "../common";
 import { Job, queuePositionSubquery } from "../jobs";
 
-import { Assignments, Arrangement, Layout, layoutProblem, plateStock, ToolSelection, trueShapeLayoutsEnabled, validateToolSelection } from "../jobValidation";
+import { Assignments, Arrangement, Layout, layoutProblem, plateStock, ToolSelection, validateToolSelection } from "../jobValidation";
 
 type PlateCategoryRef = { team_id: number };
 
@@ -130,7 +130,6 @@ export async function createPlateJob(tx: Transaction, authType: { userId?: strin
   const plate_id = plate.id;
   const { type, ...selection } = body;
   const layout = body.type === "arrange" ? body.layout : undefined;
-  if (layout && !trueShapeLayoutsEnabled()) return routeResponse(422, { message: "This server doesn't send true-shape layouts yet. Arrange without a layout." });
   const tourWorkspace=await tx.query.PracticeWorkspaces.findFirst({where:eq(PracticeWorkspaces.team_id,(plate.category as PlateCategoryRef).team_id)});
   const progress=tourWorkspace?await tx.query.TutorialProgress.findFirst({where:eq(TutorialProgress.user_id,tourWorkspace.owner)}):null;
   const sampleMarker=tourWorkspace?await tx.query.Parts.findFirst({where:and(eq(Parts.category_id,tourWorkspace.category_id),eq(Parts.ticket,'TUTORIAL-EXTRA'))}):null;

@@ -568,7 +568,7 @@ export function NestStudio({
     });
   };
   const camBlocker = (key: string): string | null => {
-    if (!live) return "Demo: open the nest without ?x= or ?fakeEpics to send sheets to CAM";
+    if (!live) return "Demo: open the nest without ?x= to send sheets to CAM";
     const result = resultOf(key);
     if (!result || result.placed.length === 0) return "Put parts on this sheet first";
     if (statuses[runIndex.get(key)!] !== "nested") return "Wait for this sheet to finish nesting";

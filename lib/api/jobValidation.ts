@@ -40,8 +40,6 @@ export const Arrangement = z.discriminatedUnion('mode', [
   z.object({ ...ArrangementFields, mode:z.literal('conservative-bounding-box') }),
   z.object({ ...ArrangementFields, mode:z.literal('true-shape'), frame:z.number().positive(), proposed:z.array(LayoutPlacement).min(1).max(1000) })
 ]);
-/** Sending layouts stays off until every website on the shared database accepts true-shape arrangements. */
-export function trueShapeLayoutsEnabled() { return process.env.AUTOCAM_TRUE_SHAPE_LAYOUTS === '1'; }
 /** Why a layout cannot be sent for these assignments and stock, or null when it can. */
 export function layoutProblem(layout: Layout, assignments: {quantity:number}[], stock: {length:number;width:number}): string|null {
   const count = assignments.reduce((n, row) => n + row.quantity, 0);

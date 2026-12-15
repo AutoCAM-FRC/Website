@@ -20,23 +20,11 @@ export function NestPrototype() {
       ? asked
       : null;
   const { ws, parts, loading, error } = useNestParts(multiplier);
-  // Dev only: ?fakeEpics=1 makes up an epic per name prefix, to try several stacks on a one-epic material.
-  const fakeEpics = params.get("fakeEpics") === "1";
-  const live = multiplier === null && !fakeEpics;
-  const epics = useMemo(() => {
-    const prefixes: string[] = [];
-    return new Map(
-      ws.parts.map((p) => {
-        if (!fakeEpics) return [p.id, p.epic ?? ""];
-        const prefix = p.name.trim().split(/\s+/)[0] ?? "";
-        if (!prefixes.includes(prefix)) prefixes.push(prefix);
-        return [
-          p.id,
-          `${prefix} Test ${String.fromCharCode(65 + prefixes.indexOf(prefix))}`,
-        ];
-      }),
-    );
-  }, [ws.parts, fakeEpics]);
+  const live = multiplier === null;
+  const epics = useMemo(
+    () => new Map(ws.parts.map((p) => [p.id, p.epic ?? ""])),
+    [ws.parts],
+  );
 
   if (ws.status === "missing")
     return (
