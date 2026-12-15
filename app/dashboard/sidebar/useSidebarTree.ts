@@ -32,7 +32,8 @@ async function loadCategories(teamId: number): Promise<SidebarCategory[]> {
     list.map(async (cat) => {
       try {
         const plates = await demoFetch(`/api/pc/${cat.id}/plates`);
-        return plates.ok ? ((await plates.json()) as unknown[]).length : null;
+        // Only the nest's sheets: the ones the material page shows. Older plates aren't shown there.
+        return plates.ok ? ((await plates.json()) as Array<{ nest?: unknown }>).filter((p) => p.nest != null).length : null;
       } catch {
         return null;
       }

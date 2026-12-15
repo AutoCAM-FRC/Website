@@ -2,10 +2,10 @@
 
 import { useEffect, useState } from "react";
 import { demoFetch } from "@/lib/demo/client";
-import type { Part, Plate, PlatesJob, Team } from "@/app/types";
-import { plateStatus, totalOnPlate, toAssignmentMap, type PlateStage } from "@/app/pc/[id]/[teamid]/workspace/model";
+import type { Team } from "@/app/types";
+import type { NestCounts, NestDoc, NestSheetDoc } from "@/lib/nesting/nestDoc";
 
-export type ProgressBucket = "ready" | "running" | "attention" | "toCam" | "toArrange";
+export type ProgressBucket = "ready" | "running" | "attention" | "notSent";
 
 export interface CategoryRow {
   id: number;
@@ -17,18 +17,23 @@ export interface CategoryRow {
   progress: Record<ProgressBucket, number>;
 }
 
-const BUCKET_OF: Record<PlateStage, ProgressBucket> = {
-  empty: "toArrange",
-  ready: "toArrange",
-  "arrange-queued": "running",
-  arranging: "running",
-  "arrange-failed": "attention",
-  arranged: "toCam",
-  "cam-queued": "running",
-  "cam-running": "running",
-  "cam-failed": "attention",
-  "cam-ready": "ready",
-};
+/**
+ * Where a sheet stands, as its material page shows it (see lockedStatus in
+ * nest/SheetCam.tsx): a sheet not sent to CAM yet, or a sent one's CAM state.
+ */
+function sheetBucket(sheet: NestSheetDoc): ProgressBucket {
+  if (!sheet.locked) return "notSent";
+  if (sheet.camJob?.status === "done") return "ready";
+  if (sheet.camJob?.status === "failed" || (!sheet.camJob && sheet.arrange?.status === "failed")) return "attention";
+  return "running";
+}
+
+/** Copies of each part on a sheet not sent yet, from its shared saved layout. */
+function draftCounts(sheet: NestSheetDoc): NestCounts {
+  if (sheet.locked) return {};
+  const settled = sheet.layout?.settled as { run?: { result?: { counts?: NestCounts } } } | undefined;
+  return settled?.run?.result?.counts ?? {};
+}
 
 async function getJson<T>(url: string): Promise<T> {
   const res = await demoFetch(url);
@@ -37,25 +42,23 @@ async function getJson<T>(url: string): Promise<T> {
 }
 
 async function loadRow(cat: { id: number; material: string; thickness: number }): Promise<CategoryRow> {
-  const [parts, plates, assignments] = await Promise.all([
-    getJson<Part[]>(`/api/pc/${cat.id}/parts`),
-    getJson<Plate[]>(`/api/pc/${cat.id}/plates`),
-    getJson<Array<{ plate_id: number; part_id: number; quantity: number }>>(`/api/pc/${cat.id}/assignments`),
-  ]);
-  const onPlates = toAssignmentMap(assignments);
-  const jobs = await Promise.all(plates.map((p) => getJson<PlatesJob[]>(`/api/plates/${p.id}/jobs`).catch(() => [])));
-  const progress: Record<ProgressBucket, number> = { ready: 0, running: 0, attention: 0, toCam: 0, toArrange: 0 };
-  plates.forEach((plate, i) => {
-    progress[BUCKET_OF[plateStatus(jobs[i], totalOnPlate(onPlates[plate.id]), false).stage]] += 1;
-  });
+  // The same nest its material page shows: only its sheets, with their CAM state.
+  const nest = await getJson<NestDoc>(`/api/pc/${cat.id}/nest`);
+  const progress: Record<ProgressBucket, number> = { ready: 0, running: 0, attention: 0, notSent: 0 };
+  const onDrafts: Record<string, number> = {};
+  for (const sheet of nest.sheets) {
+    progress[sheetBucket(sheet)] += 1;
+    for (const [id, n] of Object.entries(draftCounts(sheet))) onDrafts[id] = (onDrafts[id] ?? 0) + n;
+  }
+  // `available` already leaves out copies on sheets sent to CAM; take off the ones laid out on drafts too.
+  const leftToPlace = Object.entries(nest.available).reduce((sum, [id, n]) => sum + Math.max(0, n - (onDrafts[id] ?? 0)), 0);
   return {
     id: cat.id,
     material: cat.material,
     thickness: Number(cat.thickness),
-    uniqueParts: parts.length,
-    // The server's part quantity already excludes parts saved onto plates.
-    leftToPlace: parts.reduce((sum, p) => sum + p.quantity, 0),
-    plateCount: plates.length,
+    uniqueParts: Object.keys(nest.available).length,
+    leftToPlace,
+    plateCount: nest.sheets.length,
     progress,
   };
 }
