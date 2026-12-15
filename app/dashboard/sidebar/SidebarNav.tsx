@@ -214,7 +214,7 @@ export function SidebarNav({
                 item={item}
                 active={tab === item.key}
                 collapsed={isCollapsed}
-                badge={item.key === "drafts" && draftCount > 0 ? draftCount : undefined}
+                badge={item.key === "upload" && draftCount > 0 ? draftCount : undefined}
               />
             )}
           </li>

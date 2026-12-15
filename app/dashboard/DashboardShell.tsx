@@ -21,6 +21,11 @@ import { GhostButton, PrimaryButton, SecondaryButton } from "@/components/Button
 import { useSelectedLayoutSegment, usePathname } from "next/navigation";
 import { inferRouterOutputs } from "@trpc/server";
 import { AppRouter } from "@/lib/api";
+import { TopNavFrame } from "./shell/TopNavShell";
+import shell from "./shell/shell.module.css";
+
+/** Where a shared control is drawn: in the phone drawer, or in the desktop top bar. */
+type Placement = "sidebar" | "top";
 
 type TeamList = inferRouterOutputs<AppRouter>["teams"]["get"];
 
@@ -49,7 +54,7 @@ function useCurrentTab() {
   return segment ?? path.match(/^\/dashboard\/([^/?]+)/)?.[1] ?? "default";
 }
 
-function TeamDropdown() {
+function TeamDropdown({ placement = "sidebar" }: { placement?: Placement }) {
   const [open, setOpen] = useState(false);
   const { team, teamsLoaded, markTeamsLoaded, setTeam, teamsRefreshCount } = useDashboardEvents();
   const [teams, setTeams] = useState<TeamList>([]);
@@ -112,16 +117,17 @@ function TeamDropdown() {
     };
   }, [open]);
 
-  if (isCollapsed) return null;
+  if (isCollapsed && placement === "sidebar") return null;
 
   const label = team?.name || (teamsLoaded ? "No team" : "Loading…");
+  const top = placement === "top";
 
   return (
     <div className={styles.teamDropdownContainer} ref={containerRef}>
       <button
         type="button"
         ref={triggerRef}
-        className={styles.teamTrigger}
+        className={top ? shell.teamTrigger : styles.teamTrigger}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label={`Team: ${label}. Switch team`}
@@ -138,7 +144,7 @@ function TeamDropdown() {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -4 }}
             transition={{ duration: 0.14, ease: [0.22, 1, 0.36, 1] }}
-            className={styles.teamMenu}
+            className={top ? `${styles.teamMenu} ${shell.teamMenu}` : styles.teamMenu}
             role="menu"
             aria-label="Teams"
             ref={menuRef}
@@ -216,11 +222,12 @@ type SidebarSearchResults = {
 const SEARCH_MIN_CHARS = 2;
 const SEARCH_DEBOUNCE_MS = 250;
 
-function SidebarSearch() {
+function SidebarSearch({ placement = "sidebar" }: { placement?: Placement }) {
   const { team } = useDashboardEvents();
   const { isCollapsed } = useSidebar();
   const router = useRouter();
   const containerRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
 
   const [query, setQuery] = useState("");
   const [isOpen, setIsOpen] = useState(false);
@@ -281,7 +288,25 @@ function SidebarSearch() {
     };
   }, [q, team]);
 
-  if (isCollapsed) return null;
+  // "/" jumps to the top bar search from anywhere that isn't already taking text, as on GitHub.
+  useEffect(() => {
+    if (placement !== "top") return;
+    function onKey(e: KeyboardEvent) {
+      if (e.key !== "/" || e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented) return;
+      const target = e.target as HTMLElement | null;
+      if (target?.closest("input, textarea, select, [contenteditable=''], [contenteditable='true'], [role='dialog']")) return;
+      const input = inputRef.current;
+      if (!input || input.disabled) return;
+      e.preventDefault();
+      input.focus();
+      input.select();
+    }
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [placement]);
+
+  if (isCollapsed && placement === "sidebar") return null;
+  const top = placement === "top";
 
   const parts = results?.parts ?? [];
   const partCategories = results?.partCategories ?? [];
@@ -307,20 +332,25 @@ function SidebarSearch() {
 
   return (
     <div className={styles.sidebarSearchContainer} ref={containerRef}>
-      <div className={styles.sidebarSearchInput}>
+      <div className={top ? `${styles.sidebarSearchInput} ${shell.searchInput}` : styles.sidebarSearchInput}>
         <Search aria-hidden className={styles.sidebarSearchIcon} />
         <input
+          ref={inputRef}
           type="search"
           aria-label="Search parts, box tubes and categories"
+          aria-keyshortcuts={top ? "/" : undefined}
           value={query}
           onChange={(e) => {
             setQuery(e.target.value);
             setIsOpen(true);
           }}
           onFocus={() => setIsOpen(true)}
-          placeholder={team ? "Search" : "Select a team first"}
+          placeholder={team ? (top ? "Search parts, plates, box tubes" : "Search") : "Select a team first"}
           disabled={!team}
         />
+        {top && team && query.length === 0 ? (
+          <kbd className={shell.searchKbd} aria-hidden>/</kbd>
+        ) : null}
         {query.length > 0 && (
           <button
             type="button"
@@ -340,7 +370,7 @@ function SidebarSearch() {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -8 }}
             transition={{ duration: 0.15 }}
-            className={styles.sidebarSearchResults}
+            className={top ? `${styles.sidebarSearchResults} ${shell.searchResults}` : styles.sidebarSearchResults}
           >
             {isLoading ? (
               <div className={styles.sidebarSearchEmpty}>Searching…</div>
@@ -460,12 +490,11 @@ const PRIMARY_NAV: NavItem[] = [
   { key: "plates", href: "/dashboard/plates", label: "Plates", icon: "/dashboard/Sidebar/Plates.svg" },
   { key: "boxtubes", href: "/dashboard/boxtubes", label: "Box tubes", icon: "/dashboard/Sidebar/boxtubes.svg" },
   { key: "queue", href: "/dashboard/queue", label: "Queue", icon: "/dashboard/Sidebar/Queue.svg" },
+  // Drafts now hang off Upload (badge here, link on the Upload page); quantities are edited per plate.
   { key: "upload", href: "/dashboard/upload", label: "Upload", icon: "/dashboard/Sidebar/Upload.svg" },
-  { key: "drafts", href: "/dashboard/drafts", label: "Drafts", icon: "/dashboard/Sidebar/Drafts.svg" },
 ];
 
 const SECONDARY_NAV: NavItem[] = [
-  { key: "quantities", href: "/dashboard/quantities", label: "Quantities", icon: "/dashboard/Sidebar/quantities.svg" },
   { key: "settings", href: "/dashboard/settings/personal", label: "Settings", icon: "/dashboard/Sidebar/settings.svg" },
 ];
 
@@ -707,15 +736,31 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
 }
 
 function ShellFrame({ children }: { children: React.ReactNode }) {
-  const { isDrawerOpen } = useSidebar();
+  const { isDrawerOpen, isMobile } = useSidebar();
+  const tab = useCurrentTab();
+  const { team } = useDashboardEvents();
+
+  // Phones keep the off-canvas drawer; wider screens get the top bar and side nav.
+  if (isMobile) {
+    return (
+      <div className={styles.mainContent}>
+        <Sidebar />
+        <main className={styles.main} data-tour="main" inert={isDrawerOpen || undefined}>
+          <MobileTopBar />
+          {children}
+        </main>
+      </div>
+    );
+  }
+
   return (
-    <div className={styles.mainContent}>
-      <Sidebar />
-      <main className={styles.main} data-tour="main" inert={isDrawerOpen || undefined}>
-        <MobileTopBar />
-        {children}
-      </main>
-    </div>
+    <TopNavFrame
+      tab={tab}
+      teamSwitcher={<TeamDropdown placement="top" />}
+      search={<SidebarSearch key={team?.id ?? "none"} placement="top" />}
+    >
+      {children}
+    </TopNavFrame>
   );
 }
 

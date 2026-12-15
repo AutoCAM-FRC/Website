@@ -1,0 +1,378 @@
+/* Desktop shell, GitHub style: a global bar on top, the tree nav on the left,
+   gold marks where you are. */
+
+.frame {
+  --shell-header-h: 56px;
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  background: var(--bg);
+}
+
+/* ---------- Header ---------- */
+.header {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  background: var(--surface-1);
+  border-bottom: 1px solid var(--border);
+}
+
+.topRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  height: var(--shell-header-h);
+  padding: 0 var(--space-4);
+}
+
+.topLeft,
+.topRight {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.topRight {
+  flex: 0 1 auto;
+}
+
+.brand {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-control);
+}
+
+.brand:hover {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.brand:focus-visible,
+.teamTrigger:focus-visible,
+.iconButton:focus-visible,
+.avatarTrigger:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.crumbSlash {
+  color: var(--border-strong);
+  font-size: 18px;
+  font-weight: 300;
+}
+
+.crumb {
+  color: var(--text-strong);
+  font-size: var(--fs-body);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* Team switcher as the first breadcrumb, like an org name on GitHub. */
+.teamTrigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 240px;
+  height: 32px;
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text-strong);
+  font: 600 var(--fs-body) / 1 var(--font-ui), system-ui, sans-serif;
+  cursor: pointer;
+}
+
+.teamTrigger > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.teamTrigger svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  color: var(--muted);
+}
+
+.teamTrigger:hover,
+.teamTrigger[aria-expanded="true"] {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.teamMenu {
+  right: auto;
+  width: 240px;
+}
+
+/* Search sits on the right like GitHub's, and widens when focused. */
+.searchSlot {
+  width: 290px;
+  transition: width var(--dur-base) var(--ease-out);
+}
+
+.searchSlot:focus-within {
+  width: 360px;
+}
+
+.searchInput {
+  height: 32px;
+}
+
+.searchResults {
+  left: auto;
+  right: 0;
+  width: 420px;
+  max-height: 420px;
+}
+
+/* ---------- Drafts icon: 32px, matching the search field ---------- */
+.iconButton {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  transition: color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out);
+}
+
+.iconButton svg {
+  width: 16px;
+  height: 16px;
+}
+
+.iconButton:hover,
+.iconButtonCurrent {
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text-strong);
+}
+
+/* Count bubble pinned to the icon's top-right corner, ringed in the bar colour. */
+.countBubble {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  box-sizing: border-box;
+  border: 2px solid var(--surface-1);
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font: 600 10px / 14px var(--font-mono), ui-monospace, monospace;
+  text-align: center;
+  pointer-events: none;
+}
+
+/* "+" is the bar's one primary action; sized up from the 28px small button to the search field's 32px. */
+.topRight .newTrigger {
+  width: 32px;
+  height: 32px;
+}
+
+.topRight .newTrigger svg {
+  width: 16px;
+  height: 16px;
+}
+
+/* "/" hint inside the search field, as on GitHub; hidden once you're typing. */
+.searchKbd {
+  flex: none;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  box-sizing: border-box;
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--muted);
+  font: 500 var(--fs-meta) / 16px var(--font-mono), ui-monospace, monospace;
+  text-align: center;
+}
+
+.searchInput:focus-within .searchKbd {
+  display: none;
+}
+
+/* The field's own border shows focus (gold, like other focus rings); no second ring on the inner input. */
+.searchInput:focus-within {
+  border-color: var(--accent);
+}
+
+.searchInput input:focus-visible {
+  outline: none;
+}
+
+/* ---------- Menus (New, account) ---------- */
+.menuAnchor {
+  position: relative;
+  flex: none;
+}
+
+.avatarTrigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+}
+
+.avatarTrigger:hover,
+.avatarTrigger[aria-expanded="true"] {
+  box-shadow: 0 0 0 2px var(--border-strong);
+}
+
+.avatarFallback {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--surface-3);
+  color: var(--muted);
+}
+
+.avatarFallback svg {
+  width: 16px;
+  height: 16px;
+}
+
+.menu {
+  position: absolute;
+  top: calc(100% + var(--space-1));
+  right: 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  width: 240px;
+  padding: var(--space-1);
+  background: var(--surface-2);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+}
+
+.menuHeader {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--space-2);
+  min-width: 0;
+}
+
+.menuHeaderName {
+  color: var(--text-strong);
+  font-size: var(--fs-body);
+  font-weight: 600;
+}
+
+.menuHeaderEmail {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: var(--fs-meta);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.menuItem {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  height: 32px;
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font: 400 var(--fs-body) / 1 var(--font-ui), system-ui, sans-serif;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.menuItem:hover,
+.menuItem:focus-visible {
+  outline: none;
+  background: var(--surface-3);
+  color: var(--text-strong);
+}
+
+.menuIcon {
+  display: inline-flex;
+  color: var(--muted);
+}
+
+.menuIcon svg {
+  width: 16px;
+  height: 16px;
+}
+
+.menuText {
+  flex: 1;
+  min-width: 0;
+}
+
+.menuDivider {
+  height: 1px;
+  margin: var(--space-1) 0;
+  background: var(--border);
+}
+
+/* ---------- Body ---------- */
+.body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.main {
+  flex: 1;
+  min-width: 0;
+  background: var(--bg);
+}
+
+/* The tree nav, under the top bar. */
+.sideNav {
+  position: sticky;
+  top: var(--shell-header-h);
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  width: 256px;
+  height: calc(100vh - var(--shell-header-h));
+  padding: var(--space-3);
+  box-sizing: border-box;
+  background: var(--surface-1);
+  border-right: 1px solid var(--border);
+}
+
+/* The tree nav draws a rule above itself for the rail; not needed here. */
+.sideNav > nav {
+  border-top: 0;
+  padding-top: 0;
+}
+
