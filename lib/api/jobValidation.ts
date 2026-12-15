@@ -8,14 +8,48 @@ import { routeResponse } from './common';
 export const PositiveId = z.number().int().positive();
 export const Assignments = z.array(z.object({ part_id: PositiveId, quantity: z.number().int().positive().max(10000) })).min(1).max(1000);
 export const Stock = z.object({ length:z.number().positive().max(1000), width:z.number().positive().max(1000), true_depth:z.number().positive().max(100), thickness:z.number().positive().max(100), material:z.string().trim().min(1) }).refine(v=>v.true_depth>=v.thickness,{message:'Actual stock is thinner than the declared part thickness'});
-export const Arrangement = z.object({
-  version:z.literal(1), mode:z.literal('conservative-bounding-box'),
+const ArrangementFields = {
+  version:z.literal(1),
   fingerprint:z.string().regex(/^[a-f0-9]{64}$/),
   inputs:z.object({ assignments:Assignments, stock:Stock, files:z.record(z.string(),z.string().regex(/^[a-f0-9]{64}$/)) }),
   placements:z.array(z.object({index:z.number().int().nonnegative(),transform:z.array(z.number()).length(16)})).min(1).max(1000),
   geometry:z.array(z.object({thickness:z.number().positive(),body_count:z.literal(1),supported_geometry:z.literal('single-sided-2.5d'),length:z.number().positive(),width:z.number().positive()})),
   spacing:z.number().positive()
+};
+/**
+ * Where the website's true-shape nest puts one part instance (inches, degrees).
+ * The runner moves the part's lower-left bounding corner (as imported) to the
+ * origin, turns it counter-clockwise by `angle` about the origin, then moves it
+ * by (x, y) from the sheet's lower-left corner. Instances are numbered in
+ * assignment order (by part ID, each repeated by its quantity).
+ */
+export const LayoutPlacement = z.object({ index:z.number().int().nonnegative(), x:z.number(), y:z.number(), angle:z.number() });
+export const MAX_LAYOUT_SPACING = 2;
+export const Layout = z.object({
+  frame:z.number().positive().max(100),
+  spacing:z.number().positive().max(MAX_LAYOUT_SPACING),
+  placements:z.array(LayoutPlacement).min(1).max(1000)
 });
+export type Layout = z.infer<typeof Layout>;
+/**
+ * A runner's approved arrangement. "conservative-bounding-box" comes from the
+ * runner's own packer; "true-shape" from a layout the website sent, checked by
+ * the parts' real outlines.
+ */
+export const Arrangement = z.discriminatedUnion('mode', [
+  z.object({ ...ArrangementFields, mode:z.literal('conservative-bounding-box') }),
+  z.object({ ...ArrangementFields, mode:z.literal('true-shape'), frame:z.number().positive(), proposed:z.array(LayoutPlacement).min(1).max(1000) })
+]);
+/** Sending layouts stays off until every website on the shared database accepts true-shape arrangements. */
+export function trueShapeLayoutsEnabled() { return process.env.AUTOCAM_TRUE_SHAPE_LAYOUTS === '1'; }
+/** Why a layout cannot be sent for these assignments and stock, or null when it can. */
+export function layoutProblem(layout: Layout, assignments: {quantity:number}[], stock: {length:number;width:number}): string|null {
+  const count = assignments.reduce((n, row) => n + row.quantity, 0);
+  const seen = new Set(layout.placements.map(p => p.index));
+  if (layout.placements.length !== count || seen.size !== count || layout.placements.some(p => p.index >= count)) return 'The layout must place every assigned part exactly once. Nest the plate again.';
+  if (2 * layout.frame >= Math.min(stock.length, stock.width)) return 'The edge distance leaves no room on this plate.';
+  return null;
+}
 export type PlateStock = z.infer<typeof Stock>;
 export function plateStock(plate: {length:number;width:number;true_depth:number;category:unknown}): PlateStock {
   const category = plate.category as {thickness:number;material:string};

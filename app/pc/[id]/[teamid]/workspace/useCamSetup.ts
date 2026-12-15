@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { demoFetch } from "@/lib/demo/client";
 import { useMachines, type MachineInfo } from "./useMachines";
+import { diameterOf, endMillId, type LibraryTool } from "../nest/tools";
 
 export interface ToolItem {
   id: string;
@@ -13,6 +14,9 @@ export interface ToolItem {
   /** Fusion tool type, e.g. "flat end mill" or "drill". */
   type?: string;
   default_selected?: boolean;
+  /** End mills only: the nest's id for this cutter, and its diameter in inches. */
+  millId?: string;
+  diameter?: number;
   machine_ids?: number[];
   material_ids?: number[];
 }
@@ -43,7 +47,7 @@ export async function loadToolItems(teamId: string | number): Promise<ToolItem[]
           console.error("Failed to load tool library", library.id, await libraryRes.text());
           return [];
         }
-        const data = (await libraryRes.json()) as { data?: Array<{ guid?: string; description?: string; type?: string; default_selected?: boolean }> };
+        const data = (await libraryRes.json()) as { data?: Array<LibraryTool & { guid?: string }> };
         if (!Array.isArray(data.data)) return [];
         return data.data.map((tool, index) => {
           const guid = tool.guid ?? `tool-${index + 1}`;
@@ -55,6 +59,8 @@ export async function loadToolItems(teamId: string | number): Promise<ToolItem[]
             libraryName: library.name,
             type: typeof tool.type === "string" ? tool.type : undefined,
             default_selected: Boolean(tool.default_selected),
+            millId: endMillId(tool) ?? undefined,
+            diameter: endMillId(tool) ? (diameterOf(tool) ?? undefined) : undefined,
             machine_ids: library.machine_ids,
             material_ids: library.material_ids,
           };

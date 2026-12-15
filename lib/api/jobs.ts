@@ -6,7 +6,7 @@ import { randomUUID } from "node:crypto";
 import { Arrangement } from "./jobValidation";
 import { LEASE_MS, claimFrom, expired, ownsClaim } from "./jobClaims";
 import { and, asc, eq, getTableColumns, isNull, isNotNull, sql } from "drizzle-orm";
-import { JobKind, Jobs } from "../db/schema/cam";
+import { JobKind, Jobs, PlateJobs } from "../db/schema/cam";
 import { TeamKeys } from "../db/schema/entities";
 import zod, { ZodType } from "zod";
 import { createSelectSchema } from "drizzle-zod";
@@ -150,6 +150,15 @@ export const Complete = routeFactory(async (req, authType, tx) => {
     await client.send(new PutObjectCommand({Bucket:process.env.AUTOCAM_BUCKET,Key:`teams/${job.team_id}/jobs/${job.id}`,ACL:'private',Body:bytes,ContentType:job.kind==='plate:arrange'?'image/png':'application/zip'}));
   }
   await tx.update(Jobs).set({response:body.data}).where(eq(Jobs.id,job.id));
+  if(job.kind==='plate:arrange') {
+    // A nest sheet sent to CAM gets its CAM job as soon as the Runner approves its layout.
+    // In a savepoint: a problem queueing CAM must never lose the Runner's result.
+    const link=await tx.query.PlateJobs.findFirst({where:eq(PlateJobs.job_id,job.id)});
+    if(link) {
+      const { advanceNestCam }=await import('./nest');
+      await tx.transaction(sp=>advanceNestCam(sp,link.plate_id)).catch(error=>console.error('Queueing nest CAM failed',error));
+    }
+  }
   return routeResponse(204);
 }, { apiKey: { scopes: [scopes.jobs.process] } });
 

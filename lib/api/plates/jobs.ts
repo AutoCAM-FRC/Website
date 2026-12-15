@@ -6,18 +6,19 @@ import { recordedJob } from "../../tutorial/practice";
 import { Jobs, PartCategoryAssignments, PlateJobs, Plates, Parts } from "@/lib/db/schema/cam";
 import { and, eq, isNull } from "drizzle-orm";
 import zod from "zod";
+import type { Transaction } from "@/lib/db";
 import { registry } from "@/lib/openapi/registry";
 import { apiKey, userSession } from "../auth";
 import { scopeNames as scopes } from "@/lib/scopes";
 import { checkUserTeam, CommonAuthorization, Conflict, parseSchema, routeFactory, routeResponse, ValidationError } from "../common";
 import { Job, queuePositionSubquery } from "../jobs";
 
-import { Assignments, Arrangement, plateStock, ToolSelection, validateToolSelection } from "../jobValidation";
+import { Assignments, Arrangement, Layout, layoutProblem, plateStock, ToolSelection, trueShapeLayoutsEnabled, validateToolSelection } from "../jobValidation";
 
 type PlateCategoryRef = { team_id: number };
 
 const CreateSchema = zod.discriminatedUnion("type", [
-  zod.object({ type: zod.literal("arrange") }),
+  zod.object({ type: zod.literal("arrange"), layout: Layout.optional().openapi({ description: "A true-shape nest to place parts by instead of the runner's bounding-box packer. Accepted only where enabled." }) }),
   ToolSelection.extend({ type: zod.literal("cam"), arrange_job_id: zod.number().int().positive() })
 ]);
 
@@ -115,13 +116,27 @@ export const POST = routeFactory(async (req, authType, tx, plate_id) => {
     (plate?.category as PlateCategoryRef | null)?.team_id
   );
   const body = await parseSchema(await req.json(), CreateSchema);
+  return createPlateJob(tx, authType, plate, body);
+}, { user: { emailVerified: true }, apiKey: { scopes: [scopes.jobs.create] } });
 
+export type PlateJobRequest = zod.infer<typeof CreateSchema>;
+type JobPlate = Parameters<typeof plateStock>[0] & { id: number; category_id: number };
+
+/**
+ * Queue an arrange or CAM job for a plate the caller may use (checked already),
+ * with the same rules as POST /api/plates/{id}/jobs. Returns that route's response.
+ */
+export async function createPlateJob(tx: Transaction, authType: { userId?: string }, plate: JobPlate, body: PlateJobRequest) {
+  const plate_id = plate.id;
   const { type, ...selection } = body;
+  const layout = body.type === "arrange" ? body.layout : undefined;
+  if (layout && !trueShapeLayoutsEnabled()) return routeResponse(422, { message: "This server doesn't send true-shape layouts yet. Arrange without a layout." });
   const tourWorkspace=await tx.query.PracticeWorkspaces.findFirst({where:eq(PracticeWorkspaces.team_id,(plate.category as PlateCategoryRef).team_id)});
   const progress=tourWorkspace?await tx.query.TutorialProgress.findFirst({where:eq(TutorialProgress.user_id,tourWorkspace.owner)}):null;
   const sampleMarker=tourWorkspace?await tx.query.Parts.findFirst({where:and(eq(Parts.category_id,tourWorkspace.category_id),eq(Parts.ticket,'TUTORIAL-EXTRA'))}):null;
   const cachedTour=tourWorkspace&&(tourWorkspace.mode==='demo'||sampleMarker)&&progress&&!progress.completed_at;
   if(cachedTour){
+   if(layout)return routeResponse(422,{message:'The walkthrough uses its own arrangement. Arrange without a layout.'});
    if(plate_id!==tourWorkspace.plate_id)return routeResponse(422,{message:'Use the highlighted walkthrough plate. Finish the tour to process other plates.'});
    try {if(body.type==='cam')await validateToolSelection(tx,(plate.category as PlateCategoryRef).team_id,body,plateStock(plate).material);
     return routeResponse(201,{id:await cachedDemoJob(tx,tourWorkspace,`plate:${type}`,{...selection,plate_id})});
@@ -144,6 +159,8 @@ export const POST = routeFactory(async (req, authType, tx, plate_id) => {
   }
   let stock;
   try { stock=plateStock(plate); } catch { return routeResponse(422,{message:"Invalid dimensions or stock thickness"}); }
+  const problem = layout ? layoutProblem(layout, assignments, stock) : null;
+  if (problem) return routeResponse(422, { message: problem });
   let arrangement;
   let materialId: number | undefined;
   if (body.type === 'cam') {
@@ -159,6 +176,7 @@ export const POST = routeFactory(async (req, authType, tx, plate_id) => {
   const payload={...selection,assignments,plate_id,stock,...(materialId?{material_id:materialId}:{}),...(arrangement?{arrangement}:{})};
   const practice=await tx.query.PracticeWorkspaces.findFirst({where:eq(PracticeWorkspaces.team_id,(plate.category as PlateCategoryRef).team_id)});
   if(practice?.mode==='onboarding') {
+    if(layout) return routeResponse(422,{message:'The tutorial uses its own arrangement. Arrange without a layout.'});
     if(plate_id!==practice.plate_id) return routeResponse(422,{message:'The tutorial only replays its saved battery plate. Finish the tour to use your own workspace.'});
     try { return routeResponse(201,{id:await recordedJob(tx,practice,`plate:${type}`,payload)}); }
     catch(error){return routeResponse(422,{message:error instanceof Error?error.message:'Restore the tutorial preset.'});}
@@ -172,4 +190,4 @@ export const POST = routeFactory(async (req, authType, tx, plate_id) => {
   // Create plate job
   await tx.insert(PlateJobs).values({ job_id: id.id, plate_id });
   return routeResponse(201, id);
-}, { user: { emailVerified: true }, apiKey: { scopes: [scopes.jobs.create] } });
+}

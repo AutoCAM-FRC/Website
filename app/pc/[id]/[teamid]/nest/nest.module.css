@@ -1,0 +1,328 @@
+/* The nest page: header, fields, sheet drawings and part thumbnails. */
+
+.page {
+  width: 100%;
+  padding: var(--space-5) var(--space-6) var(--space-7);
+  box-sizing: border-box;
+}
+
+.mono {
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── Header ─────────────────────────────────────────────────────────────── */
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-5);
+  margin-bottom: var(--space-4);
+}
+
+.title {
+  margin: 0;
+  color: var(--text-strong);
+  font-size: var(--fs-page);
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+
+.titleMono {
+  margin-left: var(--space-1);
+  color: var(--text);
+  font: 500 20px var(--font-mono), ui-monospace, monospace;
+}
+
+.protoBadge {
+  padding: 1px 8px;
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  border-radius: 999px;
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+/* Right side of the header: the sheet buttons. */
+.headerEnd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* ── Fields ─────────────────────────────────────────────────────────────── */
+
+.fieldRow {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-2);
+}
+
+.field {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.fieldLabel {
+  color: var(--muted);
+  font-size: var(--fs-meta);
+}
+
+.fieldBox {
+  display: inline-flex;
+  align-items: center;
+  height: 32px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  background: var(--bg);
+}
+
+.fieldBox:focus-within {
+  border-color: var(--accent);
+}
+
+.fieldInput {
+  height: 100%;
+  padding: 0 0 0 10px;
+  border: 0;
+  background: transparent;
+  color: var(--text-strong);
+  font: 500 14px var(--font-mono), ui-monospace, monospace;
+  -moz-appearance: textfield;
+}
+
+.fieldInput::-webkit-outer-spin-button,
+.fieldInput::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.fieldInput:focus-visible {
+  outline: none;
+}
+
+.fieldSuffix {
+  padding: 0 10px 0 4px;
+  color: var(--muted);
+  font-size: var(--fs-meta);
+}
+
+.fieldHint {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.select {
+  height: 32px;
+  padding: 0 28px 0 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  background: var(--bg);
+  color: var(--text-strong);
+  font: inherit;
+  font-size: var(--fs-secondary);
+}
+
+.select:focus-visible {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.times {
+  padding-bottom: 7px;
+  color: var(--muted);
+}
+
+/* ── Sheet drawing ──────────────────────────────────────────────────────── */
+
+.sheet {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+/* The stock: near black with a faint edge, so the parts carry the color. */
+.sheetStock {
+  fill: #0f0f0f;
+  stroke: rgba(255, 255, 255, 0.12);
+  stroke-width: 1px;
+  vector-effect: non-scaling-stroke;
+}
+
+.sheetGrid line {
+  stroke: rgba(255, 255, 255, 0.04);
+  stroke-width: 1px;
+  vector-effect: non-scaling-stroke;
+}
+
+/* The edge margin: the usable area a touch lighter than the stock, no line. */
+.sheetMargin {
+  fill: rgba(255, 255, 255, 0.018);
+}
+
+.placed {
+  transition: transform 320ms var(--ease-out), opacity var(--dur-fast) var(--ease-out);
+  animation: placeIn 260ms var(--ease-out);
+}
+
+.placed path {
+  fill: color-mix(in srgb, var(--accent) 22%, transparent);
+  stroke: var(--accent);
+  stroke-width: 1px;
+  transition: fill var(--dur-fast) var(--ease-out);
+}
+
+.placedHot path {
+  fill: color-mix(in srgb, var(--accent) 55%, transparent);
+}
+
+.placedDim {
+  opacity: 0.35;
+}
+
+.placedClickable {
+  cursor: pointer;
+}
+
+.placedClickable:hover path {
+  fill: color-mix(in srgb, var(--danger) 35%, transparent);
+  stroke: var(--danger);
+}
+
+@keyframes placeIn {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .placed {
+    transition: none;
+    animation: none;
+  }
+}
+
+/* ── Thumbnails and flags ───────────────────────────────────────────────── */
+
+.thumb {
+  flex: none;
+  border-radius: 6px;
+  background: #16171a;
+}
+
+.thumb path {
+  fill: color-mix(in srgb, var(--accent) 30%, transparent);
+  stroke: var(--accent);
+  stroke-width: 1px;
+  vector-effect: non-scaling-stroke;
+}
+
+.thumbMissing {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border: 1px dashed var(--border-strong);
+  border-radius: 6px;
+  color: var(--muted);
+  font: 600 10px var(--font-mono), ui-monospace, monospace;
+}
+
+.flagBad,
+.flagWarn {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--danger);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.flagWarn {
+  color: var(--accent);
+}
+
+/* ── Cards and messages ─────────────────────────────────────────────────── */
+
+.card {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--surface-1);
+}
+
+.empty {
+  padding: var(--space-6);
+  color: var(--muted);
+  text-align: center;
+}
+
+.error {
+  padding: var(--space-4);
+  border: 1px solid color-mix(in srgb, var(--danger) 50%, transparent);
+  border-radius: var(--radius-card);
+  color: var(--danger);
+}
+
+/* A placed part you can drag off its sheet. */
+.placedGrab {
+  cursor: grab;
+  touch-action: none;
+}
+
+.placedGrab:hover path {
+  fill: color-mix(in srgb, var(--accent) 45%, transparent);
+}
+
+/* ── Title ──────────────────────────────────────────────────────────────── */
+
+.titleRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.back {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-control);
+  color: var(--muted);
+}
+
+.back:hover {
+  background: var(--surface-2);
+  color: var(--text-strong);
+}
+
+/* To the plates workspace, beside the title. */
+.plates {
+  align-self: center;
+  padding: 3px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: var(--fs-meta);
+  text-decoration: none;
+}
+
+.plates:hover {
+  border-color: var(--accent);
+  color: var(--text-strong);
+}

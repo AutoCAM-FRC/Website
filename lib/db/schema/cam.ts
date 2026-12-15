@@ -9,6 +9,8 @@ export const PartCategories = pgTable("part_categories", {
   material: text().notNull(),
   thickness: doublePrecision().notNull(),
   team_id: integer().notNull().references(() => Teams.id, { onDelete: "cascade" }),
+  /** The shared nest page's settings for this material (see lib/api/nest.ts); null until first saved. */
+  nest: jsonb(),
 }, table => [
   unique().on(table.team_id, table.material, table.thickness),
 ]);
@@ -30,6 +32,8 @@ export const Plates = pgTable("plates", {
   length: doublePrecision().notNull(),
   true_depth: doublePrecision().notNull(),
   category_id: integer().notNull().references(() => PartCategories.id, { onDelete: "cascade" }),
+  /** Set on plates that are sheets of the shared nest page (see lib/api/nest.ts); null on other plates. */
+  nest: jsonb(),
 });
 
 export const BoxTubes = pgTable("box_tubes", {
