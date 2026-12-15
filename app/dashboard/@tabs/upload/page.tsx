@@ -7,7 +7,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import styles from "./upload.module.css";
 import { useState, useRef, useCallback, useEffect, Suspense } from "react";
 import { useDashboardEvents } from "@/app/dashboard/dashboardTeam";
-import { Button, GhostButton, PrimaryButton, SecondaryButton } from "@/components/Buttons/Buttons";
+import { Button, GhostButton, LinkButton, PrimaryButton, SecondaryButton } from "@/components/Buttons/Buttons";
 import { CircleAlert, CircleCheck, FileDown, Plus, Upload as UploadIcon } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { PartCategory, Material, Draft, PendingCategory } from "@/app/types";
@@ -61,7 +61,7 @@ function generateTicketId(): string {
 }
 
 function UploadPageContent() {
-  const { team, teamsLoaded, notifyDraftCountChange } = useDashboardEvents();
+  const { team, teamsLoaded, notifyDraftCountChange, draftCount } = useDashboardEvents();
   const router = useRouter();
   const searchParams = useSearchParams();
   const draftIdParam = searchParams.get("draft");
@@ -541,7 +541,16 @@ function UploadPageContent() {
   }
 
   return (
-    <Page title="Upload">
+    <Page
+      title="Upload"
+      actions={
+        draftCount > 0 ? (
+          <LinkButton variant="secondary" size="sm" href="/dashboard/drafts">
+            Drafts ({draftCount})
+          </LinkButton>
+        ) : null
+      }
+    >
       <div className={styles.formShell}>
         <div className={styles.tabs} role="tablist" aria-label="What are you uploading?">
           <button

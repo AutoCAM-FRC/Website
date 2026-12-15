@@ -2,7 +2,7 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import PageSkeleton from "@/components/PageSkeleton/PageSkeleton";
-import { Button } from "@/components/Buttons/Buttons";
+import { Button, LinkButton } from "@/components/Buttons/Buttons";
 import { EmptyState } from "@/components/ui/ui";
 import { useWorkspace } from "./WorkspaceProvider";
 import { usePlateViews } from "./usePlateView";
@@ -24,8 +24,8 @@ function useSelection(): Selection {
   return match ? { kind: "plate", plateId: match.plate.id } : { kind: "unplaced" };
 }
 
-/** Master–detail workspace for one material and thickness. */
-export function Workspace() {
+/** Master–detail workspace for one material and thickness. `nestHref`: where the nest is, when it's the material's main page. */
+export function Workspace({ nestHref }: { nestHref?: string } = {}) {
   const ws = useWorkspace();
   const router = useRouter();
   const selection = useSelection();
@@ -55,7 +55,15 @@ export function Workspace() {
 
   return (
     <div className={styles.page}>
-      <WorkspaceHeader />
+      <WorkspaceHeader
+        actions={
+          nestHref ? (
+            <LinkButton href={nestHref} size="sm">
+              Nest
+            </LinkButton>
+          ) : undefined
+        }
+      />
       <TeamSettingsNotice teamId={ws.teamId} material={ws.category.material} />
       <div className={styles.split}>
         <MasterList selection={selection} onAddPlate={addPlate} />

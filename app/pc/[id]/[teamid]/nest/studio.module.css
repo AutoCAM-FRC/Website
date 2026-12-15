@@ -1,0 +1,1376 @@
+/* Nest studio: the epic stacks in a palette beside every sheet in the run. */
+
+.studio {
+  width: 100%;
+  min-width: 0;
+}
+
+.isDragging,
+.isDragging * {
+  cursor: grabbing !important;
+  user-select: none;
+}
+
+.mono {
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.spacer {
+  flex: 1;
+}
+
+.note {
+  margin: 0 0 var(--space-2);
+  color: var(--muted);
+  font-size: var(--fs-meta);
+}
+
+/* ── Buttons ───────────────────────────────────────────────────────────── */
+
+.button,
+.iconButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  background: var(--surface-1);
+  color: var(--text-strong);
+  font: inherit;
+  font-size: var(--fs-secondary);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
+}
+
+.button {
+  height: 32px;
+  padding: 0 12px;
+}
+
+.iconButton {
+  flex: none;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+}
+
+.button:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+
+.iconButton:hover:not(:disabled) {
+  color: var(--text-strong);
+  background: var(--surface-2);
+}
+
+/* Delete sheet: always red, stronger on hover. */
+.trash {
+  color: color-mix(in srgb, var(--danger) 80%, transparent);
+}
+
+.trash:hover:not(:disabled) {
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 14%, transparent);
+}
+
+.trash:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.button:disabled,
+.iconButton:disabled {
+  cursor: default;
+  opacity: 0.4;
+}
+
+.primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.primary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 88%, white);
+}
+
+.linkButton {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-size: var(--fs-meta);
+  cursor: pointer;
+}
+
+.linkButton:hover {
+  text-decoration: underline;
+}
+
+/* ── Popover ───────────────────────────────────────────────────────────── */
+
+.anchor {
+  position: relative;
+  display: inline-flex;
+}
+
+.popover {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 6px);
+  left: 0;
+  min-width: 280px;
+  padding: var(--space-2);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-card);
+  background: var(--surface-1);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+}
+
+.popoverRight {
+  right: 0;
+  left: auto;
+}
+
+.popFoot {
+  display: flex;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+  padding: var(--space-2) 6px 2px;
+  border-top: 1px solid var(--border);
+}
+
+/* ── End mills ─────────────────────────────────────────────────────────── */
+
+.millList {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.millItem {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.millRow {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  min-height: 32px;
+  padding: 4px 8px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--fs-secondary);
+  text-align: left;
+  cursor: pointer;
+}
+
+.millRow:hover {
+  background: var(--surface-2);
+}
+
+.millRow[aria-selected="true"] {
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  color: var(--text-strong);
+}
+
+.millDia {
+  flex: none;
+  width: 64px;
+  color: var(--text-strong);
+  font: 500 12px var(--font-mono), ui-monospace, monospace;
+}
+
+.millName {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: var(--fs-meta);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.starButton {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--border-strong);
+  cursor: pointer;
+}
+
+.starButton:hover {
+  color: var(--accent);
+}
+
+.starOn {
+  color: var(--accent);
+}
+
+.starOn svg {
+  fill: var(--accent);
+}
+
+/* ── Sheets ────────────────────────────────────────────────────────────── */
+
+.sheets {
+  display: grid;
+  /* A few sheets share the row (2 → halves, 3 → thirds); more wrap at 440px each (2 per row in a 1512px-wide window, 4 at 2560px). */
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr));
+  gap: var(--space-5) var(--space-4);
+  align-content: start;
+  min-width: 0;
+}
+
+/* One sheet: it takes the whole row. */
+.sheetsOne {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* Each sheet in a hairline frame, its caption above it. */
+.sheetCard {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 6px 10px 10px;
+  border: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
+  border-radius: 6px;
+  transition: background-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
+}
+
+.sheetHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+}
+
+.sheetNum {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  color: var(--muted);
+  font: 600 11px var(--font-mono), ui-monospace, monospace;
+}
+
+.sizeInputs {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.sizeInput {
+  width: 34px;
+  height: 22px;
+  padding: 0 2px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text);
+  font: 500 12px var(--font-mono), ui-monospace, monospace;
+  text-align: center;
+  -moz-appearance: textfield;
+}
+
+.sizeInput:hover {
+  border-color: var(--border);
+}
+
+.sizeInput:focus-visible {
+  outline: none;
+  border-color: var(--accent);
+  background: var(--bg);
+}
+
+.sizeInput::-webkit-outer-spin-button,
+.sizeInput::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+/* A group pinned to this sheet. */
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  height: 20px;
+  padding: 0 1px 0 7px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.tagLabel {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tag button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: currentColor;
+  opacity: 0.6;
+  cursor: pointer;
+}
+
+.tag button:hover {
+  opacity: 1;
+}
+
+.sheetBody {
+  position: relative;
+}
+
+.sheetBody svg {
+  max-height: calc(100vh - 300px);
+}
+
+.toast {
+  position: absolute;
+  left: 50%;
+  bottom: var(--space-3);
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--surface-3);
+  color: var(--text-strong);
+  font-size: var(--fs-meta);
+  white-space: nowrap;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+  transform: translateX(-50%);
+  animation: rise 180ms var(--ease-out);
+}
+
+.toastOk {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+@keyframes rise {
+  from { opacity: 0; transform: translate(-50%, 4px); }
+}
+
+.sheetButtons {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* ── Stacks: one per epic ──────────────────────────────────────────────── */
+
+/* Where a dragged stack will land. */
+.markAbove {
+  box-shadow: inset 0 2px 0 var(--accent);
+}
+
+.markBelow {
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+
+.lifted {
+  opacity: 0.35;
+}
+
+.count {
+  flex: none;
+  color: var(--muted);
+  font: 500 11px var(--font-mono), ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.countDone {
+  color: var(--accent);
+}
+
+.chevron {
+  flex: none;
+  color: var(--muted);
+  transition: transform 200ms var(--ease-out), color var(--dur-fast) var(--ease-out);
+}
+
+.stackItem {
+  flex: none;
+  min-width: 0;
+  border-radius: 10px;
+  list-style: none;
+}
+
+/* A stack's name row: click to open its parts under it, drag to pin it all. */
+.stack {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 44px;
+  min-width: 0;
+  padding: 0 10px 0 6px;
+  border-radius: 10px;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out);
+}
+
+.stack:hover,
+.stackOpen {
+  background: var(--surface-1);
+}
+
+.stackOpen .chevron {
+  transform: rotate(180deg);
+  color: var(--text-strong);
+}
+
+.stack:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.stackLabel {
+  flex: 1;
+  overflow: hidden;
+  color: var(--text-strong);
+  font-size: var(--fs-secondary);
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A closed stack: up to three parts fanned out, no frames. */
+.fan {
+  position: relative;
+  flex: none;
+  width: calc(var(--fan) + 14px);
+  height: calc(var(--fan) + 2px);
+  pointer-events: none;
+}
+
+.fanCard {
+  position: absolute;
+  top: calc(2px - var(--i) * 1px);
+  left: calc(var(--i) * 7px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--fan);
+  height: var(--fan);
+  border-radius: 7px;
+  background: var(--surface-2);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+  transform: rotate(calc(var(--i) * 5deg - 2deg));
+}
+
+/* Parts of an open stack, two to a row. */
+.tiles {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px;
+  margin: 0;
+  padding: 4px 0 10px;
+  list-style: none;
+}
+
+.tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 6px;
+  border-radius: 10px;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  transition: background-color var(--dur-fast) var(--ease-out), opacity var(--dur-fast) var(--ease-out);
+}
+
+.tile:hover,
+.tileHot {
+  background: var(--surface-2);
+}
+
+.tileDisabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+.tileThumb {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 60px;
+  margin-bottom: 2px;
+  pointer-events: none;
+}
+
+.tileDone .tileThumb {
+  opacity: 0.45;
+}
+
+.tileName {
+  overflow: hidden;
+  color: var(--text);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tileMeta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 14px;
+  font-size: 10px;
+}
+
+.tileCode {
+  overflow: hidden;
+  color: var(--muted);
+  font: 400 10px var(--font-mono), ui-monospace, monospace;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  opacity: 0.7;
+}
+
+.emptyTile {
+  height: 92px;
+  border: 1px dashed var(--border);
+  border-radius: 10px;
+}
+
+.heldButton {
+  flex: none;
+  margin-left: auto;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--accent);
+  font: inherit;
+  font-size: 10px;
+  cursor: pointer;
+}
+
+/* A part dragged off a sheet, over the stacks: it goes back. */
+.trayOver {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+/* An open stack's parts: always in the page, sliding open from no height. */
+.drawer {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition: grid-template-rows 200ms var(--ease-out), opacity 200ms var(--ease-out);
+}
+
+.drawerOpen {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.drawerInner {
+  min-height: 0;
+  overflow: hidden;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .drawer,
+  .chevron {
+    transition: none;
+  }
+}
+
+/* ── Sheet controls, three ways (?controls=1|2|3) ─────────────────────── */
+
+/* Changed from the material default. */
+.ownDot {
+  display: inline-block;
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--accent);
+  vertical-align: middle;
+}
+
+.popLink {
+  display: block;
+  margin: var(--space-2) 6px 2px;
+}
+
+.popNote {
+  margin: var(--space-2) 6px 2px;
+  color: var(--muted);
+  font-size: var(--fs-meta);
+}
+
+.iconOn,
+.iconOn:hover:not(:disabled) {
+  color: var(--accent);
+}
+
+/* A sheet's nesting status: "Nesting…" with a pulsing dot, then "Nested" with a check. Fixed width. */
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  width: 72px;
+  margin-right: 2px;
+  color: var(--muted);
+  font-size: 11px;
+  white-space: nowrap;
+  transition: color 200ms var(--ease-out);
+}
+
+.statusDone svg {
+  color: var(--accent);
+}
+
+/* Waiting or empty: a hollow dot, no motion. */
+.statusIdle {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  margin: 0 3px;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  opacity: 0.6;
+}
+
+.statusPulse {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  margin: 0 3px;
+  border-radius: 999px;
+  background: var(--accent);
+  animation: statusPulse 1.1s ease-in-out infinite;
+}
+
+@keyframes statusPulse {
+  0%,
+  100% {
+    opacity: 0.25;
+    transform: scale(0.8);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .statusPulse {
+    animation: none;
+    opacity: 0.7;
+  }
+}
+
+/* One settings button per sheet, defaults in the header. */
+.gear {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  transition: color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out);
+}
+
+.gear:hover,
+.gearOn {
+  background: var(--surface-2);
+  color: var(--text-strong);
+}
+
+.gearDot {
+  position: absolute;
+  top: 3px;
+  right: 4px;
+}
+
+.popActions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+  padding: var(--space-2) 6px 2px;
+  border-top: 1px solid var(--border);
+}
+
+.linkButtonMuted {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: var(--fs-meta);
+  cursor: pointer;
+}
+
+.linkButtonMuted:hover:not(:disabled) {
+  color: var(--text-strong);
+  text-decoration: underline;
+}
+
+.linkButtonMuted:disabled {
+  cursor: default;
+  opacity: 0.4;
+}
+
+.defaultsButton {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out);
+}
+
+.defaultsButton:hover,
+.defaultsOn {
+  border-color: var(--border);
+  background: var(--surface-1);
+}
+
+.defaultsLabel {
+  color: var(--text-strong);
+}
+
+/* ── Palette: the stacks in a column beside the sheets ─────────────────── */
+
+.layout {
+  display: grid;
+  grid-template-columns: 236px minmax(0, 1fr);
+  gap: var(--space-5);
+  align-items: start;
+}
+
+.palette {
+  position: sticky;
+  top: var(--space-3);
+  max-height: calc(100vh - 2 * var(--space-3));
+  margin-left: calc(-1 * var(--space-2));
+  overflow-y: auto;
+  border-radius: 12px;
+}
+
+.stacks {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dropOver {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
+}
+
+/* ── Held stack ──────────────────────────────────────────────────────── */
+
+.isHolding,
+.isHolding * {
+  cursor: copy !important;
+}
+
+.hand {
+  position: fixed;
+  z-index: 100;
+  display: flex;
+  padding: 4px;
+  border-radius: 10px;
+  background: var(--surface-1);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5), 0 0 0 1px var(--accent);
+  pointer-events: none;
+  transform: translate(8px, 8px);
+}
+
+.handCount {
+  position: absolute;
+  right: -6px;
+  bottom: -6px;
+  min-width: 20px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font: 700 11px var(--font-mono), ui-monospace, monospace;
+  text-align: center;
+}
+
+/* ── Drag ──────────────────────────────────────────────────────────────── */
+
+.ghost {
+  position: fixed;
+  z-index: 100;
+  padding: 4px;
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  background: var(--surface-1);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5);
+  pointer-events: none;
+  transform: translate(-50%, -60%) rotate(-3deg);
+}
+
+.ghostStack {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 6px 12px 6px 6px;
+  border-color: var(--accent);
+}
+
+.ghostName {
+  color: var(--text-strong);
+  font-size: var(--fs-meta);
+  font-weight: 600;
+}
+
+.shake {
+  animation: shake 300ms;
+}
+
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-4px); }
+  75% { transform: translateX(4px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shake,
+  .toast {
+    animation: none;
+  }
+}
+
+/* ── CAM for one sheet ───────────────────────────────────────────────────── */
+
+.camButton {
+  width: auto;
+  gap: 4px;
+  padding: 0 8px;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+/* A sent sheet's state, where the nesting status was. */
+.camChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 9px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 11px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.cam_busy {
+  color: var(--text);
+}
+
+.cam_done {
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+  color: var(--accent);
+}
+
+.cam_failed {
+  border-color: color-mix(in srgb, var(--danger) 55%, transparent);
+  color: var(--danger);
+}
+
+.camPop {
+  width: 320px;
+  max-height: min(70vh, 560px);
+  overflow: auto;
+}
+
+.camLine {
+  margin: 2px 6px 0;
+  font-size: var(--fs-body, 13px);
+}
+
+.camError {
+  margin: var(--space-2) 6px 0;
+  color: var(--danger);
+  font-size: var(--fs-meta);
+}
+
+.camActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+/* A sheet sent to CAM: its layout is fixed. */
+.sheetLocked {
+  border-color: color-mix(in srgb, var(--accent) 35%, var(--border));
+}
+
+/* Second click deletes. */
+.trashArmed,
+.trashArmed:hover:not(:disabled) {
+  background: var(--danger);
+  color: #fff;
+}
+
+.banner {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-2);
+  padding: 8px 12px;
+  border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--border));
+  border-radius: var(--radius-card);
+  font-size: var(--fs-meta);
+}
+
+/* ── A sent sheet's job, under the sheet ──────────────────────────────────── */
+
+.jobBar {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 2px;
+  padding: 8px 10px 7px;
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--border));
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--accent) 5%, var(--surface-1));
+  font-size: 11px;
+  animation: jobBarIn 320ms var(--ease-out) both;
+}
+
+@keyframes jobBarIn {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+
+.jobTop {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.jobLabel {
+  font-weight: 600;
+  color: var(--text-strong);
+  white-space: nowrap;
+}
+
+.jobTitle {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--muted);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.jobOpen {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 24px;
+  padding: 0 9px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--surface-1);
+  color: var(--text-strong);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.jobOpen:hover {
+  border-color: var(--accent);
+}
+
+.jobOpenDone {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.jobTrack {
+  position: relative;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text) 10%, transparent);
+}
+
+.jobFill {
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+  border-radius: inherit;
+  background: var(--accent);
+  transition: width 700ms var(--ease-out);
+}
+
+/* While the Runner works, a sheen runs along the filled part. */
+.job_busy .jobFill::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, white 45%, transparent), transparent);
+  transform: translateX(-100%);
+  animation: jobSheen 1.6s ease-in-out infinite;
+}
+
+@keyframes jobSheen {
+  to {
+    transform: translateX(100%);
+  }
+}
+
+.job_failed {
+  border-color: color-mix(in srgb, var(--danger) 45%, var(--border));
+  background: color-mix(in srgb, var(--danger) 6%, var(--surface-1));
+}
+
+.job_failed .jobFill {
+  background: var(--danger);
+}
+
+.job_failed .jobLabel {
+  color: var(--danger);
+}
+
+.jobSteps {
+  display: flex;
+  justify-content: space-between;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.stepDone {
+  color: var(--text);
+}
+
+.stepNow {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.job_failed .stepNow {
+  color: var(--danger);
+}
+
+.jobBarLarge {
+  padding: 12px 14px 10px;
+  font-size: var(--fs-meta, 12px);
+}
+
+.jobBarLarge .jobTrack {
+  height: 8px;
+}
+
+.jobBarLarge .jobTitle {
+  white-space: normal;
+}
+
+/* ── Inside a sheet: it full size, CAM beside it ──────────────────────────── */
+
+.focus {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.focusBar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.focusTitle {
+  margin: 0;
+  font-size: var(--fs-section);
+  font-weight: 600;
+  outline: none;
+}
+
+.focusTitle .mono {
+  margin-left: 4px;
+  color: var(--muted);
+  font-size: var(--fs-secondary, 13px);
+  font-weight: 400;
+}
+
+.focusBody {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: var(--space-5);
+  align-items: start;
+}
+
+.focusSheet {
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--border));
+  border-radius: 6px;
+}
+
+.focusSheet svg {
+  display: block;
+  width: 100%;
+  max-height: calc(100vh - 200px);
+}
+
+.focusAside {
+  position: sticky;
+  top: var(--space-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  max-height: calc(100vh - 2 * var(--space-3));
+  overflow-y: auto;
+}
+
+.focusHeading {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin: var(--space-2) 0 0;
+  color: var(--muted);
+  font-size: var(--fs-meta, 12px);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.camPanel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.camPanel .camActions {
+  margin-top: 0;
+}
+
+.focusParts {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--fs-meta, 12px);
+}
+
+.focusParts li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 6px;
+  border-radius: 8px;
+}
+
+.focusPartOn {
+  background: var(--surface-2);
+}
+
+.focusPartName {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+@media (max-width: 900px) {
+  .focusBody {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .focusAside {
+    position: static;
+    max-height: none;
+  }
+}
+
+/* The zoom between a sheet's card and its full-size view. */
+::view-transition-group(nest-sheet-zoom) {
+  animation-duration: 420ms;
+  animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+::view-transition-old(nest-sheet-zoom),
+::view-transition-new(nest-sheet-zoom) {
+  height: 100%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+
+  .jobBar,
+  .job_busy .jobFill::after {
+    animation: none;
+  }
+
+  .jobFill {
+    transition: none;
+  }
+}
+
+/* Tools that don't match the cutter the sheet was nested for: orange, between the yellow accent and red. */
+.toolWarn {
+  --warn-tone: color-mix(in srgb, var(--danger) 55%, var(--accent));
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  border: 1px solid color-mix(in srgb, var(--warn-tone) 55%, var(--border));
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--warn-tone) 10%, var(--surface-1));
+}
+
+.toolWarnLine {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  margin: 0;
+  color: var(--text-strong);
+  font-size: var(--fs-meta);
+  line-height: 1.4;
+}
+
+.toolWarnLine svg {
+  flex: none;
+  margin-top: 1px;
+  color: var(--warn-tone);
+}
+
+.toolWarnLine span {
+  flex: 1;
+}
+
+.toolWarnFix {
+  flex: none;
+  padding: 1px 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--surface-1);
+  color: var(--text-strong);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.toolWarnFix:hover {
+  border-color: var(--accent);
+}
+
+/* ── A sent sheet's job, along the card's bottom edge ──────────────────── */
+
+.jobEdge {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  /* Out to the card's edges, so the line runs along its border. */
+  margin: 2px -10px -10px;
+  animation: jobBarIn 320ms var(--ease-out) both;
+}
+
+.jobEdgeRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 0 10px;
+  font-size: 11px;
+}
+
+.jobEdgeLine {
+  height: 3px;
+  overflow: hidden;
+  border-radius: 0 0 6px 6px;
+  background: color-mix(in srgb, var(--text) 9%, transparent);
+}
+
+.jobEdgeLine .jobFill {
+  border-radius: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .jobEdge {
+    animation: none;
+  }
+}
