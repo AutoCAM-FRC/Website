@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, type ReactNode } from "react";
-import { usePathname, useSearchParams } from "next/navigation";
+import { useMemo, type MouseEvent, type ReactNode } from "react";
+import { useSearchParams } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import PageSkeleton from "@/components/PageSkeleton/PageSkeleton";
 import { formatInches } from "../workspace/model";
@@ -12,7 +12,6 @@ import styles from "./nest.module.css";
 
 export function NestPrototype() {
   const params = useSearchParams();
-  const pathname = usePathname();
   // Demo: ?x=5 nests every quantity ×5, in this browser only. Without it the nest is shared and saved.
   const asked = Number(params.get("x"));
   const multiplier =
@@ -34,7 +33,7 @@ export function NestPrototype() {
     );
   if (loading || !ws.category) return <PageSkeleton />;
 
-  const header = (actions?: ReactNode) => (
+  const header = (actions?: ReactNode, onBack?: (e: MouseEvent<HTMLAnchorElement>) => void) => (
     <>
       <header className={styles.header}>
         <div className={styles.titleRow}>
@@ -42,6 +41,7 @@ export function NestPrototype() {
             href="/dashboard/plates"
             className={styles.back}
             aria-label="Back to materials"
+            onClick={onBack}
           >
             <ArrowLeft size={16} />
           </Link>
@@ -51,13 +51,6 @@ export function NestPrototype() {
               {formatInches(ws.category?.thickness ?? 0)} in
             </span>
           </h1>
-          <Link
-            href={`${pathname.replace(/\/nest$/, "")}?view=plates`}
-            className={styles.plates}
-            title="Every plate for this material, one at a time"
-          >
-            Plates
-          </Link>
           {live ? null : (
             <span
               className={styles.protoBadge}

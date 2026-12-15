@@ -1,8 +1,8 @@
 import { DeleteObjectCommand } from "@aws-sdk/client-s3";
-import { and, desc, eq, inArray, isNotNull, isNull } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, isNull, ne, sql } from "drizzle-orm";
 import type { NextRequest } from "next/server";
 import type { Transaction } from "@/lib/db";
-import { Jobs, PartCategories, Parts, PlateJobs, Plates } from "@/lib/db/schema/cam";
+import { DeletedPlates, Jobs, PartCategories, PartCategoryAssignments, Parts, PlateJobs, Plates } from "@/lib/db/schema/cam";
 import {
   DEFAULT_NEST_DEFAULTS,
   NestCamPost,
@@ -19,6 +19,7 @@ import {
 import { scopeNames as scopes } from "@/lib/scopes";
 import { client } from "../aws";
 import { checkUserTeam, parseSchema, routeFactory, routeResponse } from "./common";
+import { finishedTickets, type DeletedPlatePart } from "./deletedPlates";
 import { ToolSelection, validateToolSelection } from "./jobValidation";
 import { reserveAssignments } from "./pc/assignments";
 import { createPlateJob } from "./plates/jobs";
@@ -354,6 +355,83 @@ export const PostUnlock = routeFactory(async (req, authType, tx, id) => {
   await reserveAssignments(tx, plate.id, category.id, [], true);
   await tx.update(Plates).set({ nest: { ...plateNest(plate), locked: null, cam: null, layout: null } }).where(eq(Plates.id, plate.id));
   await saveCategory(tx, category, categoryNest(category.nest), true);
+  const saved = await tx.query.PartCategories.findFirst({ where: eq(PartCategories.id, category.id) });
+  return routeResponse(200, await loadDoc(tx, saved!));
+}, { user: { emailVerified: true }, apiKey: { scopes: [scopes.plates.write] } });
+
+/**
+ * POST /api/pc/{id}/nest/finish: a sent sheet was cut, so delete it. Its
+ * copies count as made (they don't go back to unplaced). A part with nothing
+ * left to make, unplaced or on another plate, is deleted too; others keep
+ * their count left. The sheet is kept in deleted_plates for the Jira connector.
+ */
+export const PostFinish = routeFactory(async (req, authType, tx, id) => {
+  const category = await lockCategory(tx, authType, id);
+  const body = await parseSchema(await req.json(), NestUnlockPost);
+  const [plate] = await tx.select().from(Plates).where(and(eq(Plates.id, body.plate_id), eq(Plates.category_id, category.id), isNotNull(Plates.nest))).for("update");
+  if (!plate) return routeResponse(404);
+  if (!plateNest(plate).locked) return routeResponse(409, { message: "Send this sheet to CAM before deleting it as cut." });
+  if (await activeJob(tx, plate.id)) return routeResponse(409, { message: "Wait for this sheet's job to finish." });
+  const { arrange, cam } = (await latestJobs(tx, [plate.id])).get(plate.id) ?? {};
+  const camJob = cam && (!arrange || cam.id > arrange.id) ? cam : undefined;
+  if (jobState(camJob)?.status !== "done") return routeResponse(409, { message: "This sheet's CAM isn't done yet." });
+
+  const onSheet = await tx
+    .select({ part: Parts, made: PartCategoryAssignments.quantity })
+    .from(PartCategoryAssignments)
+    .innerJoin(Parts, eq(PartCategoryAssignments.part_id, Parts.id))
+    .where(eq(PartCategoryAssignments.plate_id, plate.id))
+    .orderBy(Parts.id)
+    .for("update", { of: Parts });
+  // Made: off this plate without going back to unplaced.
+  await tx.delete(PartCategoryAssignments).where(eq(PartCategoryAssignments.plate_id, plate.id));
+
+  const parts: DeletedPlatePart[] = [];
+  for (const { part, made } of onSheet) {
+    const [{ elsewhere }] = await tx
+      .select({ elsewhere: sql<number>`coalesce(sum(${PartCategoryAssignments.quantity}), 0)::int` })
+      .from(PartCategoryAssignments)
+      .where(and(eq(PartCategoryAssignments.part_id, part.id), ne(PartCategoryAssignments.plate_id, plate.id)));
+    const left = part.quantity + elsewhere;
+    parts.push({
+      part_id: part.id,
+      name: part.name,
+      epic: part.epic,
+      ticket: part.ticket,
+      made,
+      original_quantity: part.original_quantity,
+      left,
+      done: left === 0,
+    });
+  }
+  const done = parts.filter((p) => p.done).map((p) => p.part_id);
+  if (done.length) await tx.delete(Parts).where(inArray(Parts.id, done));
+
+  const tickets = [...new Set(parts.map((p) => p.ticket).filter(Boolean))].sort();
+  const finished = await finishedTickets(tx, category.team_id, tickets);
+  await tx.insert(DeletedPlates).values({
+    team_id: category.team_id,
+    deleted_by: authType.userId ?? null,
+    plate_id: plate.id,
+    name: plate.name,
+    width: plate.width,
+    length: plate.length,
+    true_depth: plate.true_depth,
+    category_id: category.id,
+    material: category.material,
+    thickness: category.thickness,
+    cam_job_id: camJob!.id,
+    parts,
+    tickets: tickets.map((ticket) => ({ ticket, done: finished.has(ticket) })),
+  });
+
+  // The plate and its jobs go the way a removed sheet's do; its assignments are already gone.
+  await dropSheet(tx, plate);
+  const state = categoryNest(category.nest);
+  const held = Object.fromEntries(Object.entries(state.held).filter(([partId]) => !done.includes(Number(partId))));
+  await saveCategory(tx, category, { ...state, held }, true);
+  for (const partId of done)
+    await client.send(new DeleteObjectCommand({ Bucket: process.env.AUTOCAM_BUCKET, Key: `teams/${category.team_id}/pc/${category.id}/parts/${partId}` })).catch(() => {});
   const saved = await tx.query.PartCategories.findFirst({ where: eq(PartCategories.id, category.id) });
   return routeResponse(200, await loadDoc(tx, saved!));
 }, { user: { emailVerified: true }, apiKey: { scopes: [scopes.plates.write] } });

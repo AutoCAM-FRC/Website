@@ -12,13 +12,13 @@ import styles from "./shell.module.css";
 export const SECTIONS: NavItem[] = [
   { key: "plates", href: "/dashboard/plates", label: "Plates", icon: "/dashboard/Sidebar/Plates.svg" },
   { key: "boxtubes", href: "/dashboard/boxtubes", label: "Box tubes", icon: "/dashboard/Sidebar/boxtubes.svg" },
-  { key: "queue", href: "/dashboard/queue", label: "Queue", icon: "/dashboard/Sidebar/Queue.svg" },
+  { key: "deleted", href: "/dashboard/deleted", label: "Recently deleted", icon: "/dashboard/Sidebar/Deleted.svg" },
 ];
 
 const PAGE_LABELS: Record<string, string> = {
   plates: "Plates",
   boxtubes: "Box tubes",
-  queue: "Queue",
+  deleted: "Recently deleted",
   upload: "Upload",
   drafts: "Drafts",
   settings: "Settings",

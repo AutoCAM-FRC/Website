@@ -11,6 +11,7 @@ import "./user";
 import "./auth";
 import "./tools";
 import "./jobs";
+import "./deletedPlates";
 
 export const appRouter = router({
   teams

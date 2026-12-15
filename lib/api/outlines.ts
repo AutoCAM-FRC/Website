@@ -1,6 +1,6 @@
 import { GetObjectCommand, HeadObjectCommand } from "@aws-sdk/client-s3";
 import { eq } from "drizzle-orm";
-import { client } from "../aws";
+import { client, isMissingObject } from "../aws";
 import { PartCategories, Parts } from "@/lib/db/schema/cam";
 import { DxfError, parseDxf, type Point } from "@/lib/nesting/dxf";
 import { scopeNames as scopes } from "../scopes";
@@ -70,7 +70,15 @@ export const GET = routeFactory(async (req, authType, tx, id) => {
   const outlines = await Promise.all(
     parts.map((part) =>
       outlineFor(part, pc!.team_id).catch(
-        (error): PartOutline => ({ part_id: part.id, kind: "unknown", error: error instanceof Error ? error.message : "Couldn’t read the part file." })
+        (error): PartOutline => ({
+          part_id: part.id,
+          kind: "unknown",
+          error: isMissingObject(error)
+            ? "No part file: upload its DXF again."
+            : error instanceof Error && error.message && error.message !== "UnknownError"
+              ? error.message
+              : "Couldn’t read the part file.",
+        })
       )
     )
   );

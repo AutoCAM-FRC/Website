@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { ArrowUpRight, Download, Lock, LockOpen, Send, TriangleAlert } from "lucide-react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { ArrowUpRight, Check, Download, LoaderCircle, Lock, LockOpen, Send, Trash2, TriangleAlert } from "lucide-react";
 import { MachinePicker, ToolPicker } from "@/components/StepLayout/CamPickers";
 import { hasDownloadableResult, resultError } from "@/lib/jobResult";
 import type { NestSheetDoc } from "@/lib/nesting/nestDoc";
@@ -40,7 +40,7 @@ interface JobStatus {
 export function lockedStatus(sheet: NestSheetDoc): JobStatus {
   const { arrange, camJob } = sheet;
   if (camJob?.status === "done")
-    return { label: "CAM ready", title: "CAM is done: download the programs", tone: "done", progress: 100, step: 2 };
+    return { label: "CAM ready", title: "", tone: "done", progress: 100, step: 2 };
   if (camJob?.status === "failed")
     return { label: "CAM failed", title: camJob.message ?? "CAM failed", tone: "failed", progress: 100, step: 1 };
   if (camJob?.status === "running")
@@ -56,6 +56,99 @@ export function lockedStatus(sheet: NestSheetDoc): JobStatus {
 }
 
 const STEPS = ["Layout check", "CAM", "Ready"] as const;
+
+/** Whether this browser has downloaded a CAM job's programs: Delete waits for it. */
+const downloadedKey = (jobId: number) => `autocam:cam-downloaded:${jobId}`;
+const downloadedEvent = "autocam:cam-downloaded";
+export function useDownloaded(jobId: number | null) {
+  return useSyncExternalStore(
+    (notify) => {
+      window.addEventListener(downloadedEvent, notify);
+      window.addEventListener("storage", notify);
+      return () => {
+        window.removeEventListener(downloadedEvent, notify);
+        window.removeEventListener("storage", notify);
+      };
+    },
+    () => jobId !== null && window.localStorage.getItem(downloadedKey(jobId)) !== null,
+    () => false,
+  );
+}
+function markDownloaded(jobId: number) {
+  window.localStorage.setItem(downloadedKey(jobId), new Date().toISOString());
+  window.dispatchEvent(new Event(downloadedEvent));
+}
+
+/**
+ * Asks before deleting a cut sheet. A modal <dialog>: Escape or a click
+ * outside it dismisses it, which does neither action.
+ */
+export function DeleteSheetDialog({
+  title,
+  body,
+  cancelLabel,
+  onDelete,
+  onCancel,
+  onDismiss,
+}: {
+  title: string;
+  body: string;
+  cancelLabel: string;
+  onDelete: () => Promise<void>;
+  /** The cancel button: keep the sheet. */
+  onCancel: () => void;
+  /** Escape, or a click outside: back to where you were. */
+  onDismiss: () => void;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    const dialog = ref.current;
+    if (dialog && !dialog.open) dialog.showModal();
+    return () => dialog?.close();
+  }, []);
+  const remove = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await onDelete();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Couldn’t delete the sheet.");
+      setBusy(false);
+    }
+  };
+  return (
+    <dialog
+      ref={ref}
+      className={styles.dialog}
+      aria-labelledby="delete-sheet-title"
+      onCancel={(e) => {
+        e.preventDefault();
+        if (!busy) onDismiss();
+      }}
+      onClick={(e) => e.target === ref.current && !busy && onDismiss()}
+    >
+      <h2 id="delete-sheet-title" className={styles.dialogTitle}>
+        {title}
+      </h2>
+      <p className={styles.dialogBody}>{body}</p>
+      {error ? <p className={styles.camError}>{error}</p> : null}
+      <div className={styles.camActions}>
+        <button type="button" className={styles.button} disabled={busy} onClick={onCancel}>
+          {cancelLabel}
+        </button>
+        <button type="button" className={`${styles.button} ${styles.dangerButton}`} disabled={busy} onClick={remove} autoFocus>
+          <Trash2 size={14} /> {busy ? "Deleting…" : "Delete"}
+        </button>
+      </div>
+    </dialog>
+  );
+}
+
+/** What deleting a cut sheet does to its parts, in a sentence. */
+export const deleteSheetBody = (copies: number) =>
+  `${copies === 1 ? "Its part counts" : `Its ${copies} parts count`} as made. Parts with copies still to make stay.`;
 
 /**
  * Where a sent sheet's job is. Under the sheet: one line of status and Open
@@ -93,7 +186,7 @@ export function SheetJobBar({
 
   if (!large)
     return (
-      <div className={`${styles.jobEdge} ${tone}`} title={status.title}>
+      <div className={`${styles.jobEdge} ${tone}`} title={status.title || undefined}>
         <div className={styles.jobEdgeRow}>
           {status.tone === "busy" ? <span className={styles.statusPulse} aria-hidden /> : <Lock size={12} aria-hidden />}
           <span className={styles.jobLabel}>{status.label}</span>
@@ -115,21 +208,38 @@ export function SheetJobBar({
       </div>
     );
 
+  // Inside the sheet: the status, then one bar per step with its name under it.
+  const stepTone = (i: number) =>
+    done || i < status.step ? styles.segDone : i === status.step ? (status.tone === "failed" ? styles.segFailed : styles.segNow) : "";
   return (
-    <div className={`${styles.jobBar} ${styles.jobBarLarge} ${tone}`}>
-      <div className={styles.jobTop}>
-        {status.tone === "busy" ? <span className={styles.statusPulse} aria-hidden /> : <Lock size={12} aria-hidden />}
-        <span className={styles.jobLabel}>{status.label}</span>
-        <span className={styles.jobTitle}>{status.title}</span>
-      </div>
-      {progress(styles.jobTrack, status.progress)}
-      <ol className={styles.jobSteps} aria-hidden>
+    <div className={`${styles.camCard} ${styles[`camCard_${status.tone}`]}`}>
+      <span className={styles.camCardLabel}>
+        {done ? (
+          <Check size={15} strokeWidth={2.5} aria-hidden />
+        ) : status.tone === "failed" ? (
+          <TriangleAlert size={15} aria-hidden />
+        ) : (
+          <LoaderCircle size={15} className={styles.camCardSpin} aria-hidden />
+        )}
+        {status.label}
+      </span>
+      <ol
+        className={styles.camSegs}
+        role="progressbar"
+        aria-label={`${label} CAM job`}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={status.progress}
+        aria-valuetext={status.label}
+      >
         {STEPS.map((name, i) => (
-          <li key={name} className={i < status.step || done ? styles.stepDone : i === status.step ? styles.stepNow : undefined}>
-            {name}
+          <li key={name} className={stepTone(i)}>
+            <span className={styles.camSegTrack} />
+            <span className={styles.camSegName}>{name}</span>
           </li>
         ))}
       </ol>
+      {!done && status.title ? <p className={styles.camCardSub}>{status.title}</p> : null}
     </div>
   );
 }
@@ -157,7 +267,7 @@ export function SheetCamButton({
       <button
         type="button"
         className={`${styles.camChip} ${styles[`cam_${status.tone}`]}`}
-        title={`${status.title}. Open the sheet for more.`}
+        title={status.title ? `${status.title}. Open the sheet for more.` : "Open the sheet for more."}
         data-cam
         onPointerDown={(e) => e.stopPropagation()}
         onClick={onOpen}
@@ -185,7 +295,8 @@ export function SheetCamButton({
 
 /**
  * Inside a sheet: CAM for it. Not sent yet: machine, tools and Send. Sent: the
- * job's progress, Download once CAM is done, and Unlock to nest it again.
+ * job's progress, Download once CAM is done, and Unlock to nest it again. Once
+ * the programs are downloaded, Delete removes the cut sheet and its parts.
  */
 export function SheetCamPanel({
   sheet,
@@ -193,6 +304,7 @@ export function SheetCamPanel({
   cam,
   onSend,
   onUnlock,
+  onDelete,
   label,
   warnings = [],
 }: {
@@ -203,10 +315,15 @@ export function SheetCamPanel({
   warnings?: ToolWarning[];
   onSend: (selection: CamSelection) => Promise<void>;
   onUnlock: () => Promise<void>;
+  /** The sheet was cut: delete it; its parts count as made. */
+  onDelete: () => Promise<void>;
   label: string;
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState(false);
+  const camDone = sheet?.locked && sheet.camJob?.status === "done" ? sheet.camJob : null;
+  const downloaded = useDownloaded(camDone?.id ?? null);
 
   const run = async (work: () => Promise<void>) => {
     setBusy(true);
@@ -222,7 +339,7 @@ export function SheetCamPanel({
 
   if (sheet?.locked) {
     const status = lockedStatus(sheet);
-    const camDone = sheet.camJob?.status === "done" ? sheet.camJob : null;
+    const copies = Object.values(sheet.locked.counts).reduce((n, c) => n + c, 0);
     const download = () =>
       run(async () => {
         // Signed links expire in minutes: ask for a fresh one on every click.
@@ -234,28 +351,51 @@ export function SheetCamPanel({
         link.download = `${label.replace(/\s+/g, "-").toLowerCase()}-cam`;
         link.rel = "noopener noreferrer";
         link.click();
+        markDownloaded(camDone!.id);
       });
     return (
       <div className={styles.camPanel}>
         <SheetJobBar sheet={sheet} label={label} large />
-        <p className={styles.popNote}>This layout is locked: its parts are on this plate and nothing re-nests it.</p>
         {error ? <p className={styles.camError}>{error}</p> : null}
-        <div className={styles.camActions}>
-          <button
-            type="button"
-            className={styles.button}
-            disabled={busy || status.tone === "busy"}
-            title={status.tone === "busy" ? "Wait for the Runner to finish" : "Nest this sheet again; its parts go back to unplaced"}
-            onClick={() => run(onUnlock)}
-          >
-            <LockOpen size={14} /> Unlock
-          </button>
+        <div className={styles.camButtons}>
           {camDone ? (
-            <button type="button" className={`${styles.button} ${styles.primary}`} disabled={busy} onClick={download}>
-              <Download size={14} /> Download CAM
+            <button type="button" className={`${styles.button} ${styles.primary} ${styles.bigButton}`} disabled={busy} onClick={download}>
+              <Download size={16} /> Download
             </button>
           ) : null}
+          <div className={styles.camSecondary}>
+            <button
+              type="button"
+              className={styles.button}
+              disabled={busy || status.tone === "busy"}
+              title={status.tone === "busy" ? "Wait for the Runner to finish" : "Nest this sheet again; its parts go back to unplaced"}
+              onClick={() => run(onUnlock)}
+            >
+              <LockOpen size={14} /> Unlock
+            </button>
+            {camDone ? (
+              <button
+                type="button"
+                className={`${styles.button} ${styles.dangerButton}`}
+                disabled={busy || !downloaded}
+                title={downloaded ? "It’s cut: delete the sheet and the parts on it" : "Download the CAM first"}
+                onClick={() => setConfirming(true)}
+              >
+                <Trash2 size={14} /> Delete
+              </button>
+            ) : null}
+          </div>
         </div>
+        {confirming ? (
+          <DeleteSheetDialog
+            title={`Delete ${label}?`}
+            body={deleteSheetBody(copies)}
+            cancelLabel="Cancel"
+            onDelete={onDelete}
+            onCancel={() => setConfirming(false)}
+            onDismiss={() => setConfirming(false)}
+          />
+        ) : null}
       </div>
     );
   }

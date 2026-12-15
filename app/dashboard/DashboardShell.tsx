@@ -489,7 +489,7 @@ function SidebarSearch({ placement = "sidebar" }: { placement?: Placement }) {
 const PRIMARY_NAV: NavItem[] = [
   { key: "plates", href: "/dashboard/plates", label: "Plates", icon: "/dashboard/Sidebar/Plates.svg" },
   { key: "boxtubes", href: "/dashboard/boxtubes", label: "Box tubes", icon: "/dashboard/Sidebar/boxtubes.svg" },
-  { key: "queue", href: "/dashboard/queue", label: "Queue", icon: "/dashboard/Sidebar/Queue.svg" },
+  { key: "deleted", href: "/dashboard/deleted", label: "Recently deleted", icon: "/dashboard/Sidebar/Deleted.svg" },
   // Drafts now hang off Upload (badge here, link on the Upload page); quantities are edited per plate.
   { key: "upload", href: "/dashboard/upload", label: "Upload", icon: "/dashboard/Sidebar/Upload.svg" },
 ];

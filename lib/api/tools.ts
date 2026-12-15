@@ -7,7 +7,7 @@ import { registry } from "../openapi/registry";
 import { apiKey, userSession } from "./auth";
 import { teamIdFromDigest } from "../auth/server";
 import { and, eq, notInArray } from "drizzle-orm";
-import { client } from "../aws";
+import { client, isMissingObject } from "../aws";
 import { DeleteObjectCommand, GetObjectCommand, PutObjectCommand } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 
@@ -320,10 +320,16 @@ export const LibraryGET = routeFactory(async (req, authType, tx, id) => {
   await checkUserTeam(tx, authType, tool.team_id);
 
   // Fetch the JSON file from S3
-  const response = await client.send(new GetObjectCommand({
-    Bucket: process.env.AUTOCAM_BUCKET,
-    Key: `teams/${tool.team_id}/tools/${id}`
-  }));
+  let response;
+  try {
+    response = await client.send(new GetObjectCommand({
+      Bucket: process.env.AUTOCAM_BUCKET,
+      Key: `teams/${tool.team_id}/tools/${id}`
+    }));
+  } catch (error) {
+    if (isMissingObject(error)) return routeResponse(404, { error: "Tool library file not found" });
+    throw error;
+  }
 
   if (!response.Body) {
     return routeResponse(404, { error: "Tool library file not found" });
