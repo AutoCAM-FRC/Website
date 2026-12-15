@@ -4,14 +4,15 @@ import styles from "./page.module.css";
 import { motion } from "framer-motion";
 import HeroBackground from "@/components/HeroBackground/HeroBackground";
 import localFont from "next/font/local";
-import { Roboto } from "next/font/google";
 
 const zalando = localFont({
   src: "../public/index/ZalandoSansExpanded-VariableFont_wght.ttf",
   variable: "--font-zalando",
 });
-const roboto = Roboto({
-  subsets: ["latin"],
+// Served from the repo (app/fonts, OFL) so the build needs no Google fetch.
+const roboto = localFont({
+  src: "./fonts/roboto-latin-wght-normal.woff2",
+  weight: "100 900",
   variable: "--font-roboto",
   display: "swap",
 });
