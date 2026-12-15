@@ -12,11 +12,10 @@ import { usePlatesOverview, type CategoryRow, type ProgressBucket } from "./useP
 import styles from "./plates.module.css";
 
 const BUCKETS: Array<{ key: ProgressBucket; tone: StageTone; label: (n: number) => string }> = [
-  { key: "ready", tone: "success", label: (n) => `${n} ready` },
-  { key: "running", tone: "running", label: (n) => `${n} running` },
+  { key: "ready", tone: "success", label: (n) => `${n} CAM ready` },
+  { key: "running", tone: "running", label: (n) => `${n} in CAM` },
   { key: "attention", tone: "danger", label: (n) => `${n} failed` },
-  { key: "toCam", tone: "neutral", label: (n) => `${n} to CAM` },
-  { key: "toArrange", tone: "neutral", label: (n) => `${n} to arrange` },
+  { key: "notSent", tone: "neutral", label: (n) => `${n} not sent` },
 ];
 
 function Progress({ row }: { row: CategoryRow }) {
@@ -48,7 +47,7 @@ function OverviewRow({ row, teamId }: { row: CategoryRow; teamId: number }) {
       <td className={`${styles.num} num`} data-unit="to place">
         {row.leftToPlace}
       </td>
-      <td className={`${styles.num} num`} data-unit={row.plateCount === 1 ? "plate" : "plates"}>
+      <td className={`${styles.num} num`} data-unit={row.plateCount === 1 ? "sheet" : "sheets"}>
         {row.plateCount}
       </td>
       <td className={styles.progress}>
@@ -89,7 +88,7 @@ export default function Plates() {
                 </th>
                 <th scope="col" className={styles.num}>Parts</th>
                 <th scope="col" className={styles.num}>To place</th>
-                <th scope="col" className={styles.num}>Plates</th>
+                <th scope="col" className={styles.num}>Sheets</th>
                 <th scope="col">
                   <span className={styles.srOnly}>Progress</span>
                 </th>

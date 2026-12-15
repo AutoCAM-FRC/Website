@@ -40,7 +40,7 @@ function categoryChildren(categories: SidebarCategory[], teamId: number, current
     label: cat.material,
     detail: formatThickness(cat.thickness),
     count: cat.plateCount,
-    countLabel: cat.plateCount === 1 ? "plate" : "plates",
+    countLabel: cat.plateCount === 1 ? "sheet" : "sheets",
     current: cat.id === currentId,
   }));
 }
