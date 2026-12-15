@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { demoFetch } from "@/lib/demo/client";
+import { useDashboardEvents } from "@/app/dashboard/dashboardTeam";
 import {
   DEFAULT_NEST_DEFAULTS,
   type NestDoc,
@@ -79,13 +80,20 @@ const editOf = (doc: NestDoc): NestEdit => ({
   })),
 });
 
-/** An unsaved edit moved onto a newer saved nest: its version, and plate ids for sheets saved meanwhile. */
+/**
+ * An unsaved edit moved onto a newer saved nest: its version, plate ids for
+ * sheets saved meanwhile, and without saved sheets the server no longer has
+ * (deleted as cut, or by someone else).
+ */
 function rebase(edit: NestEdit, doc: NestDoc): NestEdit {
   const ids = new Map(doc.sheets.map((s) => [s.key, s.plate_id]));
+  const plates = new Set(doc.sheets.map((s) => s.plate_id));
   return {
     ...edit,
     version: doc.version,
-    sheets: edit.sheets.map((s) => (s.plate_id || !ids.has(s.key) ? s : { ...s, plate_id: ids.get(s.key) })),
+    sheets: edit.sheets
+      .filter((s) => !s.plate_id || plates.has(s.plate_id))
+      .map((s) => (s.plate_id || !ids.has(s.key) ? s : { ...s, plate_id: ids.get(s.key) })),
   };
 }
 
@@ -115,9 +123,18 @@ export function useSharedNest(categoryId: number, live: boolean): SharedNest {
   const shared = useRef(new Map<number, string>());
   const base = useRef(`/api/pc/${categoryId}/nest`);
 
+  // The dashboard sidebar counts each material's parts; a sheet deleted as cut can delete some, so reload it then.
+  const { notifyCategoriesChanged } = useDashboardEvents();
+  const notifyRef = useRef(notifyCategoriesChanged);
+  useEffect(() => {
+    notifyRef.current = notifyCategoriesChanged;
+  }, [notifyCategoriesChanged]);
+
   const adopt = useCallback((next: NestDoc) => {
+    const before = docRef.current?.sheets.length;
     docRef.current = next;
     setDoc(next);
+    if (before !== undefined && before !== next.sheets.length) notifyRef.current();
     if (pendingRef.current) {
       pendingRef.current = rebase(pendingRef.current, next);
       setPending(pendingRef.current);

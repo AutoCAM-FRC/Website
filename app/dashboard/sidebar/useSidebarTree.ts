@@ -8,7 +8,7 @@ export interface SidebarCategory {
   id: number;
   material: string;
   thickness: number;
-  plateCount: number | null;
+  partCount: number | null;
 }
 
 export interface SidebarEpic {
@@ -31,16 +31,16 @@ async function loadCategories(teamId: number): Promise<SidebarCategory[]> {
   const counts = await Promise.all(
     list.map(async (cat) => {
       try {
-        const plates = await demoFetch(`/api/pc/${cat.id}/plates`);
-        // Only the nest's sheets: the ones the material page shows. Older plates aren't shown there.
-        return plates.ok ? ((await plates.json()) as Array<{ nest?: unknown }>).filter((p) => p.nest != null).length : null;
+        // Its parts still to make: a part goes once all its copies are made (its last sheet deleted as cut).
+        const parts = await demoFetch(`/api/pc/${cat.id}/parts`);
+        return parts.ok ? ((await parts.json()) as unknown[]).length : null;
       } catch {
         return null;
       }
     })
   );
   return list
-    .map((cat, i) => ({ id: cat.id, material: cat.material, thickness: Number(cat.thickness), plateCount: counts[i] }))
+    .map((cat, i) => ({ id: cat.id, material: cat.material, thickness: Number(cat.thickness), partCount: counts[i] }))
     .sort((a, b) => a.material.localeCompare(b.material) || a.thickness - b.thickness);
 }
 
