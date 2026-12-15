@@ -342,7 +342,10 @@ export function NestStudio({
     (group_order: string[]) => change((st) => ({ ...st, edit: { ...st.edit, group_order } })),
     [change],
   );
-  const { groups, moveGroup } = useGroups(parts, epics, edit.group_order, setGroupOrder);
+  // Parts already on plates (every copy assigned) have nothing to nest: no stack for them.
+  const nestable = useMemo(() => parts.filter((p) => p.demand > 0), [parts]);
+  const onPlates = parts.length - nestable.length;
+  const { groups, moveGroup } = useGroups(nestable, epics, edit.group_order, setGroupOrder);
   const millsById = useMemo(
     () => new Map(mills.map((m) => [m.id, m])),
     [mills],
@@ -796,11 +799,24 @@ export function NestStudio({
 
   /** Copies of a part not pinned anywhere yet. */
   const freeOf = (id: number) => Math.max(0, want(id) - pinnedTotal(id));
+  /** Copies a hand can place: the free ones, then any held back. */
+  const placeable = (id: number) => freeOf(id) + (held[id] ?? 0);
+  const nonePlaceable = (id: number) =>
+    want(id) > 0 ? `All ${want(id)} are pinned` : "None left to nest";
 
   /**
    * Pin more copies to one sheet. Copies with no room go back to the pool
    * (planRun's pinnedOverflow) and aren't kept as pins.
    */
+  /** `held` with every copy in `add` past the free ones taken out. */
+  const unheld = (add: Counts): Counts => {
+    const next = { ...held };
+    for (const [key, n] of Object.entries(add)) {
+      const id = Number(key);
+      next[id] = Math.max(0, (held[id] ?? 0) - Math.max(0, n - freeOf(id)));
+    }
+    return next;
+  };
   const pinCounts = (sheetKey: string, add: Counts) => {
     const here: Counts = { ...(pins[sheetKey] ?? {}) };
     let added = 0;
@@ -815,7 +831,7 @@ export function NestStudio({
       order,
       sheets: runSheets,
       pins: { ...pins, [sheetKey]: here },
-      held,
+      held: unheld(add),
     });
     const overflow =
       trial.sheets.find((s) => s.sheet.key === sheetKey)?.pinnedOverflow ?? {};
@@ -828,7 +844,21 @@ export function NestStudio({
       missed += n;
       if (here[id] === 0) delete here[id];
     }
-    if (missed < added) setPins({ ...pins, [sheetKey]: here });
+    if (missed < added) {
+      setPins({ ...pins, [sheetKey]: here });
+      // Placing more than the free copies takes the rest out of held.
+      let nextHeld: Counts | null = null;
+      for (const key of Object.keys(add)) {
+        const id = Number(key);
+        const placedHere = (here[id] ?? 0) - (pins[sheetKey]?.[id] ?? 0);
+        const fromHeld = Math.min(held[id] ?? 0, placedHere - freeOf(id));
+        if (fromHeld > 0) {
+          nextHeld ??= { ...held };
+          nextHeld[id] = (held[id] ?? 0) - fromHeld;
+        }
+      }
+      if (nextHeld) setHeld(nextHeld);
+    }
     return { added, missed };
   };
   const report = (
@@ -851,7 +881,7 @@ export function NestStudio({
     if (!group) return;
     const add: Counts = {};
     for (const id of group.partIds)
-      if (byId.get(id)?.outline && freeOf(id) > 0) add[id] = freeOf(id);
+      if (byId.get(id)?.outline && placeable(id) > 0) add[id] = placeable(id);
     if (sumCounts(add) === 0)
       return shake(
         `sheet:${sheetKey}`,
@@ -872,8 +902,8 @@ export function NestStudio({
 
   const pickUp = (partId: number, x: number, y: number) => {
     if (!byId.get(partId)?.outline) return;
-    const count = freeOf(partId);
-    if (count <= 0) return shake(`part:${partId}`, "All pinned");
+    const count = placeable(partId);
+    if (count <= 0) return shake(`part:${partId}`, nonePlaceable(partId));
     setHand({ partId, count, x, y, over: null });
   };
 
@@ -895,7 +925,7 @@ export function NestStudio({
         report(
           key,
           pinCounts(key, {
-            [hand.partId]: Math.min(hand.count, freeOf(hand.partId)),
+            [hand.partId]: Math.min(hand.count, placeable(hand.partId)),
           }),
         );
         setHand(null);
@@ -931,8 +961,8 @@ export function NestStudio({
     if (from === "tray") {
       // Dragging one part off its stack places one copy.
       if (target.kind !== "sheet") return;
-      if (freeOf(partId) <= 0)
-        return shake(`sheet:${target.key}`, `All ${want(partId)} are pinned`);
+      if (placeable(partId) <= 0)
+        return shake(`sheet:${target.key}`, nonePlaceable(partId));
       return report(target.key, pinCounts(target.key, { [partId]: 1 }));
     }
     // A placed copy: onto another sheet, or anywhere else sends it back.
@@ -1788,6 +1818,14 @@ export function NestStudio({
           aria-label="Parts by subsystem"
         >
           <ol className={styles.stacks}>{groups.map(stack)}</ol>
+          {groups.length === 0 ? (
+            <p className={styles.note}>Nothing left to nest.</p>
+          ) : null}
+          {onPlates > 0 ? (
+            <p className={styles.note}>
+              {onPlates === 1 ? "1 part is" : `${onPlates} parts are`} already on plates or sent sheets.
+            </p>
+          ) : null}
         </aside>
         {sheetGrid}
       </div>}
