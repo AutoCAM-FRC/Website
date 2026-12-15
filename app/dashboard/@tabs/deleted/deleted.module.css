@@ -94,6 +94,72 @@
   color: var(--accent);
 }
 
+/* The sheet as it was cut, full width of the card. */
+.sheet {
+  padding: var(--space-3) var(--space-4) 0;
+}
+
+.sheet svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.notice {
+  margin: 0 0 var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--border));
+  border-radius: var(--radius-control);
+  background: color-mix(in srgb, var(--accent) 8%, var(--surface-1));
+  color: var(--text);
+  font-size: var(--fs-secondary);
+}
+
+.notice a {
+  color: var(--accent);
+}
+
+.dialog {
+  width: min(420px, calc(100vw - 32px));
+  padding: var(--space-4);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-card);
+  background: var(--surface-1);
+  color: var(--text);
+  box-shadow: 0 24px 48px rgb(0 0 0 / 0.45);
+}
+
+.dialog::backdrop {
+  background: rgb(0 0 0 / 0.55);
+}
+
+.dialogTitle {
+  margin: 0 0 var(--space-2);
+  color: var(--text-strong);
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.dialogBody {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--fs-secondary);
+  line-height: 1.45;
+}
+
+.dialogError {
+  margin: var(--space-2) 0 0;
+  color: var(--danger);
+  font-size: var(--fs-meta);
+}
+
+.dialogActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+}
+
 @media (max-width: 640px) {
   .part {
     grid-template-columns: minmax(0, 1fr) auto;

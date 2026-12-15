@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, getTableColumns, gt, inArray } from "drizzle-orm";
+import { and, asc, desc, eq, getTableColumns, gt, inArray, isNull } from "drizzle-orm";
 import type { NextRequest } from "next/server";
 import zod from "zod";
 import type { Transaction } from "@/lib/db";
@@ -52,6 +52,10 @@ const DeletedPlate = zod
     cam_job_id: zod.number().int().nullable(),
     parts: zod.array(DeletedPlatePart),
     tickets: zod.array(DeletedPlateTicket),
+    restored_at: zod
+      .string()
+      .nullable()
+      .openapi({ description: "Set when someone restored the sheet (ISO 8601): its parts are back to make, so its tickets aren't done" }),
   })
   .openapi("Deleted Plate");
 
@@ -92,6 +96,29 @@ registry.registerPath({
   responses: listResponses,
 });
 
+registry.registerPath({
+  method: "post",
+  path: "/api/deleted-plates/{id}/restore",
+  tags: ["Plates"],
+  summary: "Restore a Deleted Plate",
+  description:
+    "Puts a deleted sheet back as it was, with its parts on it; parts that were deleted are made again with the same ids. If its CAM job is gone, the sheet comes back unlocked and its parts unplaced.",
+  security: [{ [userSession.name]: [] }],
+  request: { params: zod.object({ id: zod.number().openapi({ description: "ID of the deletion" }) }) },
+  responses: {
+    200: {
+      description: "Restored",
+      content: {
+        "application/json": {
+          schema: zod.object({ category_id: zod.number().int(), plate_id: zod.number().int(), cam: zod.boolean() }),
+        },
+      },
+    },
+    409: { description: "Already restored, or deleted before restoring was possible" },
+    ...CommonAuthorization,
+  },
+});
+
 /** Which of these tickets the team has no part or box tube left for. */
 export async function finishedTickets(tx: Transaction, teamId: number, tickets: string[]) {
   if (!tickets.length) return new Set<string>();
@@ -108,21 +135,44 @@ export async function finishedTickets(tx: Transaction, teamId: number, tickets: 
   return new Set(tickets.filter((t) => !open.has(t)));
 }
 
-async function list(req: NextRequest, tx: Transaction, teamId: number) {
+const HIDDEN = new Set(["team_id", "deleted_by", "restored_by", "nest", "job_ids", "outlines"]);
+type Hidden = "team_id" | "deleted_by" | "restored_by" | "nest" | "job_ids" | "outlines";
+
+/**
+ * The team's deletions. `forPage`: the Recently deleted tab, which draws each
+ * sheet (its locked layout and part shapes) and skips restored ones.
+ */
+async function list(req: NextRequest, tx: Transaction, teamId: number, forPage: boolean) {
   const { after, latest } = await parseSchema(Object.fromEntries(req.nextUrl.searchParams), Query);
-  // Everything but whose team and who deleted it.
+  // Everything but whose team, who did it, and what only a restore needs.
   const columns = Object.fromEntries(
-    Object.entries(getTableColumns(DeletedPlates)).filter(([name]) => name !== "team_id" && name !== "deleted_by"),
-  ) as Omit<ReturnType<typeof getTableColumns<typeof DeletedPlates>>, "team_id" | "deleted_by">;
+    Object.entries(getTableColumns(DeletedPlates)).filter(([name]) => !HIDDEN.has(name)),
+  ) as Omit<ReturnType<typeof getTableColumns<typeof DeletedPlates>>, Hidden>;
   const rows = await tx
-    .select(columns)
+    .select({ ...columns, nest: DeletedPlates.nest, outlines: DeletedPlates.outlines })
     .from(DeletedPlates)
-    .where(and(eq(DeletedPlates.team_id, teamId), after ? gt(DeletedPlates.id, after) : undefined))
+    .where(
+      and(
+        eq(DeletedPlates.team_id, teamId),
+        after ? gt(DeletedPlates.id, after) : undefined,
+        forPage ? isNull(DeletedPlates.restored_at) : undefined,
+      ),
+    )
     .orderBy(latest ? desc(DeletedPlates.id) : asc(DeletedPlates.id))
     .limit(PAGE);
   return routeResponse(
     200,
-    rows.map((row) => ({ ...row, deleted_at: row.deleted_at.toISOString() })),
+    rows.map(({ nest, outlines, ...row }) => ({
+      ...row,
+      deleted_at: row.deleted_at.toISOString(),
+      restored_at: row.restored_at?.toISOString() ?? null,
+      ...(forPage
+        ? {
+            layout: (nest as { locked?: { margins: unknown; placed: unknown } | null } | null)?.locked ?? null,
+            outlines: outlines ?? [],
+          }
+        : {}),
+    })),
   );
 }
 
@@ -130,11 +180,11 @@ async function list(req: NextRequest, tx: Transaction, teamId: number) {
 export const GET = routeFactory(async (req, authType, tx) => {
   const teamId = await teamIdFromDigest(tx, authType);
   await checkUserTeam(tx, authType, teamId);
-  return list(req, tx, teamId);
+  return list(req, tx, teamId, false);
 }, { apiKey: { scopes: [scopes.parts.read], idPolicy: IDPolicy.Forbidden } });
 
 /** GET /api/teams/{id}/deleted-plates: for signed-in members. */
 export const TeamGET = routeFactory(async (req, authType, tx, teamId) => {
   await checkUserTeam(tx, authType, teamId ?? undefined);
-  return list(req, tx, teamId!);
+  return list(req, tx, teamId!, true);
 }, { user: { idPolicy: IDPolicy.Required } });

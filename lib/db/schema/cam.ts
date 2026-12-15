@@ -162,6 +162,14 @@ export const DeletedPlates = pgTable("deleted_plates", {
   parts: jsonb().notNull(),
   /** DeletedPlateTicket[]: each ticket on the sheet, done once the team has no part or box tube left for it. */
   tickets: jsonb().notNull(),
+  /** The plate's own nest settings and locked layout, to restore it; null on deletions from before restore. */
+  nest: jsonb(),
+  /** The plate's jobs, kept (not deleted) so a restored sheet has its CAM again. */
+  job_ids: jsonb(),
+  /** PartOutline[] of the parts on it, to draw the sheet once the parts are gone. */
+  outlines: jsonb(),
+  restored_at: timestamp(),
+  restored_by: text().references(() => user.id, { onDelete: "set null" }),
 });
 
 export const PartsRelations = relations(Parts, ({ one }) => ({

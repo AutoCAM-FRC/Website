@@ -20,6 +20,7 @@ import { scopeNames as scopes } from "@/lib/scopes";
 import { client } from "../aws";
 import { checkUserTeam, parseSchema, routeFactory, routeResponse } from "./common";
 import { finishedTickets, type DeletedPlatePart } from "./deletedPlates";
+import { outlineFor } from "./outlines";
 import { ToolSelection, validateToolSelection } from "./jobValidation";
 import { reserveAssignments } from "./pc/assignments";
 import { createPlateJob } from "./plates/jobs";
@@ -409,6 +410,11 @@ export const PostFinish = routeFactory(async (req, authType, tx, id) => {
 
   const tickets = [...new Set(parts.map((p) => p.ticket).filter(Boolean))].sort();
   const finished = await finishedTickets(tx, category.team_id, tickets);
+  // Kept for a restore: the plate's jobs (unlinked below, not deleted) and the part shapes to draw it.
+  const jobIds = (await tx.select({ id: PlateJobs.job_id }).from(PlateJobs).where(eq(PlateJobs.plate_id, plate.id))).map((r) => r.id);
+  const outlines = (
+    await Promise.all(onSheet.map(({ part }) => outlineFor(part, category.team_id).catch(() => null)))
+  ).filter((o) => o && "outer" in o);
   await tx.insert(DeletedPlates).values({
     team_id: category.team_id,
     deleted_by: authType.userId ?? null,
@@ -423,15 +429,79 @@ export const PostFinish = routeFactory(async (req, authType, tx, id) => {
     cam_job_id: camJob!.id,
     parts,
     tickets: tickets.map((ticket) => ({ ticket, done: finished.has(ticket) })),
+    nest: plate.nest,
+    job_ids: jobIds,
+    outlines,
   });
 
-  // The plate and its jobs go the way a removed sheet's do; its assignments are already gone.
-  await dropSheet(tx, plate);
+  // The plate goes; its jobs, CAM bundle and the deleted parts' files stay, so it can be restored.
+  await tx.delete(PlateJobs).where(eq(PlateJobs.plate_id, plate.id));
+  await tx.delete(Plates).where(eq(Plates.id, plate.id));
   const state = categoryNest(category.nest);
   const held = Object.fromEntries(Object.entries(state.held).filter(([partId]) => !done.includes(Number(partId))));
   await saveCategory(tx, category, { ...state, held }, true);
-  for (const partId of done)
-    await client.send(new DeleteObjectCommand({ Bucket: process.env.AUTOCAM_BUCKET, Key: `teams/${category.team_id}/pc/${category.id}/parts/${partId}` })).catch(() => {});
   const saved = await tx.query.PartCategories.findFirst({ where: eq(PartCategories.id, category.id) });
   return routeResponse(200, await loadDoc(tx, saved!));
 }, { user: { emailVerified: true }, apiKey: { scopes: [scopes.plates.write] } });
+
+/**
+ * POST /api/deleted-plates/{id}/restore: undo a deletion. The sheet comes back
+ * as it was, its parts on it (deleted ones are made again, same ids); if its
+ * CAM job is gone, it comes back unlocked with its parts unplaced instead.
+ */
+export const PostRestore = routeFactory(async (req, authType, tx, id) => {
+  if (!id) return routeResponse(422);
+  const [row] = await tx.select().from(DeletedPlates).where(eq(DeletedPlates.id, id)).for("update");
+  if (!row) return routeResponse(404);
+  await checkUserTeam(tx, authType, row.team_id);
+  if (row.restored_at) return routeResponse(409, { message: "This sheet is already restored." });
+  if (!row.nest) return routeResponse(409, { message: "This sheet was deleted before restoring was possible." });
+  const category = await lockCategory(tx, authType, row.category_id);
+
+  // Its copies go back to unplaced first; the lock below puts them on the sheet.
+  const parts = row.parts as DeletedPlatePart[];
+  const existing = new Set(
+    parts.length
+      ? (await tx.select({ id: Parts.id }).from(Parts).where(inArray(Parts.id, parts.map((p) => p.part_id))).for("update")).map((r) => r.id)
+      : [],
+  );
+  for (const p of parts) {
+    if (existing.has(p.part_id))
+      await tx.update(Parts).set({ quantity: sql`${Parts.quantity} + ${p.made}` }).where(eq(Parts.id, p.part_id));
+    else
+      await tx
+        .insert(Parts)
+        .overridingSystemValue()
+        .values({ id: p.part_id, name: p.name, epic: p.epic, ticket: p.ticket, quantity: p.made, original_quantity: p.original_quantity, category_id: category.id });
+  }
+
+  const jobIds = (row.job_ids as number[] | null) ?? [];
+  const jobs = jobIds.length ? await tx.select({ id: Jobs.id }).from(Jobs).where(inArray(Jobs.id, jobIds)) : [];
+  const nest = row.nest as PlateNest;
+  const keepsCam = !!nest.locked && row.cam_job_id !== null && jobs.some((j) => j.id === row.cam_job_id);
+  await tx
+    .insert(Plates)
+    .overridingSystemValue()
+    .values({
+      id: row.plate_id,
+      name: row.name,
+      width: row.width,
+      length: row.length,
+      true_depth: row.true_depth,
+      category_id: category.id,
+      nest: keepsCam ? nest : { ...nest, locked: null, cam: null, layout: null },
+    });
+  if (keepsCam) {
+    for (const job of jobs) await tx.insert(PlateJobs).values({ job_id: job.id, plate_id: row.plate_id });
+    await reserveAssignments(
+      tx,
+      row.plate_id,
+      category.id,
+      parts.filter((p) => p.made > 0).map((p) => ({ part_id: p.part_id, quantity: p.made })),
+      true,
+    );
+  }
+  await tx.update(DeletedPlates).set({ restored_at: new Date(), restored_by: authType.userId ?? null }).where(eq(DeletedPlates.id, row.id));
+  await saveCategory(tx, category, categoryNest(category.nest), true);
+  return routeResponse(200, { category_id: category.id, plate_id: row.plate_id, cam: keepsCam });
+}, { user: { emailVerified: true } });

@@ -19,6 +19,13 @@ CREATE TABLE IF NOT EXISTS deleted_plates (
   thickness double precision NOT NULL,
   cam_job_id integer,
   parts jsonb NOT NULL,
-  tickets jsonb NOT NULL
+  tickets jsonb NOT NULL,
+  -- To restore the sheet: its nest settings and locked layout, its jobs
+  -- (kept, not deleted) and the part shapes to draw it with.
+  nest jsonb,
+  job_ids jsonb,
+  outlines jsonb,
+  restored_at timestamp,
+  restored_by text REFERENCES "user"(id) ON DELETE SET NULL
 );
 CREATE INDEX IF NOT EXISTS deleted_plates_team_id_idx ON deleted_plates (team_id, id);

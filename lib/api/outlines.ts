@@ -26,7 +26,7 @@ const cache = new Map<string, PartOutline>();
 
 const round = (points: Point[]): Point[] => points.map(([x, y]) => [Math.round(x * 1e4) / 1e4, Math.round(y * 1e4) / 1e4]);
 
-async function outlineFor(part: { id: number; category_id: number }, teamId: number): Promise<PartOutline> {
+export async function outlineFor(part: { id: number; category_id: number }, teamId: number): Promise<PartOutline> {
   const location = { Bucket: process.env.AUTOCAM_BUCKET, Key: `teams/${teamId}/pc/${part.category_id}/parts/${part.id}` };
   // A re-upload changes the ETag, so only new files are downloaded and parsed.
   const head = await client.send(new HeadObjectCommand(location));
