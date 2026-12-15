@@ -2,6 +2,7 @@ import { and, asc, desc, eq, getTableColumns, gt, inArray, isNull } from "drizzl
 import type { NextRequest } from "next/server";
 import zod from "zod";
 import type { Transaction } from "@/lib/db";
+import { user } from "@/lib/db/schema/auth";
 import { BoxTubes, DeletedPlates, PartCategories, Parts } from "@/lib/db/schema/cam";
 import { registry } from "@/lib/openapi/registry";
 import { scopeNames as scopes } from "@/lib/scopes";
@@ -41,6 +42,10 @@ const DeletedPlate = zod
   .object({
     id: zod.number().int(),
     deleted_at: zod.string().openapi({ description: "When the sheet was deleted (ISO 8601)" }),
+    deleted_by_name: zod
+      .string()
+      .nullable()
+      .openapi({ description: "The name of who deleted it; null if their account is gone" }),
     plate_id: zod.number().int(),
     name: zod.string(),
     width: zod.number(),
@@ -149,8 +154,9 @@ async function list(req: NextRequest, tx: Transaction, teamId: number, forPage: 
     Object.entries(getTableColumns(DeletedPlates)).filter(([name]) => !HIDDEN.has(name)),
   ) as Omit<ReturnType<typeof getTableColumns<typeof DeletedPlates>>, Hidden>;
   const rows = await tx
-    .select({ ...columns, nest: DeletedPlates.nest, outlines: DeletedPlates.outlines })
+    .select({ ...columns, deleted_by_name: user.name, nest: DeletedPlates.nest, outlines: DeletedPlates.outlines })
     .from(DeletedPlates)
+    .leftJoin(user, eq(user.id, DeletedPlates.deleted_by))
     .where(
       and(
         eq(DeletedPlates.team_id, teamId),
