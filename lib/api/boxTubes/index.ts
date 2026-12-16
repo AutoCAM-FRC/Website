@@ -1,6 +1,7 @@
 import { reserveGuestUpload } from '@/lib/demo/limits';
 import { validateStepFile } from "../inputValidation";
 import "./jobs";
+import { deleteTubeImage } from "./image";
 
 import { BoxTubes } from "@/lib/db/schema/cam";
 import { createInsertSchema, createSelectSchema, createUpdateSchema } from "drizzle-zod";
@@ -193,4 +194,5 @@ export const DELETE = routeFactory(async (req, authType, tx, id) => {
     Bucket: process.env.AUTOCAM_BUCKET,
     Key: `teams/${boxTube.team_id}/boxTubes/${id}`
   }));
+  await deleteTubeImage(boxTube.team_id, id);
 }, { user: { emailVerified: true }, apiKey: { scopes: [scopes.boxTubes.write] } });
