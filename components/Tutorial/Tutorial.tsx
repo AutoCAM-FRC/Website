@@ -18,6 +18,8 @@ type State = {
   placed?: boolean;
   jobsDeleted?: boolean;
   camReady?: boolean;
+  /** The demo workspace stays after the tour (sites where guests use Fusion). */
+  keepsDemo?: boolean;
 };
 type Rect = { left: number; top: number; width: number; height: number };
 
@@ -257,7 +259,9 @@ export default function Tutorial() {
         if (step === LAST_STEP && !back) {
           const result = await tutorialAction({ action: 'finish' });
           setState((previous) => (previous ? { ...previous, required: false } : previous));
-          router.replace(result.mode === 'demo' ? `/dashboard/upload?team=${practice!.team_id}` : '/welcome');
+          // A deleted demo has nothing left to show, and a guest has no session left.
+          if (result.mode === 'demo' && result.removed) window.location.replace('/demo/done');
+          else router.replace(result.mode === 'demo' ? `/dashboard/upload?team=${practice!.team_id}` : '/welcome');
         } else {
           const result = await tutorialAction({ action: 'step', step: step + (back ? -1 : 1) });
           setState((previous) => (previous ? { ...previous, step: result.step } : previous));
@@ -282,7 +286,8 @@ export default function Tutorial() {
       const result = await tutorialAction({ action: 'skip' });
       setState((previous) => (previous ? { ...previous, required: false } : previous));
       setConfirmingSkip(false);
-      router.replace(result.kept && practice ? `/dashboard/plates?team=${practice.team_id}` : '/welcome');
+      if (result.mode === 'demo' && result.removed) window.location.replace('/demo/done');
+      else router.replace(result.kept && practice ? `/dashboard/plates?team=${practice.team_id}` : '/welcome');
     } catch (e) {
       setError(e instanceof Error ? e.message : 'The tour could not end. Try again.');
     } finally {
@@ -333,6 +338,8 @@ export default function Tutorial() {
   }
 
   if (!visible || !state || !practice) return null;
+  const keptDemo = practice.mode === 'demo' && state.keepsDemo;
+  const endedDemo = practice.mode === 'demo' && !state.keepsDemo;
 
   const allowed =
     (step !== 2 || state.uploaded) &&
@@ -355,8 +362,10 @@ export default function Tutorial() {
           : 'Review the machine and selected tools, then click Start CAM at the bottom right. The result is ready after a short preparation step.'],
         8: ['Download your bundle', 'Click Download CAM. The bundle includes the Fusion document and three NC programs.'],
         9: [state.jobsDeleted ? 'You’re ready to use AutoCAM' : 'Delete the practice job', state.jobsDeleted
-          ? practice.mode === 'demo'
+          ? keptDemo
             ? 'Your practice job is deleted. Finish to keep this workspace and try your own parts.'
+            : endedDemo
+            ? 'Your practice job is deleted. Finish to end the demo; the demo team and its files are deleted.'
             : 'Your practice job is deleted. Finish to create your team, or cancel that screen to join a teammate’s team.'
           : 'After the download, click Delete. If you chose Keep, use the trash icon in Jobs. This removes the arrangement and CAM job but keeps the parts and stock.'],
       }
@@ -384,8 +393,10 @@ export default function Tutorial() {
       ? 'Your practice part is saved. You don’t need to upload it again.'
       : practice.mode === 'demo' && step === 7
         ? 'CAM already ran on this plate with the preset machine and tools. Click Next to open the result.'
-        : practice.mode === 'demo' && step === LAST_STEP
+        : keptDemo && step === LAST_STEP
           ? 'Finish the tour to keep this workspace and upload your own STEP files.'
+        : endedDemo && step === LAST_STEP
+          ? 'Finish to end the demo. The demo team and its files are deleted. Create an account to use AutoCAM with your own Fusion server.'
           : copy[step][1]);
 
   const done: string | null = uploadComplete
@@ -435,8 +446,10 @@ export default function Tutorial() {
           <>
             <h2 id="tour-title">End the tour?</h2>
             <p>
-              {practice.mode === 'demo'
+              {keptDemo
                 ? 'You’ll keep this demo workspace and can explore it on your own.'
+                : endedDemo
+                ? 'The demo ends here. The demo team and its sample parts will be deleted.'
                 : 'The practice team and its sample parts will be removed. You can create or join a real team next.'}
             </p>
             {error && <p role="alert" className={styles.error}>{error}</p>}

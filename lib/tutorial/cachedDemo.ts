@@ -8,6 +8,7 @@ import type { Transaction } from '@/lib/db';
 import { client } from '@/lib/aws';
 import { Jobs,PartCategoryAssignments,Parts,Plates,PlateJobs,Machines,Tools,PartCategories } from '@/lib/db/schema/cam';
 import type { Practice } from './practice';
+import { DEMO_MACHINE_NAMES } from '@/lib/demo/mode';
 import cached from './multi-part.json';
 export const TUTORIAL_PREPARATION_MS=2200;
 export function tutorialResultReady(payload:unknown){const ready=(payload as {_tutorial_ready_at?:number}|null)?._tutorial_ready_at;return !ready||Date.now()>=ready;}
@@ -30,7 +31,7 @@ export async function cachedDemoJob(tx:Transaction,practice:Practice,kind:'plate
  if(kind==='plate:cam'){
   const library=JSON.parse(await readFile(path.join(process.cwd(),'public/demo-assets/aluminum-iq-tools.json'),'utf8'));
   const machine=await tx.query.Machines.findFirst({where:and(eq(Machines.id,Number(payload.machine_id)),eq(Machines.team_id,practice.team_id))});
-  if(machine?.name!=='Laguna IQ · hosted demo')throw new Error('Use the preset Laguna IQ machine for this walkthrough.');
+  if(!DEMO_MACHINE_NAMES.includes(machine?.name??''))throw new Error('Use the preset Laguna IQ machine for this walkthrough.');
   const ids=Array.isArray(payload.tool_ids)?payload.tool_ids:[];if(ids.length!==1)throw new Error('Use the preset AluminumIQ library for this walkthrough.');
   const tool=await tx.query.Tools.findFirst({where:and(eq(Tools.id,Number(ids[0])),eq(Tools.team_id,practice.team_id))});if(!tool)throw new Error('Use the preset tool library.');
   const object=await client.send(new GetObjectCommand({Bucket:process.env.AUTOCAM_BUCKET,Key:`teams/${practice.team_id}/tools/${tool.id}`}));

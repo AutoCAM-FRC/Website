@@ -4,11 +4,17 @@ Guest access uses a separate, opaque HttpOnly Secure host-only cookie; it does n
 
 Runtime configuration:
 
-- `AUTOCAM_GUEST_DEMO_ENABLED=true` enables new guest sessions and guest Fusion jobs. Set it to `false` to close guest access later; registered users retain normal access.
+- `AUTOCAM_GUEST_DEMO_ENABLED=true` enables new guest sessions. Set it to `false` to close guest access later; registered users retain normal access.
+- `AUTOCAM_GUEST_DEMO_FUSION` decides what the demo is, per site (`lib/demo/mode.ts`):
+  - Unset (default): the tour only. Every arrangement and CAM result is a saved one, so no Fusion server does any work, and guests cannot start Fusion jobs. Finishing or skipping the tour deletes the demo team, its files and the guest, and ends the guest session (`/demo/done`). A signed-in user's demo team is deleted the same way; their account stays.
+  - `true`: after the tour the visitor keeps the demo workspace and can send their own parts to the hosted runner (`AUTOCAM_DEMO_RUNNER_KEY_ID`), within the limits below. The workspace lasts until the guest expires, or the visitor keeps it with `/demo/keep`.
+
+  The two sites run the same build and differ only here: the team site leaves it unset, and the self-hosted site, whose visitors may use its runner for custom parts, sets it to `true`.
 - `TURNSTILE_SITE_KEY`: the public widget key, returned by the demo access endpoint.
 - `TURNSTILE_SECRET_KEY`: server-only Siteverify secret, never committed or sent to visitors.
 - `BASE_URL`: canonical HTTPS origin. Turnstile tokens must match its exact hostname and the requested action (`demo-start` or `demo-live`). Verification fails closed on missing credentials, provider failure, mismatched action/hostname, or invalid/reused/expired tokens.
-- Existing `AUTOCAM_DEMO_RUNNER_KEY_ID`, `AUTOCAM_DEMO_SOURCE_TEAM_ID`, `AUTOCAM_DEMO_SOURCE_MACHINE_ID`, and `API_KEY_DIGEST_SECRET` remain required.
+- `API_KEY_DIGEST_SECRET` is required. `AUTOCAM_DEMO_RUNNER_KEY_ID`, `AUTOCAM_DEMO_SOURCE_TEAM_ID` and `AUTOCAM_DEMO_SOURCE_MACHINE_ID` are needed only with `AUTOCAM_GUEST_DEMO_FUSION=true`.
+- In local development (`next dev`), Cloudflare's public Turnstile test keys are accepted, so the demo opens without a real widget. Production builds never accept them.
 
 Apply `drizzle/20261023_guests.sql` using the DB administrator role, then grant SELECT/INSERT/UPDATE/DELETE on demo_guests and demo_limits to the existing app role. This migration only adds tables/indexes.
 

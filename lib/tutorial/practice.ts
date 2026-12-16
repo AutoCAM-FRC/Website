@@ -10,6 +10,7 @@ import { TeamMembers } from '@/lib/db/schema/entities';
 import { PartCategories, Parts, Plates, PartCategoryAssignments, Machines, Tools, ToolMachines, ToolMaterials, Jobs, PlateJobs } from '@/lib/db/schema/cam';
 import { PracticeWorkspaces, TutorialProgress } from '@/lib/db/schema/tutorial';
 import { client } from '@/lib/aws';
+import { demoUsesFusion, demoMachineName } from '@/lib/demo/mode';
 import recorded from './arrangement.json';
 export const TOUR_LAST_STEP = 9;
 export type Practice = typeof PracticeWorkspaces.$inferSelect;
@@ -32,7 +33,7 @@ export async function seedPractice(owner: string, mode: 'onboarding' | 'demo') {
   const [part] = await tx.insert(Parts).values({category_id:category.id,name:'Tutorial battery plate',epic:'Robot demo',ticket:'',quantity:0,original_quantity:1}).returning();
   const [plate] = await tx.insert(Plates).values({category_id:category.id,name:'Tutorial plate',width:24,length:48,true_depth:.125}).returning();
 
-  const [machine] = await tx.insert(Machines).values({team_id:team.id,name:'Laguna IQ · hosted demo',can_run_plates:true,can_run_box_tubes:true,box_tube_default_orientation:'vertical'}).returning();
+  const [machine] = await tx.insert(Machines).values({team_id:team.id,name:demoMachineName(),can_run_plates:true,can_run_box_tubes:true,box_tube_default_orientation:'vertical'}).returning();
   const [tool] = await tx.insert(Tools).values({team_id:team.id,name:'AluminumIQ',default_selected:true}).returning();
   await tx.insert(ToolMaterials).values({tool_id:tool.id,material_id:material.id});
   await tx.insert(ToolMachines).values({tool_id:tool.id,machine_id:machine.id});
@@ -54,6 +55,7 @@ export async function seedPractice(owner: string, mode: 'onboarding' | 'demo') {
  }
 }
 export const DEMO_EXTRA_TICKET='TUTORIAL-EXTRA';
+
 async function ensureDemoSamples(tx:Transaction,practice:Practice,written:string[]) {
  const samples=await tx.query.Parts.findMany({where:and(eq(Parts.category_id,practice.category_id),eq(Parts.ticket,DEMO_EXTRA_TICKET))});
  if(samples.length)return practice;
@@ -98,7 +100,21 @@ export async function deletePracticeFiles(teamId:number) {
   token=page.NextContinuationToken;
  }while(token);
 }
-export async function finishTutorial(owner:string) {
+/** Whether this practice team goes away when its tour ends. Demo teams stay only where the demo uses Fusion. */
+export function discardedAtEnd(practice:Practice|null|undefined) {
+ return !!practice&&(practice.mode==='onboarding'||!demoUsesFusion());
+}
+/**
+ * Deletes a finished practice team and its files. A guest's identity goes with it,
+ * which also ends the guest session.
+ */
+export async function discardPractice(tx:Transaction,practice:Practice,owner:string,guest:boolean) {
+ await deletePracticeFiles(practice.team_id);
+ await tx.delete(Jobs).where(eq(Jobs.team_id,practice.team_id));
+ await tx.delete(Teams).where(eq(Teams.id,practice.team_id));
+ if(guest) await tx.delete(user).where(eq(user.id,owner));
+}
+export async function finishTutorial(owner:string,guest=false) {
  return db.transaction(async tx=>{
   const [progress]=await tx.select().from(TutorialProgress).where(eq(TutorialProgress.user_id,owner)).for('update');
   if(!progress) return {mode:'onboarding',finished:true};
@@ -109,12 +125,9 @@ export async function finishTutorial(owner:string) {
    const remaining=await tx.query.PlateJobs.findFirst({where:eq(PlateJobs.plate_id,practice.plate_id)});
    if(remaining)throw new Error('Download the bundle and delete the tutorial job before finishing.');
   }
-  if(practice?.mode==='onboarding') {
-   await deletePracticeFiles(practice.team_id);
-   await tx.delete(Jobs).where(eq(Jobs.team_id,practice.team_id));
-   await tx.delete(Teams).where(eq(Teams.id,practice.team_id));
-  }
-  await tx.update(TutorialProgress).set({completed_at:new Date(),team_id:practice?.mode==='demo'?practice.team_id:null}).where(eq(TutorialProgress.user_id,owner));
-  return {mode:practice?.mode??'onboarding',finished:true};
+  const removed=discardedAtEnd(practice);
+  if(practice&&removed) await discardPractice(tx,practice,owner,guest&&practice.mode==='demo');
+  await tx.update(TutorialProgress).set({completed_at:new Date(),team_id:removed?null:practice?.team_id??null}).where(eq(TutorialProgress.user_id,owner));
+  return {mode:practice?.mode??'onboarding',finished:true,removed};
  });
 }

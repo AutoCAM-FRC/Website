@@ -91,10 +91,20 @@ describe('Recorded onboarding and live demo are isolated',()=>{
   expect(replay).toBe(cam.id);
   expect(await db.query.Jobs.findMany({where:eq(Jobs.team_id,practice.team_id)})).toHaveLength(2);
  });
- test('persistent demo survives tour completion',async()=>{
+ test('persistent demo survives tour completion where the demo uses Fusion',async()=>{
+  process.env.AUTOCAM_GUEST_DEMO_FUSION='true';
   const practice=await seedPractice(owner,'demo');
   await db.update(TutorialProgress).set({step:9}).where(eq(TutorialProgress.user_id,owner));
   expect((await finishTutorial(owner)).mode).toBe('demo');
   expect(await db.query.Teams.findFirst({where:eq(Teams.id,practice.team_id)})).toBeDefined();
+  delete process.env.AUTOCAM_GUEST_DEMO_FUSION;
+ });
+ test('a tour-only demo team is deleted at completion, but the signed-in account stays',async()=>{
+  delete process.env.AUTOCAM_GUEST_DEMO_FUSION;
+  const practice=await seedPractice(owner,'demo');
+  await db.update(TutorialProgress).set({step:9}).where(eq(TutorialProgress.user_id,owner));
+  expect(await finishTutorial(owner)).toMatchObject({mode:'demo',removed:true});
+  expect(await db.query.Teams.findFirst({where:eq(Teams.id,practice.team_id)})).toBeUndefined();
+  expect(await db.query.user.findFirst({where:eq(user.id,owner)})).toBeDefined();
  });
 });

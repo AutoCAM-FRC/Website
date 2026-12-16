@@ -36,7 +36,7 @@ function request(path:string,body:object,cookie='',ip='test-'+randomUUID(),origi
 async function start(ip?:string){const r=await Start(request('/api/demo/session',{token:'start-'+randomUUID()},'',ip));expect(r.status).toBe(200);const cookie=r.headers.get('set-cookie')!.split(';')[0];return {cookie,guest:(await readGuest(new Headers({cookie})))!,practice:(await r.json()).practice,response:r};}
 async function prepareLive(a:Awaited<ReturnType<typeof start>>){await db.update(TutorialProgress).set({completed_at:new Date()}).where(eq(TutorialProgress.user_id,a.guest.user_id));await db.insert(PartCategoryAssignments).values({category_id:a.practice.category_id,plate_id:a.practice.plate_id,part_id:a.practice.part_id,quantity:1});}
 const params=(id:number)=>({params:Promise.resolve({id:String(id)})});
-beforeEach(async()=>{storageMock.mockResolvedValue({} as never);session.mockResolvedValue(null);used.clear();process.env.AUTOCAM_GUEST_DEMO_ENABLED='true';process.env.TURNSTILE_SITE_KEY='unit-site';process.env.TURNSTILE_SECRET_KEY='unit-secret';await db.delete(Jobs);await db.delete(Teams);await db.delete(user);await db.delete(DemoLimits);});
+beforeEach(async()=>{storageMock.mockResolvedValue({} as never);session.mockResolvedValue(null);used.clear();process.env.AUTOCAM_GUEST_DEMO_ENABLED='true';process.env.AUTOCAM_GUEST_DEMO_FUSION='true';process.env.TURNSTILE_SITE_KEY='unit-site';process.env.TURNSTILE_SECRET_KEY='unit-secret';await db.delete(Jobs);await db.delete(Teams);await db.delete(user);await db.delete(DemoLimits);});
 describe('Protected email-free guest demo',()=>{
  test('cached walkthrough prepares real matching outputs without live verification or pending Fusion jobs',async()=>{
   const a=await start();const extras=await db.query.Parts.findMany({where:eq(Parts.category_id,a.practice.category_id)});
@@ -93,4 +93,29 @@ describe('Protected email-free guest demo',()=>{
  test('signing out revokes the guest token on the server',async()=>{const a=await start();expect((await SignOut(request('/api/demo/session',{},a.cookie))).status).toBe(200);expect(await readGuest(new Headers({cookie:a.cookie}))).toBeNull();});
  test('guest placeholder identities never send verification or reset mail',async()=>{const a=await start();const person=await db.query.user.findFirst({where:eq(user.id,a.guest.user_id)});const mail=vi.spyOn(transporter,'sendMail').mockResolvedValue({} as never);await auth.api.sendVerificationEmail({body:{email:person!.email,callbackURL:'/verify-email'}});await auth.api.requestPasswordReset({body:{email:person!.email,redirectTo:'/reset-password'}});expect(mail).not.toHaveBeenCalled();mail.mockRestore();});
  test('verification service failure does not open guest access',async()=>{provider.mockRejectedValueOnce(new Error('network'));expect((await Start(request('/api/demo/session',{token:'start-outage'}))).status).toBe(503);expect(await db.query.DemoGuests.findMany()).toHaveLength(0);});
+});
+describe('Tour-only demo, where guests get no Fusion server',()=>{
+ beforeEach(()=>{delete process.env.AUTOCAM_GUEST_DEMO_FUSION;});
+ async function atLastStep(){const a=await start();await db.update(TutorialProgress).set({step:9}).where(eq(TutorialProgress.user_id,a.guest.user_id));return a;}
+ async function gone(a:Awaited<ReturnType<typeof start>>){
+  expect(await db.query.Teams.findFirst({where:eq(Teams.id,a.practice.team_id)})).toBeUndefined();
+  expect(await db.query.user.findFirst({where:eq(user.id,a.guest.user_id)})).toBeUndefined();
+  expect(await readGuest(new Headers({cookie:a.cookie}))).toBeNull();
+ }
+ test('finishing the tour deletes the demo team, the guest and the cookie',async()=>{
+  const a=await atLastStep();const r=await TutorialStep(request('/api/tutorial',{action:'finish'},a.cookie));
+  expect(r.status).toBe(200);expect(await r.json()).toMatchObject({mode:'demo',removed:true});
+  expect(r.headers.get('set-cookie')).toMatch(new RegExp(GUEST_COOKIE+'=;.*Max-Age=0'));
+  await gone(a);
+ });
+ test('skipping the tour deletes the demo the same way',async()=>{
+  const a=await start();const r=await TutorialStep(request('/api/tutorial',{action:'skip'},a.cookie));
+  expect(await r.json()).toMatchObject({mode:'demo',removed:true,kept:false});await gone(a);
+ });
+ test('guests cannot start Fusion jobs, even after the bot check',async()=>{
+  const a=await start();await prepareLive(a);await db.update(DemoGuests).set({live_verified_at:new Date()}).where(eq(DemoGuests.user_id,a.guest.user_id));
+  await expect(db.transaction(tx=>reserveGuestJob(tx,a.guest.user_id))).rejects.toMatchObject({status:403});
+  const r=await Arrange(request(`/api/plates/${a.practice.plate_id}/jobs`,{type:'arrange'},a.cookie),params(a.practice.plate_id));
+  expect(r.status).toBe(403);expect(await db.query.Jobs.findMany({where:eq(Jobs.team_id,a.practice.team_id)})).toHaveLength(0);
+ });
 });

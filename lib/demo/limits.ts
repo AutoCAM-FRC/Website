@@ -4,6 +4,7 @@ import { DemoGuests,DemoLimits } from '@/lib/db/schema/guest';
 import { Jobs } from '@/lib/db/schema/cam';
 import { PracticeWorkspaces } from '@/lib/db/schema/tutorial';
 import { DemoError } from './identity';
+import { demoUsesFusion } from './mode';
 const DAY=86400000;
 export async function consume(tx:Transaction,key:string,maximum:number,now=Date.now(),windowMs=DAY){
  const fullKey=key+':'+windowMs+':'+Math.floor(now/windowMs);
@@ -14,6 +15,7 @@ export async function reserveGuestJob(tx:Transaction,owner:string|undefined){
  if(!owner)return;
  const [guest]=await tx.select().from(DemoGuests).where(eq(DemoGuests.user_id,owner)).for('update');if(!guest)return;
  if(process.env.AUTOCAM_GUEST_DEMO_ENABLED!=='true')throw new DemoError(503,'Guest Fusion access is currently closed.');
+ if(!demoUsesFusion())throw new DemoError(403,'The demo uses saved results only. Create an account to run your own parts through Fusion.');
  if(guest.expires_at.getTime()<=Date.now())throw new DemoError(401,'This guest workspace has expired. Open the demo again.');
  if(!guest.live_verified_at)throw new DemoError(403,'Complete the bot check before your first Fusion job.');
  // Serialize admission across guests, so concurrent requests cannot exceed the global queue cap.

@@ -5,8 +5,9 @@ import { and, eq, desc } from 'drizzle-orm';
 import db from '@/lib/db';
 import { TutorialProgress, PracticeWorkspaces } from '@/lib/db/schema/tutorial';
 import { Parts, Jobs, PartCategoryAssignments, PlateJobs } from '@/lib/db/schema/cam';
-import { seedPractice, finishTutorial, deletePracticeFiles, TOUR_LAST_STEP, DEMO_EXTRA_TICKET } from '@/lib/tutorial/practice';
-import { Teams } from '@/lib/db/schema/core';
+import { seedPractice, finishTutorial, discardPractice, discardedAtEnd, TOUR_LAST_STEP, DEMO_EXTRA_TICKET } from '@/lib/tutorial/practice';
+import { demoUsesFusion } from '@/lib/demo/mode';
+import { GUEST_COOKIE } from '@/lib/demo/identity';
 const reply=(data:object,status=200)=>NextResponse.json(data,{status,headers:{'Cache-Control':'no-store'}});
 export async function GET(req:NextRequest) {
  const session=await getAppSession(req.headers);
@@ -23,7 +24,7 @@ export async function GET(req:NextRequest) {
  const uploadedParts=parts.filter(part=>part.id!==practice?.part_id&&part.ticket!==DEMO_EXTRA_TICKET);
  const placed=uploadedParts.some(part=>assignments.some(row=>row.part_id===part.id&&row.quantity>0))&&parts.filter(part=>part.ticket===DEMO_EXTRA_TICKET).every(part=>assignments.some(row=>row.part_id===part.id&&row.quantity===1));
  const succeeded=(response:unknown)=>!!response&&!(response as {error?:unknown}).error;
- return reply({interactive,placed,required:!!progress&&!progress.completed_at,step:progress?.step??0,practice:practice??null,uploaded:uploadedParts.length>0,arranged:currentJobs.some(j=>j.kind==='plate:arrange'&&succeeded(j.response)&&tutorialResultReady(j.payload)),jobsDeleted:currentJobs.length===0,camReady:currentJobs.some(j=>j.kind==='plate:cam'&&succeeded(j.response)&&tutorialResultReady(j.payload))});
+ return reply({keepsDemo:demoUsesFusion(),interactive,placed,required:!!progress&&!progress.completed_at,step:progress?.step??0,practice:practice??null,uploaded:uploadedParts.length>0,arranged:currentJobs.some(j=>j.kind==='plate:arrange'&&succeeded(j.response)&&tutorialResultReady(j.payload)),jobsDeleted:currentJobs.length===0,camReady:currentJobs.some(j=>j.kind==='plate:cam'&&succeeded(j.response)&&tutorialResultReady(j.payload))});
 }
 export async function POST(req:NextRequest) {
  if(req.headers.get('origin')!==new URL(process.env.BASE_URL??req.url).origin) return reply({message:'Open the tutorial on AutoCAM.'},403);
@@ -39,8 +40,8 @@ export async function POST(req:NextRequest) {
   return reply({practice:await seedPractice(owner,mode)});
  }
  try {
-  if(body.action==='finish') return reply(await finishTutorial(owner));
-  if(body.action==='skip') return reply(await skipTutorial(owner,session.guest));
+  if(body.action==='finish') return ended(await finishTutorial(owner,!!session.guest),!!session.guest);
+  if(body.action==='skip') return ended(await skipTutorial(owner,!!session.guest),!!session.guest);
   if(body.action!=='step'||!Number.isInteger(body.step)||body.step!<0||body.step!>TOUR_LAST_STEP)return reply({message:'Invalid tutorial step.'},422);
   const progress=await db.query.TutorialProgress.findFirst({where:eq(TutorialProgress.user_id,owner)});
   if(!progress||progress.completed_at||!progress.team_id) return reply({message:'Start the tutorial first.'},409);
@@ -57,22 +58,25 @@ export async function POST(req:NextRequest) {
  }catch(error){return reply({message:error instanceof Error?error.message:'Tutorial could not finish.'},409);}
 }
 
+/** A guest whose demo was deleted has no session left, so drop the cookie too. */
+function ended(result:{removed?:boolean},guest:boolean) {
+ const response=reply(result);
+ if(guest&&result.removed) response.cookies.set(GUEST_COOKIE,'',{httpOnly:true,secure:true,sameSite:'lax',path:'/',maxAge:0});
+ return response;
+}
+
 /**
  * Ends the tour early and discards the practice workspace, so a signed-in user
- * goes on to create their own team. Guests keep the demo: it is all they have.
+ * goes on to create their own team. Guests keep the demo only where it uses
+ * Fusion; otherwise the demo team and the guest are deleted, as at the end.
  */
 async function skipTutorial(owner:string,guest:boolean) {
  const progress=await db.query.TutorialProgress.findFirst({where:eq(TutorialProgress.user_id,owner)});
- if(!progress||progress.completed_at) return {mode:'onboarding',finished:true,kept:false};
+ if(!progress||progress.completed_at) return {mode:'onboarding',finished:true,kept:false,removed:false};
  const practice=progress.team_id?await db.query.PracticeWorkspaces.findFirst({where:and(eq(PracticeWorkspaces.team_id,progress.team_id),eq(PracticeWorkspaces.owner,owner))}):null;
- const keep=guest&&practice?.mode==='demo';
- if(practice&&!keep) {
-  await deletePracticeFiles(practice.team_id);
-  await db.transaction(async tx=>{
-   await tx.delete(Jobs).where(eq(Jobs.team_id,practice.team_id));
-   await tx.delete(Teams).where(eq(Teams.id,practice.team_id));
-  });
- }
+ // A signed-in user's demo team goes too: they go on to their own team.
+ const keep=guest&&practice?.mode==='demo'&&!discardedAtEnd(practice);
+ if(practice&&!keep) await db.transaction(tx=>discardPractice(tx,practice,owner,guest&&practice.mode==='demo'));
  await db.update(TutorialProgress).set({completed_at:new Date(),team_id:keep?practice!.team_id:null}).where(eq(TutorialProgress.user_id,owner));
- return {mode:practice?.mode??'onboarding',finished:true,kept:keep};
+ return {mode:practice?.mode??'onboarding',finished:true,kept:keep,removed:!!practice&&!keep};
 }
