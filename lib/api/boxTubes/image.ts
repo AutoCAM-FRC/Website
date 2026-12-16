@@ -44,7 +44,7 @@ export const ImageGET = routeFactory(async (req, authType, tx, id) => {
       Key: imageKey(tube.team_id, id),
       IfNoneMatch: etag,
     }));
-    if (!object.Body) return routeResponse(404);
+    if (!object.Body) return routeResponse(404, { message: "This box tube has no picture." });
     return new NextResponse(Buffer.from(await object.Body.transformToByteArray()), {
       headers: {
         "Content-Type": object.ContentType ?? "application/octet-stream",
