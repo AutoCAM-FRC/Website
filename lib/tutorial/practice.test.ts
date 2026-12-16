@@ -8,7 +8,7 @@ import { user } from '@/lib/db/schema/auth';
 import { Teams } from '@/lib/db/schema/core';
 import { TeamKeys } from '@/lib/db/schema/entities';
 import { PracticeWorkspaces, TutorialProgress } from '@/lib/db/schema/tutorial';
-import { Jobs,PlateJobs,PartCategoryAssignments } from '@/lib/db/schema/cam';
+import { Jobs,PartCategoryAssignments,Plates } from '@/lib/db/schema/cam';
 import { auth } from '@/lib/auth/server';
 import { client } from '@/lib/aws';
 import { createKeyDigest } from '@/lib/auth/keyDigest';
@@ -64,11 +64,10 @@ describe('Recorded onboarding and live demo are isolated',()=>{
  });
  test('finish deletes only temporary team and keeps onboarding completion',async()=>{
   const practice=await seedPractice(owner,'onboarding');
-  const [job]=await db.insert(Jobs).values({team_id:practice.team_id,kind:'plate:cam',payload:{_recorded_tutorial:true},response:{program_count:3,review_required:true}}).returning();
-  await db.insert(PlateJobs).values({plate_id:practice.plate_id,job_id:job.id});
+  const [sheet]=await db.insert(Plates).values({category_id:practice.category_id,name:'Nest sheet a',width:24,length:48,true_depth:.125,nest:{key:'a',position:0,origin:'nest',auto:true,mill_id:null,edge:null,spacing:null,pins:{},locked:{at:new Date().toISOString(),margins:{edge:.5,spacing:.25},counts:{},placed:[]}}}).returning();
   await db.update(TutorialProgress).set({step:9}).where(eq(TutorialProgress.user_id,owner));
-  await expect(finishTutorial(owner)).rejects.toThrow('delete the tutorial job');
-  await db.delete(Jobs).where(eq(Jobs.id,job.id));
+  await expect(finishTutorial(owner)).rejects.toThrow('delete the sent sheet');
+  await db.delete(Plates).where(eq(Plates.id,sheet.id));
   expect((await finishTutorial(owner)).finished).toBe(true);
   expect(await db.query.Teams.findFirst({where:eq(Teams.id,practice.team_id)})).toBeUndefined();
   expect(await db.query.Teams.findFirst({where:eq(Teams.id,team)})).toBeDefined();

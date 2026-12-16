@@ -1,12 +1,7 @@
-import { Suspense } from "react";
-import PageSkeleton from "@/components/PageSkeleton/PageSkeleton";
-import { NestPrototype } from "./NestPrototype";
+import { redirect } from "next/navigation";
 
-/** Prototype: nest parts onto sheets in the browser. Read-only; nothing saves. */
-export default function NestPage() {
-  return (
-    <Suspense fallback={<PageSkeleton />}>
-      <NestPrototype />
-    </Suspense>
-  );
+/** The nest used to live at …/nest; it is the material's page now. */
+export default async function OldNestAddress({ params }: { params: Promise<{ id: string; teamid: string }> }) {
+  const { id, teamid } = await params;
+  redirect(`/pc/${id}/${teamid}`);
 }

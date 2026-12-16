@@ -135,10 +135,11 @@ export async function createPlateJob(tx: Transaction, authType: { userId?: strin
   const sampleMarker=tourWorkspace?await tx.query.Parts.findFirst({where:and(eq(Parts.category_id,tourWorkspace.category_id),eq(Parts.ticket,'TUTORIAL-EXTRA'))}):null;
   const cachedTour=tourWorkspace&&(tourWorkspace.mode==='demo'||sampleMarker)&&progress&&!progress.completed_at;
   if(cachedTour){
-   if(layout)return routeResponse(422,{message:'The walkthrough uses its own arrangement. Arrange without a layout.'});
-   if(plate_id!==tourWorkspace.plate_id)return routeResponse(422,{message:'Use the highlighted walkthrough plate. Finish the tour to process other plates.'});
+   // The tour answers with a saved Fusion result; the sheet's own layout is checked for parts and size only.
+   if(plate.category_id!==tourWorkspace.category_id)return routeResponse(422,{message:'Use the walkthrough’s AL 6061 sheet. Finish the tour to process other materials.'});
    try {if(body.type==='cam')await validateToolSelection(tx,(plate.category as PlateCategoryRef).team_id,body,plateStock(plate).material);
-    return routeResponse(201,{id:await cachedDemoJob(tx,tourWorkspace,`plate:${type}`,{...selection,plate_id})});
+    const recorded:Record<string,unknown>={...selection,plate_id};delete recorded.layout;
+    return routeResponse(201,{id:await cachedDemoJob(tx,tourWorkspace,plate_id,`plate:${type}`,recorded)});
    }catch(error){return routeResponse(422,{message:error instanceof Error?error.message:'Use the walkthrough preset.'});}
   }
 

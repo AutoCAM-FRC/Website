@@ -1,10 +1,10 @@
 import { tutorialResultReady } from '@/lib/tutorial/cachedDemo';
 import { getAppSession } from '@/lib/auth/session';
 import { NextRequest, NextResponse } from 'next/server';
-import { and, eq, desc } from 'drizzle-orm';
+import { and, eq, desc, inArray, isNotNull } from 'drizzle-orm';
 import db from '@/lib/db';
 import { TutorialProgress, PracticeWorkspaces } from '@/lib/db/schema/tutorial';
-import { Parts, Jobs, PartCategoryAssignments, PlateJobs } from '@/lib/db/schema/cam';
+import { Parts, Jobs, PlateJobs, Plates, DeletedPlates } from '@/lib/db/schema/cam';
 import { seedPractice, finishTutorial, discardPractice, discardedAtEnd, TOUR_LAST_STEP, DEMO_EXTRA_TICKET } from '@/lib/tutorial/practice';
 import { demoUsesFusion } from '@/lib/demo/mode';
 import { GUEST_COOKIE } from '@/lib/demo/identity';
@@ -18,13 +18,15 @@ export async function GET(req:NextRequest) {
  const jobs=practice?await db.query.Jobs.findMany({where:eq(Jobs.team_id,practice.team_id),orderBy:desc(Jobs.id),columns:{id:true,kind:true,payload:true,response:true}}):[];
  const parts=practice?await db.query.Parts.findMany({where:eq(Parts.category_id,practice.category_id),columns:{id:true,ticket:true}}):[];
  const interactive=!!practice&&parts.some(part=>part.ticket===DEMO_EXTRA_TICKET);
- const links=practice?await db.query.PlateJobs.findMany({where:eq(PlateJobs.plate_id,practice.plate_id),columns:{job_id:true}}):[];
+ // The tour runs on the material's nest page: its sheets are plates with a nest.
+ const sheets=practice?await db.select({id:Plates.id,nest:Plates.nest}).from(Plates).where(and(eq(Plates.category_id,practice.category_id),isNotNull(Plates.nest))):[];
+ const links=sheets.length?await db.query.PlateJobs.findMany({where:inArray(PlateJobs.plate_id,sheets.map(sheet=>sheet.id)),columns:{job_id:true}}):[];
  const currentJobs=jobs.filter(job=>links.some(link=>link.job_id===job.id));
- const assignments=practice?await db.query.PartCategoryAssignments.findMany({where:eq(PartCategoryAssignments.plate_id,practice.plate_id)}):[];
  const uploadedParts=parts.filter(part=>part.id!==practice?.part_id&&part.ticket!==DEMO_EXTRA_TICKET);
- const placed=uploadedParts.some(part=>assignments.some(row=>row.part_id===part.id&&row.quantity>0))&&parts.filter(part=>part.ticket===DEMO_EXTRA_TICKET).every(part=>assignments.some(row=>row.part_id===part.id&&row.quantity===1));
+ const sent=sheets.some(sheet=>!!(sheet.nest as {locked?:unknown}|null)?.locked);
+ const sheetDeleted=!!practice&&!!(await db.query.DeletedPlates.findFirst({where:eq(DeletedPlates.category_id,practice.category_id),columns:{id:true}}));
  const succeeded=(response:unknown)=>!!response&&!(response as {error?:unknown}).error;
- return reply({keepsDemo:demoUsesFusion(),interactive,placed,required:!!progress&&!progress.completed_at,step:progress?.step??0,practice:practice??null,uploaded:uploadedParts.length>0,arranged:currentJobs.some(j=>j.kind==='plate:arrange'&&succeeded(j.response)&&tutorialResultReady(j.payload)),jobsDeleted:currentJobs.length===0,camReady:currentJobs.some(j=>j.kind==='plate:cam'&&succeeded(j.response)&&tutorialResultReady(j.payload))});
+ return reply({keepsDemo:demoUsesFusion(),interactive,required:!!progress&&!progress.completed_at,step:progress?.step??0,practice:practice??null,uploaded:uploadedParts.length>0,sent,sheetDeleted,camReady:currentJobs.some(j=>j.kind==='plate:cam'&&succeeded(j.response)&&tutorialResultReady(j.payload))});
 }
 export async function POST(req:NextRequest) {
  if(req.headers.get('origin')!==new URL(process.env.BASE_URL??req.url).origin) return reply({message:'Open the tutorial on AutoCAM.'},403);
@@ -49,7 +51,7 @@ export async function POST(req:NextRequest) {
   // Gate forward moves on the persisted workflow, not the browser's polling state.
   if(body.step!>progress.step){
    const snapshot=await GET(req);const status=await snapshot.json();
-   const valid=(progress.step!==2||status.uploaded)&&(progress.step!==4||!status.interactive||status.placed)&&(progress.step!==6||status.arranged)&&(progress.step!==7||status.camReady)&&(progress.step!==8||(status.camReady&&body.download===true));
+   const valid=(progress.step!==2||status.uploaded)&&(progress.step!==6||status.sent)&&(progress.step!==7||status.camReady)&&(progress.step!==8||(status.camReady&&body.download===true));
    if(!valid)return reply({message:'Complete the highlighted action to continue.'},409);
   }
   const changed=await db.update(TutorialProgress).set({step:body.step}).where(and(eq(TutorialProgress.user_id,owner),eq(TutorialProgress.step,progress.step))).returning();

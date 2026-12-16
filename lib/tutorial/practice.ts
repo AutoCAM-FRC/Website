@@ -1,4 +1,4 @@
-import { and, eq } from 'drizzle-orm';
+import { and, eq, isNotNull } from 'drizzle-orm';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
@@ -37,11 +37,11 @@ export async function seedPractice(owner: string, mode: 'onboarding' | 'demo') {
   const [tool] = await tx.insert(Tools).values({team_id:team.id,name:'AluminumIQ',default_selected:true}).returning();
   await tx.insert(ToolMaterials).values({tool_id:tool.id,material_id:material.id});
   await tx.insert(ToolMachines).values({tool_id:tool.id,machine_id:machine.id});
-  const step = await asset('battery-plate.step');
+  const outline = await asset('battery-plate.dxf');
   const sourceLibrary=JSON.parse((await asset('aluminum-iq-tools.json')).toString());
   sourceLibrary.data=sourceLibrary.data.map((tool:Record<string,unknown>)=>({...tool,default_selected:true}));
   const library=Buffer.from(JSON.stringify(sourceLibrary));
-  for(const entry of [{key:`teams/${team.id}/pc/${category.id}/parts/${part.id}`,body:step,type:'application/step'},{key:`teams/${team.id}/tools/${tool.id}`,body:library,type:'application/json'}]) {
+  for(const entry of [{key:`teams/${team.id}/pc/${category.id}/parts/${part.id}`,body:outline,type:'application/dxf'},{key:`teams/${team.id}/tools/${tool.id}`,body:library,type:'application/json'}]) {
    written.push(entry.key);
    await client.send(new PutObjectCommand({Bucket:process.env.AUTOCAM_BUCKET,Key:entry.key,ACL:'private',Body:entry.body,ContentType:entry.type}));
   }
@@ -63,10 +63,10 @@ async function ensureDemoSamples(tx:Transaction,practice:Practice,written:string
  let prepared=practice;
  if(occupied){const [plate]=await tx.insert(Plates).values({category_id:practice.category_id,name:'Walkthrough plate',width:24,length:48,true_depth:.125}).returning();
   const [updated]=await tx.update(PracticeWorkspaces).set({plate_id:plate.id}).where(eq(PracticeWorkspaces.team_id,practice.team_id)).returning();prepared=updated;}
- for(const sample of [{name:'Robot gusset',file:'robot-gusset.step'},{name:'Robot mounting rail',file:'robot-mounting-rail.step'}]){
+ for(const sample of [{name:'Robot gusset',file:'robot-gusset.dxf'},{name:'Robot mounting rail',file:'robot-mounting-rail.dxf'}]){
   const [part]=await tx.insert(Parts).values({category_id:practice.category_id,name:sample.name,epic:'Robot demo',ticket:DEMO_EXTRA_TICKET,quantity:1,original_quantity:1}).returning();
   const key=`teams/${practice.team_id}/pc/${practice.category_id}/parts/${part.id}`;written.push(key);
-  await client.send(new PutObjectCommand({Bucket:process.env.AUTOCAM_BUCKET,Key:key,ACL:'private',Body:await asset(sample.file),ContentType:'application/step'}));
+  await client.send(new PutObjectCommand({Bucket:process.env.AUTOCAM_BUCKET,Key:key,ACL:'private',Body:await asset(sample.file),ContentType:'application/dxf'}));
  }
  return prepared;
 }
@@ -122,8 +122,9 @@ export async function finishTutorial(owner:string,guest=false) {
   const practice=progress.team_id?await tx.query.PracticeWorkspaces.findFirst({where:and(eq(PracticeWorkspaces.team_id,progress.team_id),eq(PracticeWorkspaces.owner,owner))}):null;
   if(progress.step<TOUR_LAST_STEP) throw new Error('Finish the tutorial steps first.');
   if(practice){
-   const remaining=await tx.query.PlateJobs.findFirst({where:eq(PlateJobs.plate_id,practice.plate_id)});
-   if(remaining)throw new Error('Download the bundle and delete the tutorial job before finishing.');
+   // The sheet sent to CAM is deleted as cut before the tour ends.
+   const sent=(await tx.select({nest:Plates.nest}).from(Plates).where(and(eq(Plates.category_id,practice.category_id),isNotNull(Plates.nest)))).some(sheet=>!!(sheet.nest as {locked?:unknown}|null)?.locked);
+   if(sent)throw new Error('Download the CAM and delete the sent sheet before finishing.');
   }
   const removed=discardedAtEnd(practice);
   if(practice&&removed) await discardPractice(tx,practice,owner,guest&&practice.mode==='demo');

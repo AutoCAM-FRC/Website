@@ -1,0 +1,59 @@
+/* Status pill: a dot plus words, used on the materials overview. */
+.pill {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  height: 22px;
+  padding: 0 var(--space-2);
+  box-sizing: border-box;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: var(--fs-meta);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.pillDot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--muted);
+}
+
+.pill_running .pillDot {
+  background: var(--text-strong);
+  animation: pulse 1.4s var(--ease-out) infinite;
+}
+
+.pill_success {
+  color: var(--success);
+  border-color: rgba(63, 185, 80, 0.4);
+}
+
+.pill_success .pillDot {
+  background: var(--success);
+}
+
+.pill_danger {
+  color: var(--danger);
+  border-color: rgba(240, 96, 90, 0.45);
+}
+
+.pill_danger .pillDot {
+  background: var(--danger);
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.3;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pill_running .pillDot {
+    animation: none;
+  }
+}

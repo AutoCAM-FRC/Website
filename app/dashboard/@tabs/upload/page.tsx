@@ -97,9 +97,9 @@ function UploadPageContent() {
 
   useEffect(() => { fetch('/api/tutorial', {cache:'no-store'}).then(r=>r.ok?r.json():null).then(s=>{const active=!!s?.required && s?.practice?.team_id === team?.id;setTutorialSample(active);setTutorialUploadDone(active&&!!s.uploaded);}).catch(()=>{}); }, [team?.id]);
   async function loadTutorialSample() {
-    const response = await fetch('/demo-assets/battery-plate.step');
+    const response = await fetch('/demo-assets/battery-plate.dxf');
     if(!response.ok) { setError('The tutorial part could not be loaded. Check your connection and click Load tutorial part again.'); return; }
-    setFile(new File([await response.blob()], 'battery-plate.step', {type:'application/step'}));
+    setFile(new File([await response.blob()], 'battery-plate.dxf', {type:'application/dxf'}));
     setName('My tutorial upload'); setEpic('Tutorial'); setQuantity(1); setTicket('TUTORIAL');
     setSelectedCategoryId(categories.find(c=>c.material==='AL 6061'&&c.thickness===.125)?.id ?? null);
   }
@@ -529,7 +529,7 @@ function UploadPageContent() {
     }
   }
 
-  const tutorialLoaded = (file?.name ?? existingFileName) === "battery-plate.step";
+  const tutorialLoaded = (file?.name ?? existingFileName) === "battery-plate.dxf";
 
   if (!team && teamsLoaded) {
     return <NoTeam />;

@@ -1696,7 +1696,7 @@ export function NestStudio({
                   label={name}
                 />
               </div>
-              <aside className={styles.focusAside} aria-label={`${name} CAM`}>
+              <aside className={styles.focusAside} aria-label={`${name} CAM`} data-tour="nest-cam">
                 <h3 className={styles.focusHeading}>CAM</h3>
                 <SheetCamPanel
                   sheet={doc}
@@ -1744,6 +1744,7 @@ export function NestStudio({
   const sheetGrid = (
     <div
       className={`${styles.sheets} ${sheets.length === 1 ? styles.sheetsOne : ""}`}
+      data-tour="nest-sheets"
     >
       {sheets.map((sheet) => {
         const locked = lockedOf(sheet.key);
@@ -1767,6 +1768,7 @@ export function NestStudio({
             className={`${styles.sheetCard} ${locked ? styles.sheetLocked : ""} ${isOver ? styles.dropOver : ""} ${bumped && !bumped.ok ? styles.shake : ""}`}
             data-drop-sheet={locked ? undefined : sheet.key}
             data-sheet={sheet.key}
+            data-tour="nest-sheet"
           >
             <header className={styles.sheetHead}>
               <span
@@ -1865,6 +1867,7 @@ export function NestStudio({
         <aside
           className={`${styles.palette} ${trayOver}`}
           data-drop-tray
+          data-tour="nest-parts"
           aria-label="Parts by subsystem"
         >
           <ol className={styles.stacks}>{groups.map(stack)}</ol>

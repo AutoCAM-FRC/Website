@@ -10,7 +10,7 @@ test('a saved upload remains visibly complete after the tutorial is mounted agai
  vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json(state(true)));
  render(<Tutorial/>);
  expect(await screen.findByRole('heading', {name: 'Upload complete'})).toBeTruthy();
- expect(screen.getByRole('status').textContent).toContain('STEP file uploaded');
+ expect(screen.getByRole('status').textContent).toContain('Part uploaded');
  expect(screen.getByText(/You don’t need to upload it again/)).toBeTruthy();
  expect((screen.getByRole('button', {name: 'Next'}) as HTMLButtonElement).disabled).toBe(false);
 });
@@ -18,15 +18,15 @@ test('only a confirmed server upload changes the step to complete and unlocks Ne
  let uploaded = false;
  vi.spyOn(globalThis, 'fetch').mockImplementation(async () => Response.json(state(uploaded)));
  render(<Tutorial/>);
- await screen.findByRole('heading', {name: 'Upload a STEP file'});
+ await screen.findByRole('heading', {name: 'Upload a part'});
  expect(screen.queryByRole('status')).toBeNull();
  expect((screen.getByRole('button', {name: 'Next'}) as HTMLButtonElement).disabled).toBe(true);
  uploaded = true;
  act(() => {window.dispatchEvent(new Event('autocam:tutorial-update'));});
- await waitFor(() => expect(screen.getByRole('status').textContent).toContain('STEP file uploaded'));
+ await waitFor(() => expect(screen.getByRole('status').textContent).toContain('Part uploaded'));
  expect((screen.getByRole('button', {name: 'Next'}) as HTMLButtonElement).disabled).toBe(false);
 });
-test('Start CAM cannot be skipped, and stale background responses cannot rewind a completed step',async()=>{
+test('CAM cannot be skipped, and stale background responses cannot rewind a completed step',async()=>{
  pathname='/pc/2/1';let current=7;let ready=false;let late:((value:Response)=>void)|undefined;
  const fetcher=vi.spyOn(globalThis,'fetch').mockImplementation(async(_url,options)=>{
   if(options?.method==='POST'){current=8;return Response.json({step:8});}
@@ -34,7 +34,7 @@ test('Start CAM cannot be skipped, and stale background responses cannot rewind 
   return Response.json({...state(true),step:current,interactive:true,camReady:ready});
  });
  render(<Tutorial/>);
- await screen.findByRole('heading',{name:'Choose tools and start CAM'});
+ await screen.findByRole('heading',{name:'CAM is running'});
  expect((screen.getByRole('button',{name:'Next'}) as HTMLButtonElement).disabled).toBe(true);
  ready=true;
  act(()=>window.dispatchEvent(new Event('autocam:tutorial-update')));
@@ -42,18 +42,18 @@ test('Start CAM cannot be skipped, and stale background responses cannot rewind 
  act(()=>window.dispatchEvent(new Event('autocam:tutorial-update')));
  await waitFor(()=>expect((screen.getByRole('button',{name:'Next'}) as HTMLButtonElement).disabled).toBe(false));
  const {fireEvent}=await import('@testing-library/react');fireEvent.click(screen.getByRole('button',{name:'Next'}));
- await screen.findByRole('heading',{name:'Download your bundle'});
+ await screen.findByRole('heading',{name:'Download the CAM'});
  await act(async()=>late!(Response.json({...state(true),step:7,interactive:true,camReady:false})));
- expect(screen.getByRole('heading',{name:'Download your bundle'})).toBeTruthy();
+ expect(screen.getByRole('heading',{name:'Download the CAM'})).toBeTruthy();
  expect((screen.getByRole('button',{name:'Next'}) as HTMLButtonElement).disabled).toBe(true);
  expect(fetcher.mock.calls.filter(([,options])=>options?.method==='POST')).toHaveLength(1);
 });
-test('finishing stays locked until the downloaded practice job is deleted',async()=>{
- pathname='/pc/2/1';let jobsDeleted=false;
- vi.spyOn(globalThis,'fetch').mockImplementation(async()=>Response.json({...state(true),step:9,interactive:true,jobsDeleted}));
- render(<Tutorial/>);await screen.findByRole('heading',{name:'Delete the practice job'});
+test('finishing stays locked until the downloaded sheet is deleted',async()=>{
+ pathname='/pc/2/1';let sheetDeleted=false;
+ vi.spyOn(globalThis,'fetch').mockImplementation(async()=>Response.json({...state(true),step:9,interactive:true,sheetDeleted}));
+ render(<Tutorial/>);await screen.findByRole('heading',{name:'Delete the cut sheet'});
  expect((screen.getByRole('button',{name:'Finish tour'}) as HTMLButtonElement).disabled).toBe(true);
- jobsDeleted=true;act(()=>window.dispatchEvent(new Event('autocam:tutorial-update')));
+ sheetDeleted=true;act(()=>window.dispatchEvent(new Event('autocam:tutorial-update')));
  await screen.findByRole('heading',{name:'You’re ready to use AutoCAM'});
  expect((screen.getByRole('button',{name:'Finish tour'}) as HTMLButtonElement).disabled).toBe(false);
 });
