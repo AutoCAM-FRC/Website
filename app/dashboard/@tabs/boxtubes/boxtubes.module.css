@@ -1,52 +1,456 @@
-/* Box tube list: one card per tube, filtered by subsystem. */
-.btCard {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  min-height: 0;
-}
+/* Box tube list: one card per tube, a picture of the part drawn from its own
+   STEP file, filtered by subsystem. Three looks to choose from (data-design). */
 
-.btHead {
+.tcToolbar {
   display: flex;
-  align-items: baseline;
+  flex-wrap: wrap;
+  align-items: flex-start;
   justify-content: space-between;
   gap: var(--space-3);
 }
 
-.btName {
-  margin: 0;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: var(--fs-section);
+.designPicker {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--surface-1);
+}
+
+.designPicker button {
+  height: 26px;
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: var(--fs-meta);
   font-weight: 600;
+  cursor: pointer;
+}
+
+.designPicker button:hover {
   color: var(--text-strong);
 }
 
-.btQty {
-  color: var(--muted);
-  font-size: var(--fs-secondary);
+.designPicker .designOn {
+  background: var(--surface-3);
+  color: var(--text-strong);
 }
 
-.btMeta {
-  margin: 0;
-  font-size: var(--fs-secondary);
-  color: var(--muted);
+.designPicker button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
 }
 
-.btActions {
+.tcGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: var(--space-4);
+}
+
+/* The whole card is the button: a link to CAM setup, or Download once ready. */
+.tc {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--surface-1);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    transform var(--dur-base) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out),
+    box-shadow var(--dur-base) var(--ease-out);
+}
+
+.tc:hover {
+  border-color: var(--border-strong);
+  transform: translateY(-2px);
+  box-shadow: 0 10px 28px rgb(0 0 0 / 0.35);
+}
+
+.tc:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.tc[aria-busy="true"] {
+  cursor: progress;
+}
+
+.tcPicture {
+  position: relative;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+
+.tcImage {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  opacity: 0;
+  transform: scale(0.97);
+  transition: opacity 420ms var(--ease-out), transform 500ms var(--ease-out);
+}
+
+.tcImage[data-ready="true"] {
+  opacity: 1;
+  transform: none;
+}
+
+.tc:hover .tcImage[data-ready="true"] {
+  transform: scale(1.035);
+}
+
+.tcLoading {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, transparent 30%, rgb(255 255 255 / 0.18) 50%, transparent 70%);
+  background-size: 220% 100%;
+  animation: tcShimmer 1.4s linear infinite;
+}
+
+@keyframes tcShimmer {
+  from { background-position: 120% 0; }
+  to { background-position: -120% 0; }
+}
+
+.tcNoImage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: var(--fs-meta);
+}
+
+.tcNoImage svg {
+  width: 28px;
+  height: 28px;
+  opacity: 0.6;
+}
+
+.tcQty {
+  position: absolute;
+  top: var(--space-3);
+  right: var(--space-3);
+  z-index: 2;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: rgb(15 17 20 / 0.72);
+  color: #fff;
+  font-size: var(--fs-meta);
+  font-weight: 700;
+  backdrop-filter: blur(6px);
+}
+
+.tcText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.tcEpic {
+  overflow: hidden;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.tcName {
+  overflow: hidden;
+  font-weight: 700;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.tcTicket {
+  color: var(--accent);
+  font-size: var(--fs-secondary);
+  font-weight: 700;
+}
+
+/* The status line and the bar along the card's bottom edge, as on a nest sheet. */
+.tcStatus {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
   margin-top: auto;
-  padding-top: var(--space-3);
+}
+
+.tcStatusRow {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: 6px;
+  min-width: 0;
+  padding: 0 var(--space-4);
+  font-size: 11px;
 }
 
-.btError {
-  margin: 0;
+.tcStatusLabel {
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.tcStatusDetail {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  opacity: 0.72;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.tcStatusIcon {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  opacity: 0.55;
+  transition: opacity var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out);
+}
+
+.tc:hover .tcStatusIcon {
+  opacity: 1;
+  transform: translate(1px, -1px);
+}
+
+.tone_done .tcStatusIcon {
+  color: var(--accent);
+  opacity: 1;
+}
+
+.tcBar {
+  height: 3px;
+  overflow: hidden;
+  background: color-mix(in srgb, currentColor 14%, transparent);
+}
+
+.tcFill {
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+  background: var(--accent);
+  transition: width 700ms var(--ease-out);
+}
+
+.tone_failed .tcFill {
+  background: var(--danger);
+}
+
+.tone_failed .tcStatusLabel {
   color: var(--danger);
-  font-size: var(--fs-secondary);
+}
+
+.tone_busy .tcFill::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.55), transparent);
+  animation: tcSheen 1.3s linear infinite;
+}
+
+@keyframes tcSheen {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(100%); }
+}
+
+.tcPulse {
+  width: 7px;
+  height: 7px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--accent);
+  animation: tcPulse 1.2s ease-in-out infinite;
+}
+
+@keyframes tcPulse {
+  50% { opacity: 0.35; transform: scale(0.75); }
+}
+
+/* --- Photo: the part on a light backdrop, its name over a dark fade ------- */
+
+[data-design="photo"] .tc {
+  aspect-ratio: 4 / 3;
+  min-height: 300px;
+  border-color: transparent;
+  background: radial-gradient(120% 90% at 50% 30%, #ffffff 0%, #eef2f6 55%, #d9e0e8 100%);
+}
+
+[data-design="photo"] .tcPicture {
+  position: absolute;
+  inset: 0 0 30% 0;
+  padding: var(--space-4) var(--space-5) 0;
+}
+
+/* On the light designs a picture's own white background melts into the backdrop. */
+[data-design="photo"] .tcImage,
+[data-design="panel"] .tcImage {
+  mix-blend-mode: multiply;
+}
+
+[data-design="photo"] .tcLoading {
+  background-color: rgb(0 0 0 / 0.03);
+}
+
+[data-design="photo"] .tcNoImage {
+  color: #6d7884;
+}
+
+[data-design="photo"] .tcText {
+  position: relative;
+  z-index: 2;
+  margin-top: auto;
+  padding: 40px var(--space-4) var(--space-2);
+  background: linear-gradient(180deg, transparent 0%, rgb(16 17 19 / 0.82) 55%, rgb(16 17 19 / 0.96) 100%);
+}
+
+[data-design="photo"] .tcEpic {
+  color: rgb(255 255 255 / 0.72);
+}
+
+[data-design="photo"] .tcName {
+  color: #fff;
+  font-size: 22px;
+  line-height: 1.15;
+}
+
+[data-design="photo"] .tcStatus {
+  margin-top: 0;
+  padding-top: var(--space-2);
+  background: rgb(16 17 19 / 0.96);
+  color: #fff;
+}
+
+/* --- Panel: the picture in a light inset, details below on the dark card -- */
+
+[data-design="panel"] .tc {
+  gap: var(--space-3);
+  padding-top: var(--space-3);
+}
+
+[data-design="panel"] .tcPicture {
+  aspect-ratio: 16 / 10;
+  margin: 0 var(--space-3);
+  border-radius: calc(var(--radius-card) - 4px);
+  background: linear-gradient(160deg, #f7f9fb 0%, #e2e8ee 100%);
+}
+
+[data-design="panel"] .tcQty {
+  top: calc(var(--space-3) + 8px);
+  right: calc(var(--space-3) + 8px);
+}
+
+[data-design="panel"] .tcText {
+  padding: 0 var(--space-4);
+}
+
+[data-design="panel"] .tcEpic {
+  color: var(--muted);
+}
+
+[data-design="panel"] .tcName {
+  order: -1;
+  color: var(--text-strong);
+  font-size: var(--fs-section);
+}
+
+[data-design="panel"] .tcTicket {
+  font-size: var(--fs-meta);
+}
+
+[data-design="panel"] .tcStatus {
+  padding-top: var(--space-1);
+}
+
+/* --- Blueprint: the part glowing on a dark drafting grid ------------------ */
+
+[data-design="blueprint"] .tc {
+  aspect-ratio: 4 / 3;
+  min-height: 300px;
+  border-color: color-mix(in srgb, #7fb2dc 22%, transparent);
+  background:
+    linear-gradient(color-mix(in srgb, #7fb2dc 9%, transparent) 1px, transparent 1px) 0 0 / 24px 24px,
+    linear-gradient(90deg, color-mix(in srgb, #7fb2dc 9%, transparent) 1px, transparent 1px) 0 0 / 24px 24px,
+    radial-gradient(90% 70% at 50% 42%, #19324a 0%, #0f1c2a 60%, #0b131c 100%);
+  color: #dbe8f4;
+}
+
+[data-design="blueprint"] .tc:hover {
+  border-color: color-mix(in srgb, #7fb2dc 50%, transparent);
+}
+
+[data-design="blueprint"] .tcPicture {
+  position: absolute;
+  inset: 30% 0 17% 0;
+  padding: 0 var(--space-5);
+}
+
+/* Pictures arrive on white (Onshape, Jira). Inverted and screened, the white
+   drops out and the part reads as light lines on the drafting grid. */
+[data-design="blueprint"] .tcImage {
+  filter: invert(1) hue-rotate(180deg) saturate(1.4) brightness(1.05);
+  mix-blend-mode: screen;
+}
+
+[data-design="blueprint"] .tcText {
+  position: relative;
+  z-index: 2;
+  padding: var(--space-3) var(--space-4) 0;
+  padding-right: 64px;
+}
+
+[data-design="blueprint"] .tcEpic {
+  color: #7fb2dc;
+}
+
+[data-design="blueprint"] .tcName {
+  color: #fff;
+  font-family: var(--font-mono);
+  font-size: var(--fs-body);
+}
+
+[data-design="blueprint"] .tcTicket {
+  font-family: var(--font-mono);
+  font-size: var(--fs-meta);
+}
+
+[data-design="blueprint"] .tcQty {
+  background: color-mix(in srgb, #7fb2dc 18%, transparent);
+  color: #dbe8f4;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tc,
+  .tc:hover,
+  .tc:hover .tcImage,
+  .tcImage {
+    transform: none;
+    transition: none;
+    animation: none;
+  }
+  .tcLoading,
+  .tcPulse,
+  .tone_busy .tcFill::after {
+    animation: none;
+  }
 }
 
 /* Subsystem filter (?epic=) */
@@ -105,13 +509,6 @@
   margin: 0;
   color: var(--muted);
   font-size: var(--fs-secondary);
-}
-
-.btIcon {
-  width: 13px;
-  height: 13px;
-  margin-right: 4px;
-  vertical-align: -2px;
 }
 
 .srOnly {

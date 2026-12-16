@@ -434,3 +434,28 @@
   width: 16px;
   height: 16px;
 }
+
+/* Optional picture for a box tube's card. */
+.optional {
+  margin-left: 6px;
+  color: var(--muted);
+  font-size: var(--fs-meta);
+  font-weight: 400;
+}
+
+.pictureRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.picturePreview {
+  width: 72px;
+  height: 48px;
+  flex: none;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: #eef2f6;
+  object-fit: contain;
+}

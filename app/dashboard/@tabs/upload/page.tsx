@@ -8,7 +8,7 @@ import styles from "./upload.module.css";
 import { useState, useRef, useCallback, useEffect, Suspense } from "react";
 import { useDashboardEvents } from "@/app/dashboard/dashboardTeam";
 import { Button, GhostButton, LinkButton, PrimaryButton, SecondaryButton } from "@/components/Buttons/Buttons";
-import { CircleAlert, CircleCheck, FileDown, Plus, Upload as UploadIcon } from "lucide-react";
+import { CircleAlert, CircleCheck, FileDown, Image as ImageIcon, Plus, Upload as UploadIcon } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { PartCategory, Material, Draft, PendingCategory } from "@/app/types";
 
@@ -40,6 +40,21 @@ const FILE_RULES: Record<UploadTab, FileRule> = {
     error: "Only STEP (.step, .stp) files are supported for box tubes",
   },
 };
+
+/** A small preview of the picture chosen for a box tube. */
+function PicturePreview({ file }: { file: File }) {
+  const [url, setUrl] = useState<string | null>(null);
+  useEffect(() => {
+    const next = URL.createObjectURL(file);
+    const show = requestAnimationFrame(() => setUrl(next));
+    return () => {
+      cancelAnimationFrame(show);
+      URL.revokeObjectURL(next);
+    };
+  }, [file]);
+  // eslint-disable-next-line @next/next/no-img-element
+  return url ? <img className={styles.picturePreview} src={url} alt="" /> : <span className={styles.picturePreview} />;
+}
 
 function formatRelativeTime(date: Date): string {
   const now = new Date();
@@ -86,6 +101,11 @@ function UploadPageContent() {
   const [file, setFile] = useState<File | null>(null);
   const [existingFileName, setExistingFileName] = useState<string | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
+  // An optional picture for a box tube's card. Not part of the draft: it is
+  // sent to the tube once the upload has made it.
+  const [picture, setPicture] = useState<File | null>(null);
+  const [pictureError, setPictureError] = useState<string | null>(null);
+  const pictureInputRef = useRef<HTMLInputElement>(null);
 
   // Part-specific state
   const [categories, setCategories] = useState<PartCategory[]>([]);
@@ -443,6 +463,18 @@ function UploadPageContent() {
       }
       notifyDraftCountChange?.();
 
+      if (result.type === "box_tube" && picture) {
+        const form = new FormData();
+        form.append("image", picture);
+        const saved = await fetch(`/api/boxTubes/${result.id}/image`, { method: "PUT", body: form });
+        if (!saved.ok) {
+          const body = await saved.json().catch(() => null);
+          resetForm();
+          setError(`The box tube is uploaded, but its picture wasn’t saved: ${body?.message ?? "please try again"}.`);
+          return;
+        }
+      }
+
       // Reset form and redirect
       resetForm();
       if (tutorialSample) {
@@ -477,6 +509,8 @@ function UploadPageContent() {
     setFile(null);
     setExistingFileName(null);
     setFileError(null);
+    setPicture(null);
+    setPictureError(null);
     setSelectedCategoryId(null);
     setShowNewCategory(false);
     setNewMaterial("");
@@ -773,6 +807,58 @@ function UploadPageContent() {
               <span className={styles.fileError} id="upload-file-error" role="alert">{fileError}</span>
             )}
           </div>
+
+          {activeTab === "box_tube" ? (
+            <div className={styles.fileSection}>
+              <span className={styles.fieldLabel} id="upload-picture-label">
+                Picture <span className={styles.optional}>optional</span>
+              </span>
+              <div className={styles.pictureRow}>
+                {picture ? (
+                  <>
+                    <PicturePreview file={picture} />
+                    <span className={`${styles.fileName} mono`}>{picture.name}</span>
+                    <Button size="sm" variant="ghost" onClick={() => { setPicture(null); setPictureError(null); }}>
+                      Remove
+                    </Button>
+                  </>
+                ) : (
+                  <Button size="sm" onClick={() => pictureInputRef.current?.click()} aria-describedby="upload-picture-hint">
+                    <ImageIcon aria-hidden="true" />
+                    Add a picture
+                  </Button>
+                )}
+                <span className={styles.fileTypes} id="upload-picture-hint">
+                  Shown on the tube’s card. PNG, JPEG or WebP, up to 8 MB.
+                </span>
+              </div>
+              <input
+                ref={pictureInputRef}
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                aria-labelledby="upload-picture-label"
+                hidden
+                onChange={(e) => {
+                  const chosen = e.target.files?.[0] ?? null;
+                  e.target.value = "";
+                  if (!chosen) return;
+                  if (!/^image\/(png|jpeg|webp)$/.test(chosen.type)) {
+                    setPictureError("Pictures must be PNG, JPEG or WebP.");
+                    return;
+                  }
+                  if (chosen.size > 8 * 1024 * 1024) {
+                    setPictureError("Pictures must be 8 MB or smaller.");
+                    return;
+                  }
+                  setPictureError(null);
+                  setPicture(chosen);
+                }}
+              />
+              {pictureError ? (
+                <span className={styles.fileError} role="alert">{pictureError}</span>
+              ) : null}
+            </div>
+          ) : null}
 
           <div className={styles.footer}>
             <span className={styles.saveStatus} aria-live="polite">
