@@ -7,6 +7,7 @@ import { hasDownloadableResult, resultError } from "@/lib/jobResult";
 import type { NestSheetDoc } from "@/lib/nesting/nestDoc";
 import type { useCamSetup } from "../workspace/useCamSetup";
 import { fetchJob } from "../workspace/api";
+import { notifyTour, reportTourDownload } from "@/components/Tutorial/bridge";
 import styles from "./studio.module.css";
 
 export type CamSetup = ReturnType<typeof useCamSetup>;
@@ -113,6 +114,7 @@ export function DeleteSheetDialog({
     setError(null);
     try {
       await onDelete();
+      notifyTour();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Couldn’t delete the sheet.");
       setBusy(false);
@@ -122,6 +124,7 @@ export function DeleteSheetDialog({
     <dialog
       ref={ref}
       className={styles.dialog}
+      data-tour-modal="true"
       aria-labelledby="delete-sheet-title"
       onCancel={(e) => {
         e.preventDefault();
@@ -352,6 +355,7 @@ export function SheetCamPanel({
         link.rel = "noopener noreferrer";
         link.click();
         markDownloaded(camDone!.id);
+        void reportTourDownload();
       });
     return (
       <div className={styles.camPanel}>
@@ -411,13 +415,14 @@ export function SheetCamPanel({
           ? "Choose at least one tool"
           : null);
   const send = () =>
-    run(() =>
-      onSend({
+    run(async () => {
+      await onSend({
         machine_id: cam.machineId!,
         tool_ids: [...new Set(items.map((t) => t.libraryId))],
         tool_items: items.map((t) => ({ tool_id: t.libraryId, tool_guid: t.guid })),
-      }),
-    );
+      });
+      notifyTour();
+    });
   return (
     <div className={styles.camPanel}>
       <MachinePicker machines={cam.machines} loading={cam.loading} value={cam.machineId} onChange={cam.selectMachine} />

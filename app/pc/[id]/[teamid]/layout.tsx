@@ -1,6 +1,6 @@
 import { WorkspaceProvider } from "./workspace/WorkspaceProvider";
 
-/** One workspace state for the category, shared by its plate, arrangement and CAM pages. */
+/** The material and its parts, shared by everything on its page. */
 export default async function CategoryWorkspaceLayout({
   params,
   children,

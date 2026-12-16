@@ -1,11 +1,12 @@
 import { Suspense } from "react";
 import PageSkeleton from "@/components/PageSkeleton/PageSkeleton";
-import { CategoryHome } from "./CategoryHome";
+import { NestPrototype } from "./nest/NestPrototype";
 
-export default function CategoryWorkspacePage() {
+/** A material's page: its parts nested onto sheets, sent to CAM a sheet at a time. */
+export default function MaterialPage() {
   return (
     <Suspense fallback={<PageSkeleton />}>
-      <CategoryHome />
+      <NestPrototype />
     </Suspense>
   );
 }

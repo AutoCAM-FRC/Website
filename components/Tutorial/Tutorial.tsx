@@ -13,28 +13,31 @@ type State = {
   verify?: boolean;
   email?: string;
   uploaded?: boolean;
-  arranged?: boolean;
-  interactive?: boolean;
-  placed?: boolean;
-  jobsDeleted?: boolean;
+  /** The practice sheet is sent to CAM (locked). */
+  sent?: boolean;
   camReady?: boolean;
+  /** The sent sheet was deleted as cut. */
+  sheetDeleted?: boolean;
+  /** The demo workspace stays after the tour (sites where guests use Fusion). */
+  keepsDemo?: boolean;
 };
 type Rect = { left: number; top: number; width: number; height: number };
 
 const LAST_STEP = 9;
 const STEP_COUNT = LAST_STEP + 1;
 
+// Steps 5 to 10 run on the material's page, where parts are nested onto sheets.
 const copy: Array<[string, string]> = [
   ['Welcome to AutoCAM', 'This short tour uses sample robot parts in a practice team, so nothing you do here touches real work. You can skip it at any time.'],
   ['Your machine, material, and tools', 'The Machines, Materials, and Tools tabs hold the preset for this part: a Laguna IQ, AL 6061, and the AluminumIQ tool library.'],
-  ['Upload a STEP file', 'Choose “Load tutorial part” to fill this form, then click Upload. This saves a practice copy using the normal upload flow.'],
-  ['Parts are grouped by stock', 'Each row is one material and thickness. Click Next to open the AL 6061 workspace.'],
-  ['Choose parts and quantities', 'These are the parts on the tutorial plate. Steppers set quantities; Add brings in parts still to place.'],
-  ['Check the physical stock', 'W, L and T are the width, length and measured thickness of the sheet you will load: 24 × 48 × 0.125 in.'],
-  ['Arrange the plate', 'Click Arrange. The CAM page opens when the layout is ready.'],
-  ['Choose tools and review CAM', 'The preset machine and all nine tools are selected. Click Start CAM.'],
-  ['Inspect and download the result', 'Click Download CAM. The bundle has the Fusion document and three verified NC programs. Review and simulate before any cutting.'],
-  ['You are ready to use AutoCAM', 'Finish to remove the practice team. Next, create your own team, or cancel that step if a teammate is inviting you to theirs.'],
+  ['Upload a part', 'Choose “Load tutorial part” to fill this form with a sample DXF, then click Upload. This saves a practice copy using the normal upload flow.'],
+  ['Parts are grouped by stock', 'Each row is one material and thickness. Click Next to open AL 6061, where its parts are nested onto sheets.'],
+  ['Your parts, by subsystem', 'Your upload and two sample robot parts, grouped by subsystem, with how many are still to place. AutoCAM nests them onto sheets for you.'],
+  ['Sheets are nested by true shape', 'The parts are laid out on a 24 × 48 in sheet by their real outlines, not their bounding boxes. Drag a part to move it.'],
+  ['Send the sheet to CAM', 'Click CAM on the sheet. The preset Laguna IQ and all nine AluminumIQ tools are already picked, so click Send.'],
+  ['CAM is running', 'The Runner checks the layout, then Fusion makes the toolpaths. This tour returns a saved result for these three parts, so it’s ready in a moment.'],
+  ['Download the CAM', 'Click Open CAM on the sheet, then Download. The bundle has the Fusion document and three NC programs. Review and simulate them before cutting.'],
+  ['Delete the cut sheet', 'Once a sheet is cut, click Delete and confirm. Its parts count as made, and the sheet moves to Recently deleted, where you can restore it.'],
 ];
 
 function readMessage(result: unknown, fallback: string) {
@@ -137,14 +140,13 @@ export default function Tutorial() {
       `/dashboard/settings/teams/${practice.team_id}?team=${practice.team_id}`,
       `/dashboard/upload?team=${practice.team_id}`,
       `/dashboard/plates?team=${practice.team_id}`,
-      ...Array<string>(6).fill(`${workspace}?plate=${practice.plate_id}`),
+      ...Array<string>(6).fill(workspace),
     ];
   }, [practice]);
 
   const destination = destinations[step];
   const destinationPath = destination?.split('?')[0];
-  // Workspace steps also run on that workspace's arrangement and CAM pages.
-  const onRoute = !destinationPath || path === destinationPath || (step >= 4 && path.startsWith(`${destinationPath}/`));
+  const onRoute = !destinationPath || path === destinationPath;
   const visible = running && onRoute;
 
   // Move to the next screen only when the step itself changes. Leaving the tour's
@@ -164,19 +166,19 @@ export default function Tutorial() {
 
   useEffect(() => {
     if (!visible || !practice) return;
+    // On the nest page the sheet's CAM panel replaces the sheets while it's open, so either is the target.
+    const sheetOrCam = '[data-tour="nest-cam"],[data-tour="nest-sheet"]';
     const selectors = [
       '[data-tour="main"]',
       '[data-tour="fusion-inputs"]',
       '[data-tour="upload-form"]',
       '[data-tour="main"]',
-      '#mt-parts',
-      '#mt-plates',
-      state?.arranged
-        ? `[data-tour="arrangement-result"][data-plate-id="${practice.plate_id}"]`
-        : `[data-tour="arrange-action"][data-plate-id="${practice.plate_id}"]`,
-      '#mt-arrange',
-      `[data-tour="cam-result"][data-plate-id="${practice.plate_id}"]`,
-      `[data-tour="cam-result"][data-plate-id="${practice.plate_id}"]`,
+      '[data-tour="nest-parts"]',
+      '[data-tour="nest-sheets"]',
+      sheetOrCam,
+      '[data-tour="nest-cam"],[data-tour="nest-sheets"]',
+      sheetOrCam,
+      sheetOrCam,
     ];
     function measure() {
       const modal = Array.from(document.querySelectorAll('[data-tour-modal="true"]')).at(-1);
@@ -211,7 +213,7 @@ export default function Tutorial() {
       window.removeEventListener('resize', measure);
       window.removeEventListener('scroll', measure, true);
     };
-  }, [visible, step, path, state?.interactive, state?.arranged, practice]);
+  }, [visible, step, path, practice]);
 
   useEffect(() => {
     if (visible) card.current?.focus();
@@ -257,7 +259,9 @@ export default function Tutorial() {
         if (step === LAST_STEP && !back) {
           const result = await tutorialAction({ action: 'finish' });
           setState((previous) => (previous ? { ...previous, required: false } : previous));
-          router.replace(result.mode === 'demo' ? `/dashboard/upload?team=${practice!.team_id}` : '/welcome');
+          // A deleted demo has nothing left to show, and a guest has no session left.
+          if (result.mode === 'demo' && result.removed) window.location.replace('/demo/done');
+          else router.replace(result.mode === 'demo' ? `/dashboard/upload?team=${practice!.team_id}` : '/welcome');
         } else {
           const result = await tutorialAction({ action: 'step', step: step + (back ? -1 : 1) });
           setState((previous) => (previous ? { ...previous, step: result.step } : previous));
@@ -282,7 +286,8 @@ export default function Tutorial() {
       const result = await tutorialAction({ action: 'skip' });
       setState((previous) => (previous ? { ...previous, required: false } : previous));
       setConfirmingSkip(false);
-      router.replace(result.kept && practice ? `/dashboard/plates?team=${practice.team_id}` : '/welcome');
+      if (result.mode === 'demo' && result.removed) window.location.replace('/demo/done');
+      else router.replace(result.kept && practice ? `/dashboard/plates?team=${practice.team_id}` : '/welcome');
     } catch (e) {
       setError(e instanceof Error ? e.message : 'The tour could not end. Try again.');
     } finally {
@@ -291,20 +296,12 @@ export default function Tutorial() {
     }
   }, [router, practice]);
 
-  // A completed arrangement opens its controls directly. Polling cannot rewind this move.
+  // Sending the sheet moves the tour on by itself. Polling cannot rewind this move.
   useEffect(() => {
-    if (!visible || step !== 6 || !state?.arranged || busy) return;
+    if (!visible || step !== 6 || !state?.sent || busy) return;
     const timer = setTimeout(() => void next(), 0);
     return () => clearTimeout(timer);
-  }, [visible, step, state?.arranged, busy, next]);
-
-  useEffect(() => {
-    if (!visible || step !== 7 || state?.camReady || !practice) return;
-    const open = () => window.dispatchEvent(new CustomEvent('autocam:tutorial-open-arrangement', { detail: practice.plate_id }));
-    open();
-    const timer = setInterval(open, 500);
-    return () => clearInterval(timer);
-  }, [visible, step, state?.camReady, practice]);
+  }, [visible, step, state?.sent, busy, next]);
 
   if (!activeRoute) return null;
 
@@ -333,34 +330,17 @@ export default function Tutorial() {
   }
 
   if (!visible || !state || !practice) return null;
+  const keptDemo = practice.mode === 'demo' && state.keepsDemo;
+  const endedDemo = practice.mode === 'demo' && !state.keepsDemo;
 
   const allowed =
     (step !== 2 || state.uploaded) &&
-    (step !== 4 || !state.interactive || state.placed) &&
-    (step !== 6 || state.arranged) &&
+    (step !== 6 || state.sent) &&
     (step !== 7 || state.camReady) &&
     step !== 8 &&
-    (step !== 9 || state.jobsDeleted);
+    (step !== 9 || state.sheetDeleted);
   const uploadComplete = step === 2 && !!state.uploaded;
-
-  const interactiveCopy: Record<number, [string, string]> | null = state.interactive
-    ? {
-        0: copy[0],
-        4: ['Add your part to the plate', state.placed
-          ? 'Your part is on the plate. We added the robot gusset and mounting rail too. Click Next to check the stock.'
-          : 'Click Add, tick your uploaded part, then Add 1. We’ll add the other two sample parts after yours.'],
-        6: ['Arrange the three parts', 'Click Arrange. The CAM page opens when the layout is ready.'],
-        7: ['Choose tools and start CAM', state.camReady
-          ? 'CAM is complete. Click Next to open your result.'
-          : 'Review the machine and selected tools, then click Start CAM at the bottom right. The result is ready after a short preparation step.'],
-        8: ['Download your bundle', 'Click Download CAM. The bundle includes the Fusion document and three NC programs.'],
-        9: [state.jobsDeleted ? 'You’re ready to use AutoCAM' : 'Delete the practice job', state.jobsDeleted
-          ? practice.mode === 'demo'
-            ? 'Your practice job is deleted. Finish to keep this workspace and try your own parts.'
-            : 'Your practice job is deleted. Finish to create your team, or cancel that screen to join a teammate’s team.'
-          : 'After the download, click Delete. If you chose Keep, use the trash icon in Jobs. This removes the arrangement and CAM job but keeps the parts and stock.'],
-      }
-    : null;
+  const finished = step === LAST_STEP && !!state.sheetDeleted;
 
   // The "Do this" line only appears when the step asks for an action beyond Next.
   const actionHint: Array<string | null> = [
@@ -368,33 +348,35 @@ export default function Tutorial() {
     'Open the Machines, Materials, and Tools tabs.',
     uploadComplete ? null : 'Click Load tutorial part, then Upload.',
     null,
-    state.interactive && !state.placed ? 'Click Add, tick your uploaded part, then Add 1.' : null,
     null,
-    'Click Arrange. The CAM page opens automatically.',
-    state.camReady ? null : 'Review the selected tools, then click Start CAM at the bottom right.',
-    'Click Download CAM.',
-    state.jobsDeleted ? null : 'Click Delete after the download.',
+    null,
+    'Click CAM on the sheet, then Send.',
+    null,
+    'Click Open CAM on the sheet, then Download.',
+    finished ? null : 'Click Delete, then Delete again to confirm.',
   ];
   const hint = actionHint[step];
 
-  const title = interactiveCopy?.[step]?.[0] ?? (uploadComplete ? 'Upload complete' : copy[step][0]);
-  const body =
-    interactiveCopy?.[step]?.[1] ??
-    (uploadComplete
-      ? 'Your practice part is saved. You don’t need to upload it again.'
-      : practice.mode === 'demo' && step === 7
-        ? 'CAM already ran on this plate with the preset machine and tools. Click Next to open the result.'
-        : practice.mode === 'demo' && step === LAST_STEP
-          ? 'Finish the tour to keep this workspace and upload your own STEP files.'
-          : copy[step][1]);
+  const title = uploadComplete
+    ? 'Upload complete'
+    : finished
+      ? 'You’re ready to use AutoCAM'
+      : step === 7 && state.camReady
+        ? 'CAM is ready'
+        : copy[step][0];
+  const body = uploadComplete
+    ? 'Your practice part is saved. You don’t need to upload it again.'
+    : step === 7 && state.camReady
+      ? 'CAM is done. Click Next to download it.'
+      : finished
+        ? keptDemo
+          ? 'The sheet is deleted. Finish the tour to keep this workspace and nest your own parts.'
+          : endedDemo
+            ? 'The sheet is deleted. Finish to end the demo; the demo team and its files are deleted. Create an account to use AutoCAM with your own Fusion server.'
+            : 'The sheet is deleted. Finish to create your team, or cancel that screen to join a teammate’s team.'
+        : copy[step][1];
 
-  const done: string | null = uploadComplete
-    ? 'STEP file uploaded'
-    : step === LAST_STEP && state.jobsDeleted
-      ? 'Practice job deleted'
-      : step === 4 && state.interactive && state.placed
-        ? 'All three parts placed'
-        : null;
+  const done: string | null = uploadComplete ? 'Part uploaded' : finished ? 'Sheet deleted' : null;
 
   const cardOnLeft = step === 1 || step >= 6 || (rect && rect.left > window.innerWidth / 2 - 100);
 
@@ -435,8 +417,10 @@ export default function Tutorial() {
           <>
             <h2 id="tour-title">End the tour?</h2>
             <p>
-              {practice.mode === 'demo'
+              {keptDemo
                 ? 'You’ll keep this demo workspace and can explore it on your own.'
+                : endedDemo
+                ? 'The demo ends here. The demo team and its sample parts will be deleted.'
                 : 'The practice team and its sample parts will be removed. You can create or join a real team next.'}
             </p>
             {error && <p role="alert" className={styles.error}>{error}</p>}

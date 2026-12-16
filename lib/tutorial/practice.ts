@@ -1,4 +1,4 @@
-import { and, eq } from 'drizzle-orm';
+import { and, eq, isNotNull } from 'drizzle-orm';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
@@ -10,6 +10,7 @@ import { TeamMembers } from '@/lib/db/schema/entities';
 import { PartCategories, Parts, Plates, PartCategoryAssignments, Machines, Tools, ToolMachines, ToolMaterials, Jobs, PlateJobs } from '@/lib/db/schema/cam';
 import { PracticeWorkspaces, TutorialProgress } from '@/lib/db/schema/tutorial';
 import { client } from '@/lib/aws';
+import { demoUsesFusion, demoMachineName } from '@/lib/demo/mode';
 import recorded from './arrangement.json';
 export const TOUR_LAST_STEP = 9;
 export type Practice = typeof PracticeWorkspaces.$inferSelect;
@@ -32,15 +33,15 @@ export async function seedPractice(owner: string, mode: 'onboarding' | 'demo') {
   const [part] = await tx.insert(Parts).values({category_id:category.id,name:'Tutorial battery plate',epic:'Robot demo',ticket:'',quantity:0,original_quantity:1}).returning();
   const [plate] = await tx.insert(Plates).values({category_id:category.id,name:'Tutorial plate',width:24,length:48,true_depth:.125}).returning();
 
-  const [machine] = await tx.insert(Machines).values({team_id:team.id,name:'Laguna IQ · hosted demo',can_run_plates:true,can_run_box_tubes:true,box_tube_default_orientation:'vertical'}).returning();
+  const [machine] = await tx.insert(Machines).values({team_id:team.id,name:demoMachineName(),can_run_plates:true,can_run_box_tubes:true,box_tube_default_orientation:'vertical'}).returning();
   const [tool] = await tx.insert(Tools).values({team_id:team.id,name:'AluminumIQ',default_selected:true}).returning();
   await tx.insert(ToolMaterials).values({tool_id:tool.id,material_id:material.id});
   await tx.insert(ToolMachines).values({tool_id:tool.id,machine_id:machine.id});
-  const step = await asset('battery-plate.step');
+  const outline = await asset('battery-plate.dxf');
   const sourceLibrary=JSON.parse((await asset('aluminum-iq-tools.json')).toString());
   sourceLibrary.data=sourceLibrary.data.map((tool:Record<string,unknown>)=>({...tool,default_selected:true}));
   const library=Buffer.from(JSON.stringify(sourceLibrary));
-  for(const entry of [{key:`teams/${team.id}/pc/${category.id}/parts/${part.id}`,body:step,type:'application/step'},{key:`teams/${team.id}/tools/${tool.id}`,body:library,type:'application/json'}]) {
+  for(const entry of [{key:`teams/${team.id}/pc/${category.id}/parts/${part.id}`,body:outline,type:'application/dxf'},{key:`teams/${team.id}/tools/${tool.id}`,body:library,type:'application/json'}]) {
    written.push(entry.key);
    await client.send(new PutObjectCommand({Bucket:process.env.AUTOCAM_BUCKET,Key:entry.key,ACL:'private',Body:entry.body,ContentType:entry.type}));
   }
@@ -54,6 +55,7 @@ export async function seedPractice(owner: string, mode: 'onboarding' | 'demo') {
  }
 }
 export const DEMO_EXTRA_TICKET='TUTORIAL-EXTRA';
+
 async function ensureDemoSamples(tx:Transaction,practice:Practice,written:string[]) {
  const samples=await tx.query.Parts.findMany({where:and(eq(Parts.category_id,practice.category_id),eq(Parts.ticket,DEMO_EXTRA_TICKET))});
  if(samples.length)return practice;
@@ -61,10 +63,10 @@ async function ensureDemoSamples(tx:Transaction,practice:Practice,written:string
  let prepared=practice;
  if(occupied){const [plate]=await tx.insert(Plates).values({category_id:practice.category_id,name:'Walkthrough plate',width:24,length:48,true_depth:.125}).returning();
   const [updated]=await tx.update(PracticeWorkspaces).set({plate_id:plate.id}).where(eq(PracticeWorkspaces.team_id,practice.team_id)).returning();prepared=updated;}
- for(const sample of [{name:'Robot gusset',file:'robot-gusset.step'},{name:'Robot mounting rail',file:'robot-mounting-rail.step'}]){
+ for(const sample of [{name:'Robot gusset',file:'robot-gusset.dxf'},{name:'Robot mounting rail',file:'robot-mounting-rail.dxf'}]){
   const [part]=await tx.insert(Parts).values({category_id:practice.category_id,name:sample.name,epic:'Robot demo',ticket:DEMO_EXTRA_TICKET,quantity:1,original_quantity:1}).returning();
   const key=`teams/${practice.team_id}/pc/${practice.category_id}/parts/${part.id}`;written.push(key);
-  await client.send(new PutObjectCommand({Bucket:process.env.AUTOCAM_BUCKET,Key:key,ACL:'private',Body:await asset(sample.file),ContentType:'application/step'}));
+  await client.send(new PutObjectCommand({Bucket:process.env.AUTOCAM_BUCKET,Key:key,ACL:'private',Body:await asset(sample.file),ContentType:'application/dxf'}));
  }
  return prepared;
 }
@@ -98,7 +100,21 @@ export async function deletePracticeFiles(teamId:number) {
   token=page.NextContinuationToken;
  }while(token);
 }
-export async function finishTutorial(owner:string) {
+/** Whether this practice team goes away when its tour ends. Demo teams stay only where the demo uses Fusion. */
+export function discardedAtEnd(practice:Practice|null|undefined) {
+ return !!practice&&(practice.mode==='onboarding'||!demoUsesFusion());
+}
+/**
+ * Deletes a finished practice team and its files. A guest's identity goes with it,
+ * which also ends the guest session.
+ */
+export async function discardPractice(tx:Transaction,practice:Practice,owner:string,guest:boolean) {
+ await deletePracticeFiles(practice.team_id);
+ await tx.delete(Jobs).where(eq(Jobs.team_id,practice.team_id));
+ await tx.delete(Teams).where(eq(Teams.id,practice.team_id));
+ if(guest) await tx.delete(user).where(eq(user.id,owner));
+}
+export async function finishTutorial(owner:string,guest=false) {
  return db.transaction(async tx=>{
   const [progress]=await tx.select().from(TutorialProgress).where(eq(TutorialProgress.user_id,owner)).for('update');
   if(!progress) return {mode:'onboarding',finished:true};
@@ -106,15 +122,13 @@ export async function finishTutorial(owner:string) {
   const practice=progress.team_id?await tx.query.PracticeWorkspaces.findFirst({where:and(eq(PracticeWorkspaces.team_id,progress.team_id),eq(PracticeWorkspaces.owner,owner))}):null;
   if(progress.step<TOUR_LAST_STEP) throw new Error('Finish the tutorial steps first.');
   if(practice){
-   const remaining=await tx.query.PlateJobs.findFirst({where:eq(PlateJobs.plate_id,practice.plate_id)});
-   if(remaining)throw new Error('Download the bundle and delete the tutorial job before finishing.');
+   // The sheet sent to CAM is deleted as cut before the tour ends.
+   const sent=(await tx.select({nest:Plates.nest}).from(Plates).where(and(eq(Plates.category_id,practice.category_id),isNotNull(Plates.nest)))).some(sheet=>!!(sheet.nest as {locked?:unknown}|null)?.locked);
+   if(sent)throw new Error('Download the CAM and delete the sent sheet before finishing.');
   }
-  if(practice?.mode==='onboarding') {
-   await deletePracticeFiles(practice.team_id);
-   await tx.delete(Jobs).where(eq(Jobs.team_id,practice.team_id));
-   await tx.delete(Teams).where(eq(Teams.id,practice.team_id));
-  }
-  await tx.update(TutorialProgress).set({completed_at:new Date(),team_id:practice?.mode==='demo'?practice.team_id:null}).where(eq(TutorialProgress.user_id,owner));
-  return {mode:practice?.mode??'onboarding',finished:true};
+  const removed=discardedAtEnd(practice);
+  if(practice&&removed) await discardPractice(tx,practice,owner,guest&&practice.mode==='demo');
+  await tx.update(TutorialProgress).set({completed_at:new Date(),team_id:removed?null:practice?.team_id??null}).where(eq(TutorialProgress.user_id,owner));
+  return {mode:practice?.mode??'onboarding',finished:true,removed};
  });
 }

@@ -24,6 +24,7 @@ import { outlineFor } from "./outlines";
 import { ToolSelection, validateToolSelection } from "./jobValidation";
 import { reserveAssignments } from "./pc/assignments";
 import { createPlateJob } from "./plates/jobs";
+import { tutorialResultReady } from "@/lib/tutorial/cachedDemo";
 
 /**
  * The shared nest page (app/pc/[id]/[teamid]/nest): every viewer sees the same
@@ -99,7 +100,8 @@ function jobState(job: typeof Jobs.$inferSelect | undefined): NestJobState | nul
   const error = (job.response as { error?: unknown } | null)?.error;
   return {
     id: job.id,
-    status: job.response === null ? (job.claimed_by ? "running" : "queued") : typeof error === "string" ? "failed" : "done",
+    // The tour's saved results count as running for a moment, like a real job.
+    status: job.response === null || !tutorialResultReady(job.payload) ? (job.claimed_by || job.response !== null ? "running" : "queued") : typeof error === "string" ? "failed" : "done",
     message: typeof error === "string" ? error : null,
   };
 }
@@ -127,17 +129,19 @@ async function latestJobs(tx: Transaction, plateIds: number[]) {
 /**
  * Queue CAM for a sent sheet once the Runner has approved its layout. Safe to
  * call any time: it does nothing unless CAM was asked for, the latest arrange
- * job succeeded, and no CAM job has been queued since.
+ * job succeeded, and no CAM job has been queued since. Returns the queueing
+ * response when it tried, else null.
  */
 export async function advanceNestCam(tx: Transaction, plateId: number) {
   const plate = await tx.query.Plates.findFirst({ where: eq(Plates.id, plateId), with: { category: true } });
   const nest = plate?.nest as PlateNest | null | undefined;
-  if (!plate || !nest?.locked || !nest.cam) return;
+  if (!plate || !nest?.locked || !nest.cam) return null;
   const { arrange, cam } = (await latestJobs(tx, [plateId])).get(plateId) ?? {};
-  if (!arrange || arrange.response === null || jobState(arrange)?.status !== "done") return;
-  if (cam && cam.id > arrange.id) return;
+  // The response itself, not how it shows: a saved tour result counts as soon as it exists.
+  if (!arrange || arrange.response === null || typeof (arrange.response as { error?: unknown }).error === "string") return null;
+  if (cam && cam.id > arrange.id) return null;
   const { machine_id, tool_ids, tool_items } = nest.cam;
-  await createPlateJob(tx, {}, plate, { type: "cam", arrange_job_id: arrange.id, machine_id, tool_ids, tool_items });
+  return createPlateJob(tx, {}, plate, { type: "cam", arrange_job_id: arrange.id, machine_id, tool_ids, tool_items });
 }
 
 async function loadDoc(tx: Transaction, category: Category): Promise<NestDoc> {
@@ -341,6 +345,9 @@ export const PostCam = routeFactory(async (req, authType, tx, id) => {
   });
   // Any refusal undoes the lock and the assignments with the transaction.
   if (queued.status !== 201) throw queued;
+  // A layout check that is already answered (the tour's saved result) goes straight on to CAM.
+  const camQueued = await advanceNestCam(tx, plate.id);
+  if (camQueued && camQueued.status !== 201) throw camQueued;
   await saveCategory(tx, category, categoryNest(category.nest), true);
   const saved = await tx.query.PartCategories.findFirst({ where: eq(PartCategories.id, category.id) });
   return routeResponse(201, await loadDoc(tx, saved!));
