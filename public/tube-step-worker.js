@@ -30,10 +30,9 @@ self.onmessage = async ({ data: tubeId }) => {
     const longAxis = size.indexOf(Math.max(...size));
     const geometry = meshes.map((mesh) => ({
       positions: Float32Array.from(mesh.attributes.position.array, (value, i) => (value - center[i % 3]) / scale),
-      normals: Float32Array.from(mesh.attributes.normal?.array ?? []),
       indices: Uint32Array.from(mesh.index.array),
     }));
-    const transfer = geometry.flatMap(({ positions, normals, indices }) => [positions.buffer, normals.buffer, indices.buffer]);
+    const transfer = geometry.flatMap(({ positions, indices }) => [positions.buffer, indices.buffer]);
     postMessage({ longAxis, meshes: geometry }, transfer);
   } catch (error) {
     postMessage({ error: error instanceof Error ? error.message : "The STEP preview couldn’t load." });
