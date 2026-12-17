@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useState, useSyncExternalStore } from "react";
+import { Suspense, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { ArrowUpRight, Box, Download } from "lucide-react";
@@ -31,35 +31,6 @@ function stageOf(tube: BoxTubeWithStatus): { label: string; detail: string; tone
   if (tube.queuePosition != null) return { label: "Queued", detail: `#${tube.queuePosition} in line`, tone: "busy", progress: 22 };
   if (tube.status === "error") return { label: "CAM failed", detail: tube.error ?? "click to run it again", tone: "failed", progress: 100 };
   return { label: "Not run yet", detail: "click to run CAM", tone: "idle", progress: 0 };
-}
-
-const DESIGNS = [
-  { value: "photo", label: "Photo" },
-  { value: "panel", label: "Panel" },
-  { value: "blueprint", label: "Blueprint" },
-] as const;
-type Design = (typeof DESIGNS)[number]["value"];
-const DESIGN_KEY = "autocam:tube-card-design";
-const DESIGN_EVENT = "autocam:tube-card-design";
-
-function useDesign(): [Design, (design: Design) => void] {
-  const design = useSyncExternalStore(
-    (notify) => {
-      window.addEventListener(DESIGN_EVENT, notify);
-      window.addEventListener("storage", notify);
-      return () => {
-        window.removeEventListener(DESIGN_EVENT, notify);
-        window.removeEventListener("storage", notify);
-      };
-    },
-    () => (DESIGNS.find((d) => d.value === window.localStorage.getItem(DESIGN_KEY))?.value ?? "photo") as Design,
-    () => "photo" as Design,
-  );
-  const choose = (next: Design) => {
-    window.localStorage.setItem(DESIGN_KEY, next);
-    window.dispatchEvent(new Event(DESIGN_EVENT));
-  };
-  return [design, choose];
 }
 
 /** The tube's picture if it has one (uploaded, or copied from its Jira ticket). */
@@ -165,7 +136,6 @@ function Boxtubes() {
   const { team, teamsLoaded } = useDashboardEvents();
   const epicParam = useSearchParams().get("epic");
   const { tubes, error, retry } = useBoxTubes(team?.id ?? null);
-  const [design, setDesign] = useDesign();
 
   if (!team && teamsLoaded) return <NoTeam />;
   if (!team || (!tubes && !error)) return <PageSkeleton />;
@@ -193,29 +163,13 @@ function Boxtubes() {
         </EmptyState>
       ) : (
         <>
-          <div className={styles.tcToolbar}>
-            <EpicFilter tubes={tubes} current={epic} />
-            <div className={styles.designPicker} role="radiogroup" aria-label="Card style">
-              {DESIGNS.map((d) => (
-                <button
-                  key={d.value}
-                  type="button"
-                  role="radio"
-                  aria-checked={design === d.value}
-                  className={design === d.value ? styles.designOn : undefined}
-                  onClick={() => setDesign(d.value)}
-                >
-                  {d.label}
-                </button>
-              ))}
-            </div>
-          </div>
+          <EpicFilter tubes={tubes} current={epic} />
           {epicParam && !epic ? (
             <p className={styles.epicEmpty} role="status">
               No “{epicParam}” box tubes
             </p>
           ) : null}
-          <div className={`${styles.tcGrid} page-enter`} data-design={design}>
+          <div className={`${styles.tcGrid} page-enter`}>
             {visible.map((tube) => (
               <TubeCard key={tube.id} tube={tube} epic={epic} />
             ))}

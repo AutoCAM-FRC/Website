@@ -1,3 +1,4 @@
+import { NextResponse } from "next/server";
 import { reserveGuestUpload } from '@/lib/demo/limits';
 import { validateStepFile } from "../inputValidation";
 import "./jobs";
@@ -152,6 +153,31 @@ export const SingleGET = routeFactory(async (req, authType, tx, id) => {
       Key: `teams/${boxTube.team_id}/boxTubes/${id}`
     }), { expiresIn: 120 })
   }, BoxTube));
+}, { user: {}, apiKey: { scopes: [scopes.boxTubes.read] } });
+
+/** The authenticated, same-origin source for the browser STEP preview. */
+export const StepGET = routeFactory(async (_req, authType, tx, id) => {
+  if (!id) return routeResponse(422);
+  const tube = await tx.query.BoxTubes.findFirst({ where: eq(BoxTubes.id, id) });
+  if (!tube) return routeResponse(404);
+  await checkUserTeam(tx, authType, tube.team_id);
+  try {
+    const object = await client.send(new GetObjectCommand({
+      Bucket: process.env.AUTOCAM_BUCKET,
+      Key: `teams/${tube.team_id}/boxTubes/${id}`,
+    }));
+    if (!object.Body) return routeResponse(404);
+    return new NextResponse(object.Body.transformToWebStream(), {
+      headers: {
+        "Content-Type": "application/step",
+        "Cache-Control": "private, no-store",
+      },
+    });
+  } catch (error) {
+    if ((error as { $metadata?: { httpStatusCode?: number } })?.$metadata?.httpStatusCode === 404)
+      return routeResponse(404, { message: "The STEP file is unavailable." });
+    throw error;
+  }
 }, { user: {}, apiKey: { scopes: [scopes.boxTubes.read] } });
 
 export const POST = routeFactory(async (req, authType, tx, team_id) => {

@@ -3,7 +3,7 @@ import { getAppSession } from "./lib/auth/session";
 
 export async function proxy(request: NextRequest) {
   const path = request.nextUrl.pathname;
-  if (["/verify-email", "/forgot-password", "/reset-password"].includes(path) || path === "/demo" || path.startsWith("/demo/") || path.startsWith("/demo-assets/")) return NextResponse.next();
+  if (["/verify-email", "/forgot-password", "/reset-password"].includes(path) || path === "/demo" || path.startsWith("/demo/") || path.startsWith("/demo-assets/") || path.startsWith("/step-engine/") || path === "/tube-step-worker.js") return NextResponse.next();
   const session = await getAppSession(request.headers);
   const userId=session?.user.id;
   if (["/login", "/signup"].some(p => request.nextUrl.pathname.startsWith(p))) {
