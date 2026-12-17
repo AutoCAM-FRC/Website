@@ -51,7 +51,7 @@ seed() {
 
 case "${1:-}" in
   up) up ;;
-  dev) exec npx next dev -p "$APP_PORT" ;;
+  dev) exec npm run dev -- -p "$APP_PORT" ;;
   seed) seed ;;
   down) compose down ;;
   reset) compose down -v ;;

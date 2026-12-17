@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useState } from "react";
+import dynamic from "next/dynamic";
 import { useRouter, useSearchParams } from "next/navigation";
 import type { BoxTube } from "@/app/types";
 import { useDashboardEvents } from "@/app/dashboard/dashboardTeam";
@@ -14,9 +15,13 @@ import layout from "@/components/StepLayout/stepLayout.module.css";
 import { fetchTube, fetchTubeStatus, startTubeCam } from "./boxTubeApi";
 import { epicOf } from "./EpicFilter";
 import { tubeListHref } from "./links";
-import { TubePreview } from "./TubePreview";
 import { useTubeCamSetup, type Orientation } from "./useTubeCamSetup";
 import styles from "./tubeCam.module.css";
+
+const TubePreview = dynamic(() => import("./TubePreview").then((module) => module.TubePreview), {
+  ssr: false,
+  loading: () => <div className={styles.preview} role="status"><p className={styles.previewNote}>Loading STEP preview…</p></div>,
+});
 
 type Loaded = { id: number; tube: BoxTube | null; busy: boolean; error: string | null };
 
@@ -85,7 +90,8 @@ function TubeCamForm({ tube, busy, teamId, teamMaterialId }: { tube: BoxTube & {
         { label: epic, href: tubeListHref(epic) },
       ]}
       title={tube.name}
-      preview={<TubePreview orientation={cam.orientation} />}
+      scrollSettings
+      preview={<TubePreview key={tube.id} tubeId={tube.id} orientation={cam.orientation} />}
       aside={
         <>
           {busy ? (

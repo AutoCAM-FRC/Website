@@ -18,11 +18,11 @@ import {
   Check,
   ChevronDown,
   Eraser,
+  PaintBucket,
   Plus,
   Settings2,
   Star,
   Trash2,
-  WandSparkles,
   X,
 } from "lucide-react";
 import {
@@ -1510,7 +1510,7 @@ export function NestStudio({
           onPointerDown={stop}
           onClick={() => fillSheet(sheet)}
         >
-          <WandSparkles size={14} />
+          <PaintBucket size={15} aria-hidden />
         </button>
         <button
           type="button"

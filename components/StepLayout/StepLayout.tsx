@@ -36,6 +36,7 @@ export function StepLayout({
   footer,
   footerStatus,
   tourId,
+  scrollSettings = false,
 }: {
   trail: Crumb[];
   title: string;
@@ -44,9 +45,10 @@ export function StepLayout({
   footer: ReactNode;
   footerStatus?: ReactNode;
   tourId?: string;
+  scrollSettings?: boolean;
 }) {
   return (
-    <div className={styles.page} id={tourId}>
+    <div className={scrollSettings ? `${styles.page} ${styles.scrollingSettings}` : styles.page} id={tourId}>
       <div className={styles.body}>
         <header className={styles.header}>
           <Breadcrumbs trail={trail} />

@@ -1,45 +1,41 @@
-/* Box tube CAM page: orientation schematic, material and orientation pickers. */
 .preview {
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 100%;
+  min-height: 300px;
   margin: 0;
-  min-height: 320px;
-  background: var(--surface-1);
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 50% 40%, var(--surface-3), transparent 75%),
+    var(--surface-1);
   border: 1px solid var(--border);
   border-radius: var(--radius-card);
 }
 
-.previewSvg {
-  width: min(100%, 420px);
-  height: auto;
+.previewNote {
+  padding: var(--space-4);
+  color: var(--muted);
+  text-align: center;
 }
 
-.tube rect {
-  fill: var(--surface-3);
-  stroke: var(--text);
-  stroke-width: 2;
-  transition: all var(--dur-base, 200ms) var(--ease-out);
+.previewAxis {
+  position: absolute;
+  bottom: var(--space-4);
+  left: var(--space-4);
+  padding: 4px 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  background: var(--surface-1);
+  color: var(--muted);
+  font-size: var(--fs-meta);
+  pointer-events: none;
 }
 
-.tube .tubeInner {
-  fill: var(--surface-1);
-  stroke: var(--border-strong);
-  stroke-width: 1;
-}
-
-.axes line {
-  stroke: var(--muted);
-  stroke-width: 2;
-}
-
-.axes path {
-  fill: var(--muted);
-}
-
-.axes text {
-  fill: var(--muted);
-  font: 500 13px var(--font-mono), ui-monospace, monospace;
+@media (max-width: 1024px), (max-height: 650px) {
+  .preview {
+    height: clamp(300px, 55dvh, 550px);
+  }
 }
 
 .segmented {
@@ -62,10 +58,4 @@
 .select:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .tube rect {
-    transition: none;
-  }
 }
