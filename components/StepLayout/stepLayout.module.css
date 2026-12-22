@@ -464,15 +464,3 @@ legend.sectionTitle + * {
     flex-shrink: 0;
   }
 }
-
-@media (prefers-reduced-motion: no-preference) {
-  .scrollingSettings .body {
-    transform-origin: 24% 36%;
-    animation: zoomIntoSetup 340ms var(--ease-out) both;
-  }
-
-  @keyframes zoomIntoSetup {
-    from { opacity: 0; transform: scale(0.92); }
-    to { opacity: 1; transform: scale(1); }
-  }
-}

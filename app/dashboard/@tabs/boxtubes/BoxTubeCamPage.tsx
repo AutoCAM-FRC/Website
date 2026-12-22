@@ -1,11 +1,10 @@
 "use client";
 
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useState, type ReactNode } from "react";
 import dynamic from "next/dynamic";
 import { useRouter, useSearchParams } from "next/navigation";
 import type { BoxTube } from "@/app/types";
 import { useDashboardEvents } from "@/app/dashboard/dashboardTeam";
-import PageSkeleton from "@/components/PageSkeleton/PageSkeleton";
 import { NoTeam } from "@/components/ui/NoTeam";
 import { EmptyState } from "@/components/ui/ui";
 import { LinkButton, PrimaryButton } from "@/components/Buttons/Buttons";
@@ -16,12 +15,48 @@ import { fetchTube, fetchTubeStatus, startTubeCam } from "./boxTubeApi";
 import { epicOf } from "./EpicFilter";
 import { tubeListHref } from "./links";
 import { useTubeCamSetup, type Orientation } from "./useTubeCamSetup";
+import { TUBE_ZOOM, TUBE_ZOOM_TARGET } from "./tubeZoom";
 import styles from "./tubeCam.module.css";
 
 const TubePreview = dynamic(() => import("./TubePreview").then((module) => module.TubePreview), {
   ssr: false,
   loading: () => <div className={styles.preview} role="status"><p className={styles.previewNote}>Loading STEP preview…</p></div>,
 });
+
+/** The preview panel: what a clicked tube card grows into. */
+function ZoomTarget({ children }: { children: ReactNode }) {
+  return (
+    <div className={styles.zoomTarget} style={{ viewTransitionName: TUBE_ZOOM }} {...{ [TUBE_ZOOM_TARGET]: "" }}>
+      {children}
+    </div>
+  );
+}
+
+/** Holds the setup page's shape while the tube loads, so nothing jumps when it arrives. */
+function SetupSkeleton() {
+  return (
+    <div className={layout.page} role="status" aria-label="Loading">
+      <div className={layout.body}>
+        <div className={layout.header}>
+          <div className={`skeleton ${styles.skeletonCrumb}`} />
+          <div className={`skeleton ${styles.skeletonTitle}`} />
+        </div>
+        <div className={layout.grid}>
+          <div className={layout.previewCol}>
+            <ZoomTarget>
+              <div className={styles.preview} />
+            </ZoomTarget>
+          </div>
+          <div className={layout.aside}>
+            {[72, 44, 44, 180].map((height, i) => (
+              <div key={i} className={`skeleton ${styles.skeletonSection}`} style={{ height }} />
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 type Loaded = { id: number; tube: BoxTube | null; busy: boolean; error: string | null };
 
@@ -91,7 +126,11 @@ function TubeCamForm({ tube, busy, teamId, teamMaterialId }: { tube: BoxTube & {
       ]}
       title={tube.name}
       scrollSettings
-      preview={<TubePreview key={tube.id} tubeId={tube.id} orientation={cam.orientation} />}
+      preview={
+        <ZoomTarget>
+          <TubePreview key={tube.id} tubeId={tube.id} orientation={cam.orientation} />
+        </ZoomTarget>
+      }
       aside={
         <>
           {busy ? (
@@ -163,7 +202,7 @@ export function BoxTubeCamPage({ tubeId }: { tubeId: number }) {
   const loaded = useTube(team?.id ?? null, tubeId);
 
   if (!team && teamsLoaded) return <NoTeam />;
-  if (!team || !loaded) return <PageSkeleton />;
+  if (!team || !loaded) return <SetupSkeleton />;
   if (!loaded.tube) {
     return (
       <EmptyState title={loaded.error ?? "This box tube isn’t in your team."}>

@@ -66,3 +66,54 @@
   outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
+
+/* What a tube card grows into; the panel fills the preview column. */
+.zoomTarget {
+  height: 100%;
+  min-height: 300px;
+}
+
+.zoomTarget > * {
+  height: 100%;
+}
+
+.skeletonCrumb {
+  width: 180px;
+  height: 14px;
+  border-radius: 6px;
+}
+
+.skeletonTitle {
+  width: min(360px, 60%);
+  height: 30px;
+  border-radius: 8px;
+}
+
+.skeletonSection {
+  border-radius: var(--radius-card);
+}
+
+/* The card-to-setup morph (see tubeZoom.ts). */
+::view-transition-group(tube-zoom) {
+  animation-duration: 420ms;
+  animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+::view-transition-old(tube-zoom),
+::view-transition-new(tube-zoom) {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+::view-transition-old(tube-zoom) {
+  animation-duration: 220ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(tube-zoom),
+  ::view-transition-old(tube-zoom),
+  ::view-transition-new(tube-zoom) {
+    animation: none !important;
+  }
+}

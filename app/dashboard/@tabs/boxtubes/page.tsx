@@ -1,8 +1,8 @@
 "use client";
 
-import { Suspense, useState } from "react";
+import { Suspense, useState, type MouseEvent } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowUpRight, Box, Download } from "lucide-react";
 import { NoTeam } from "@/components/ui/NoTeam";
 import PageSkeleton from "@/components/PageSkeleton/PageSkeleton";
@@ -14,6 +14,7 @@ import { EpicFilter, epicOf } from "./EpicFilter";
 import { useBoxTubes } from "./useBoxTubes";
 import { downloadTubeBundle, type BoxTubeWithStatus } from "./boxTubeApi";
 import { tubeCamHref } from "./links";
+import { zoomIntoSetup } from "./tubeZoom";
 import styles from "./boxtubes.module.css";
 
 type Tone = "idle" | "busy" | "done" | "failed";
@@ -64,6 +65,7 @@ function TubePicture({ tube }: { tube: BoxTubeWithStatus }) {
 function TubeCard({ tube, epic }: { tube: BoxTubeWithStatus; epic: string | null }) {
   const [downloading, setDownloading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const router = useRouter();
   const stage = stageOf(tube);
   const subsystem = epicOf(tube);
 
@@ -125,8 +127,14 @@ function TubeCard({ tube, epic }: { tube: BoxTubeWithStatus; epic: string | null
       </button>
     );
   }
+  const href = tubeCamHref(tube.id, epic);
+  const open = (event: MouseEvent<HTMLAnchorElement>) => {
+    // Let new-tab and other modified clicks behave as normal links.
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    if (zoomIntoSetup(event.currentTarget, () => router.push(href))) event.preventDefault();
+  };
   return (
-    <Link className={styles.tc} href={tubeCamHref(tube.id, epic)} aria-label={`${stage.tone === "failed" ? "Run CAM again for" : "Run CAM for"} ${tube.name}`}>
+    <Link className={styles.tc} href={href} onClick={open} aria-label={`${stage.tone === "failed" ? "Run CAM again for" : "Run CAM for"} ${tube.name}`}>
       {body}
     </Link>
   );
