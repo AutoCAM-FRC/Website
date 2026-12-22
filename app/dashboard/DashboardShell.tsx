@@ -56,7 +56,7 @@ function useCurrentTab() {
 
 function TeamDropdown({ placement = "sidebar" }: { placement?: Placement }) {
   const [open, setOpen] = useState(false);
-  const { team, teamsLoaded, markTeamsLoaded, setTeam, teamsRefreshCount } = useDashboardEvents();
+  const { team, teamsLoaded, markTeamsLoaded, setTeam, teamsRefreshCount, unreachable, markUnreachable, retryConnection } = useDashboardEvents();
   const [teams, setTeams] = useState<TeamList>([]);
   const containerRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -67,7 +67,8 @@ function TeamDropdown({ placement = "sidebar" }: { placement?: Placement }) {
     let mounted = true;
     async function loadTeams() {
       try {
-        const data = await trpcClient.teams.get.query();
+        // Give up after a while so a stalled server shows a retry, not "Loading…" forever.
+        const data = await trpcClient.teams.get.query(undefined, { signal: AbortSignal.timeout(20_000) });
         if (mounted) {
           setTeams(data);
           if (!team) {
@@ -77,6 +78,7 @@ function TeamDropdown({ placement = "sidebar" }: { placement?: Placement }) {
         }
       } catch (err) {
         console.error("Failed to load teams:", err);
+        if (mounted && !team) markUnreachable();
       } finally {
         if (mounted) markTeamsLoaded();
       }
@@ -85,7 +87,7 @@ function TeamDropdown({ placement = "sidebar" }: { placement?: Placement }) {
     return () => {
       mounted = false;
     };
-  }, [setTeam, markTeamsLoaded, teamsRefreshCount, team]);
+  }, [setTeam, markTeamsLoaded, markUnreachable, teamsRefreshCount, team]);
 
   useEffect(() => {
     if (!open) return;
@@ -119,7 +121,8 @@ function TeamDropdown({ placement = "sidebar" }: { placement?: Placement }) {
 
   if (isCollapsed && placement === "sidebar") return null;
 
-  const label = team?.name || (teamsLoaded ? "No team" : "Loading…");
+  const offline = unreachable && !team;
+  const label = team?.name || (offline ? "Can't reach AutoCAM" : teamsLoaded ? "No team" : "Loading…");
   const top = placement === "top";
 
   return (
@@ -130,9 +133,9 @@ function TeamDropdown({ placement = "sidebar" }: { placement?: Placement }) {
         className={top ? shell.teamTrigger : styles.teamTrigger}
         aria-haspopup="menu"
         aria-expanded={open}
-        aria-label={`Team: ${label}. Switch team`}
-        title={team?.name}
-        onClick={() => setOpen(value => !value)}
+        aria-label={offline ? "Can't reach AutoCAM. Try again" : `Team: ${label}. Switch team`}
+        title={offline ? "AutoCAM didn't answer. Click to try again." : team?.name}
+        onClick={() => (offline ? retryConnection() : setOpen(value => !value))}
       >
         <span className={styles.teamTriggerText}>{label}</span>
         <ChevronsUpDown aria-hidden className={styles.teamTriggerIcon} />

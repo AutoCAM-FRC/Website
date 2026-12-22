@@ -22,14 +22,17 @@ const SOLID_AFTER_PX = 12;
  */
 export function Header({ delay = 1, duration = 0.5 }: HeaderProps) {
   const pathname = usePathname();
-  const [session, setSession] = useState<boolean | null>(null);
+  // Until the check confirms a session, show Log in / Sign up: they still lead a
+  // signed-in visitor to the dashboard, so a slow or failed check never leaves the
+  // header without a way in.
+  const [session, setSession] = useState(false);
   const [isSolid, setIsSolid] = useState(false);
 
   useEffect(() => {
     authClient
       .getSession()
       .then((s) => setSession(s.data != null))
-      .catch(() => setSession(false));
+      .catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -53,28 +56,26 @@ export function Header({ delay = 1, duration = 0.5 }: HeaderProps) {
         <Image src="/index/Document.svg" width={30} height={30} alt="" className={styles.logo} priority />
         <span className={`${styles.wordmark} secondarytextGradient`}>AutoCAM</span>
       </Link>
-      {session === null ? null : (
-        <nav className={styles.actions} aria-label="Account">
-          {session ? (
-            <Link href="/dashboard" className={styles.pill}>
-              Open dashboard
-            </Link>
-          ) : (
-            <>
-              {!onLogin && (
-                <Link href="/login" className={styles.textLink}>
-                  Log in
-                </Link>
-              )}
-              {!onSignup && (
-                <Link href="/signup" className={styles.pill}>
-                  Sign up
-                </Link>
-              )}
-            </>
-          )}
-        </nav>
-      )}
+      <nav className={styles.actions} aria-label="Account">
+        {session ? (
+          <Link href="/dashboard" className={styles.pill}>
+            Open dashboard
+          </Link>
+        ) : (
+          <>
+            {!onLogin && (
+              <Link href="/login" className={styles.textLink}>
+                Log in
+              </Link>
+            )}
+            {!onSignup && (
+              <Link href="/signup" className={styles.pill}>
+                Sign up
+              </Link>
+            )}
+          </>
+        )}
+      </nav>
     </motion.header>
   );
 }
