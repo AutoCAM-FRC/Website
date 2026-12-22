@@ -10,7 +10,14 @@ const guestMethods = {
   const real=await accountAuthClient.getSession({fetchOptions:{signal}});
   if(signal.aborted)throw new Error('AutoCAM did not answer the sign-in check.');
   if(real.data?.user.emailVerified)return real;
-  try{const response=await fetch('/api/demo/session',{cache:'no-store',signal});const data=response.ok?await response.json():null;if(data)return {...real,data:data as NonNullable<typeof real.data>,error:null};}catch{}
+  let response:Response;
+  try{response=await fetch('/api/demo/session',{cache:'no-store',signal});}catch{
+   if(signal.aborted)throw new Error('AutoCAM did not answer the sign-in check.');
+   return real;
+  }
+  // A server error here (say the database is down) is "couldn't check", not "signed out".
+  if(response.status>=500&&!real.data)throw new Error('AutoCAM could not check the sign-in.');
+  const data=response.ok?await response.json().catch(()=>null):null;if(data)return {...real,data:data as NonNullable<typeof real.data>,error:null};
   return real;
  },
  async signOut(...args:Parameters<typeof accountAuthClient.signOut>){await fetch('/api/demo/session',{method:'DELETE'});return accountAuthClient.signOut(...args);}
