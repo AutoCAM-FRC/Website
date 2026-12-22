@@ -16,6 +16,10 @@ type TabEvents = {
   sessionExpiresAt: string | null;
   teamsRefreshCount: number;
   triggerTeamsRefresh: () => void;
+  /** AutoCAM did not answer (sign-in check or team list); the shell offers a retry. */
+  unreachable: boolean;
+  markUnreachable: () => void;
+  retryConnection: () => void;
   draftCount: number;
   notifyDraftCountChange: () => void;
   /** Bumps when part categories or their plates change, so the sidebar tree reloads. */
@@ -43,11 +47,24 @@ export function DashboardEventsProvider({
   const [draftState, setDraftState] = useState<{ teamId: number | null; count: number }>({ teamId: null, count: 0 });
   const [draftCountRefresh, setDraftCountRefresh] = useState(0);
   const [categoriesVersion, setCategoriesVersion] = useState(0);
+  // AutoCAM did not answer the sign-in check (timed out or offline).
+  const [unreachable, setUnreachable] = useState(false);
+  const [connectionRetry, setConnectionRetry] = useState(0);
 
   useEffect(() => {
+    let lastCheck = 0;
     async function checkEmailVerification() {
+      lastCheck = Date.now();
       try {
-        const { data } = await authClient.getSession();
+        const { data, error } = await authClient.getSession();
+        // A server error (say the database is down) is "couldn't check", not "signed out".
+        setUnreachable(!data?.user && !!error && error.status !== 401);
+        // The sign-in ran out (or was signed out elsewhere) while this page was
+        // open: go to Log in instead of waiting on requests that will all fail.
+        if (!data?.user && (!error || error.status === 401)) {
+          window.location.replace("/login");
+          return;
+        }
         if (data?.user) {
           setGuest((data as typeof data & {guest?:boolean}).guest===true);
           setEmailVerified(data.user.emailVerified ?? false);
@@ -65,13 +82,21 @@ export function DashboardEventsProvider({
           setSessionExpiresAt(null);
         }
       } catch (err) {
-        console.error("Error checking email verification:", err);
+        console.error("Error checking the sign-in:", err);
+        setUnreachable(true);
       } finally {
         setIsLoadingAuth(false);
       }
     }
     checkEmailVerification();
-  }, []);
+    // A tab left in the background (or restored by the browser) may have been
+    // signed out meanwhile; check again when it comes back, at most once a minute.
+    function onVisible() {
+      if (document.visibilityState === "visible" && Date.now() - lastCheck > 60_000) checkEmailVerification();
+    }
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [connectionRetry]);
 
   // Fetch draft count when team changes or when notified
   useEffect(() => {
@@ -118,12 +143,20 @@ export function DashboardEventsProvider({
       sessionExpiresAt,
       teamsRefreshCount,
       triggerTeamsRefresh: () => setTeamsRefreshCount((c) => c + 1),
+      unreachable,
+      markUnreachable: () => setUnreachable(true),
+      retryConnection: () => {
+        setUnreachable(false);
+        setTeamsLoaded(false);
+        setConnectionRetry((c) => c + 1);
+        setTeamsRefreshCount((c) => c + 1);
+      },
       draftCount,
       notifyDraftCountChange: () => setDraftCountRefresh((c) => c + 1),
       categoriesVersion,
       notifyCategoriesChanged: () => setCategoriesVersion((c) => c + 1),
     }),
-    [team, teamsLoaded, emailVerified, guest, isLoadingAuth, userId, userEmail, sessionExpiresAt, teamsRefreshCount, draftCount, categoriesVersion]
+    [team, teamsLoaded, emailVerified, guest, isLoadingAuth, userId, userEmail, sessionExpiresAt, teamsRefreshCount, unreachable, draftCount, categoriesVersion]
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
