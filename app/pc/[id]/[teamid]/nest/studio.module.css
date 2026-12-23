@@ -1523,8 +1523,8 @@
   --warn-tone: color-mix(in srgb, var(--danger) 55%, var(--accent));
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 10px;
+  gap: 12px;
+  padding: 12px;
   border: 1px solid color-mix(in srgb, var(--warn-tone) 55%, var(--border));
   border-radius: 10px;
   background: color-mix(in srgb, var(--warn-tone) 8%, var(--surface-1));
@@ -1533,11 +1533,11 @@
 .decisionsHead {
   display: flex;
   align-items: flex-start;
-  gap: 7px;
+  gap: 8px;
   margin: 0;
   color: var(--text-strong);
   font-size: var(--fs-meta);
-  line-height: 1.4;
+  line-height: 1.45;
 }
 
 .decisionsHead svg {
@@ -1555,45 +1555,54 @@
   list-style: none;
 }
 
+/* Each question is a card of its own; pointing at it (DecisionList hover or
+   focus) tints it and lights a bar inside its left edge, while the sheet
+   rings what it's about. */
 .decisionRow {
-  display: grid;
-  gap: 2px;
-  padding-top: 8px;
-  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 10px 12px 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--surface-1) 85%, transparent);
+  transition:
+    background var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out),
+    box-shadow var(--dur-fast) var(--ease-out);
 }
 
 .decisionRow:hover,
 .decisionRow:focus-within {
-  border-radius: 6px;
-  box-shadow: -6px 0 0 color-mix(in srgb, var(--warn-tone) 70%, transparent);
-}
-
-.decisionRow:first-child {
-  padding-top: 0;
-  border-top: 0;
+  border-color: color-mix(in srgb, var(--warn-tone) 45%, var(--border));
+  background: color-mix(in srgb, var(--warn-tone) 10%, var(--surface-1));
+  box-shadow: inset 3px 0 0 var(--warn-tone);
 }
 
 .decisionPart {
   color: var(--text-strong);
   font-size: var(--fs-meta);
   font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
 }
 
 .decisionWhat {
   color: var(--text);
   font-size: var(--fs-meta);
+  line-height: 1.4;
 }
 
 .decisionWhy {
   color: var(--muted);
   font-size: 11px;
-  line-height: 1.35;
+  line-height: 1.45;
 }
 
 .decisionSelect {
-  margin-top: 4px;
+  margin-top: 8px;
   width: 100%;
-  padding: 6px 8px;
+  padding: 7px 10px;
   border: 1px solid var(--border);
   border-radius: 8px;
   background: var(--surface-2, var(--surface-1));
