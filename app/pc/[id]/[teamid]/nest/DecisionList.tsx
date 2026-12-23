@@ -13,6 +13,12 @@ export type DecisionPick =
 
 const inches = (n: number) => `${n.toFixed(3).replace(/0+$/, "").replace(/\.$/, "")} in`;
 const toolValue = (t: SheetTool) => `${t.tool_id}|${t.tool_guid}`;
+/** Library names often carry the size already ("Drill #F (0.257")"); then don't say it twice. */
+const namesSize = (t: SheetTool) => [t.diameter.toFixed(3), t.diameter.toFixed(3).replace(/^0/, ""), String(t.diameter)].some((s) => t.name.includes(s));
+const drillLabel = (t: SheetTool, hole?: number) => {
+  const parts = [namesSize(t) ? null : inches(t.diameter), hole === undefined ? null : fit(t.diameter, hole)].filter(Boolean);
+  return parts.length ? `${t.name} (${parts.join(", ")})` : t.name;
+};
 
 /** A drill's size against the hole's, as a reader wants it: "0.009 in under". */
 function fit(drill: number, hole: number) {
@@ -104,7 +110,7 @@ export function DecisionList({
                     <optgroup label="Drill it with">
                       {byFit.map((t) => (
                         <option key={toolValue(t)} value={`drill:${toolValue(t)}`}>
-                          {t.name} ({inches(t.diameter)}, {fit(t.diameter, p.size)})
+                          {drillLabel(t, p.size)}
                         </option>
                       ))}
                     </optgroup>
@@ -117,7 +123,7 @@ export function DecisionList({
                     <optgroup label="Drill a relief hole first with">
                       {byFit.map((t) => (
                         <option key={toolValue(t)} value={`relief:${toolValue(t)}`}>
-                          {t.name} ({inches(t.diameter)})
+                          {drillLabel(t)}
                         </option>
                       ))}
                     </optgroup>
