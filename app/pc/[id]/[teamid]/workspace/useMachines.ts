@@ -9,6 +9,8 @@ export interface MachineInfo {
   can_run_plates?: boolean;
   can_run_box_tubes?: boolean;
   box_tube_default_orientation?: string;
+  max_sheet_width?: number | null;
+  max_sheet_length?: number | null;
 }
 
 const cache = new Map<string, Promise<MachineInfo[]>>();

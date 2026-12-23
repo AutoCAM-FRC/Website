@@ -2,7 +2,9 @@ import { DeleteObjectCommand } from "@aws-sdk/client-s3";
 import { and, desc, eq, inArray, isNotNull, isNull, ne, sql } from "drizzle-orm";
 import type { NextRequest } from "next/server";
 import type { Transaction } from "@/lib/db";
-import { DeletedPlates, Jobs, PartCategories, PartCategoryAssignments, Parts, PlateJobs, Plates } from "@/lib/db/schema/cam";
+import { DeletedPlates, Jobs, Machines, PartCategories, PartCategoryAssignments, Parts, PlateJobs, Plates, ToolMachines, ToolMaterials } from "@/lib/db/schema/cam";
+import { Materials } from "@/lib/db/schema/core";
+import { defaultSheetFor, tooBigFor } from "@/lib/nesting/sheetSize";
 import {
   DEFAULT_NEST_DEFAULTS,
   NestCamPost,
@@ -144,6 +146,26 @@ export async function advanceNestCam(tx: Transaction, plateId: number) {
   return createPlateJob(tx, {}, plate, { type: "cam", arrange_job_id: arrange.id, machine_id, tool_ids, tool_items });
 }
 
+/**
+ * The machines that cut this category's material: plate machines whose tool
+ * libraries carry it, or every plate machine when none is linked.
+ */
+export async function materialMachines(tx: Transaction, category: Pick<Category, "team_id" | "material">) {
+  const plateMachines = await tx
+    .select()
+    .from(Machines)
+    .where(and(eq(Machines.team_id, category.team_id), eq(Machines.can_run_plates, true)));
+  const linked = await tx
+    .selectDistinct({ id: ToolMachines.machine_id })
+    .from(ToolMachines)
+    .innerJoin(ToolMaterials, eq(ToolMaterials.tool_id, ToolMachines.tool_id))
+    .innerJoin(Materials, eq(Materials.id, ToolMaterials.material_id))
+    .where(and(eq(Materials.team_id, category.team_id), eq(Materials.name, category.material)));
+  const ids = new Set(linked.map((r) => r.id));
+  const forMaterial = plateMachines.filter((m) => ids.has(m.id));
+  return forMaterial.length ? forMaterial : plateMachines;
+}
+
 async function loadDoc(tx: Transaction, category: Category): Promise<NestDoc> {
   const state = categoryNest(category.nest);
   const plates = (await nestPlates(tx, category.id)).sort((a, b) => plateNest(a).position - plateNest(b).position || a.id - b.id);
@@ -183,6 +205,7 @@ async function loadDoc(tx: Transaction, category: Category): Promise<NestDoc> {
     held: state.held,
     group_order: state.group_order,
     sheets,
+    default_sheet: defaultSheetFor(await materialMachines(tx, category)),
   };
 }
 
@@ -310,6 +333,9 @@ export const PostCam = routeFactory(async (req, authType, tx, id) => {
   if (nest.locked) return routeResponse(409, { message: "This sheet is already sent to CAM." });
   if (await activeJob(tx, plate.id)) return routeResponse(409, { message: "This sheet already has a job running." });
   await validateToolSelection(tx, category.team_id, selection, category.material);
+  const [machine] = await tx.select().from(Machines).where(and(eq(Machines.id, selection.machine_id), eq(Machines.team_id, category.team_id)));
+  const tooBig = machine ? tooBigFor({ length: plate.length, width: plate.width }, machine) : null;
+  if (tooBig) return routeResponse(409, { message: tooBig });
 
   // Instances are numbered as the Runner numbers them: by part id, each repeated by its count.
   const counts = new Map<number, number>();

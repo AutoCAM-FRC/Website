@@ -127,7 +127,8 @@ const OLD_HINT_KEY = "autocam:nest-hand-hint";
 
 // ── The shared nest, as the studio edits it ─────────────────────────────────
 
-const STARTER: SheetSize = { length: 48, width: 24 };
+/** A new sheet's size until the server says what this material's machines take. */
+const STANDARD: SheetSize = { length: 48, width: 24 };
 
 const toStudio = (s: NestSheetEdit): StudioSheet => ({
   key: s.key,
@@ -328,6 +329,8 @@ export function NestStudio({
   header: (actions: ReactNode, onBack?: (e: ReactMouseEvent<HTMLAnchorElement>) => void) => ReactNode;
 }) {
   const nest = useSharedNest(categoryId, live);
+  // New sheets fit every machine that cuts this material (lib/nesting/sheetSize.ts).
+  const STARTER: SheetSize = nest.defaultSheet ?? STANDARD;
   const [starterKey] = useState(randomKey);
   const { edit, saved, change } = nest;
   // Live, the nest places what isn't on a plate yet; it changes as others send sheets to CAM.

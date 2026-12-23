@@ -43,6 +43,8 @@ export interface SharedNest extends NestState {
   saved: Map<string, NestSheetDoc>;
   /** Copies of each part not on a plate yet, by part id; null until loaded. */
   available: Record<string, number> | null;
+  /** A new sheet's size for this material's machines; null until loaded or from an older server. */
+  defaultSheet: { length: number; width: number } | null;
   /** The saved nest's revision; changes when anything shown does. */
   rev: string | null;
   /** An edit is waiting to be saved. */
@@ -289,6 +291,7 @@ export function useSharedNest(categoryId: number, live: boolean): SharedNest {
     touched: local.touched,
     saved,
     available: doc?.available ?? null,
+    defaultSheet: doc?.default_sheet ?? null,
     rev: doc?.rev ?? null,
     saving: pending !== null,
     live,

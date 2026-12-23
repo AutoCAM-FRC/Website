@@ -6,6 +6,8 @@ import styles from "./stepLayout.module.css";
 export interface PickerMachine {
   id: number;
   name: string;
+  /** Why it can't be picked (a sheet too big for it, say); it shows greyed out with this. */
+  unavailable?: string | null;
 }
 
 export interface PickerToolGroup {
@@ -65,8 +67,19 @@ export function MachinePicker({
       ) : (
         <div className={styles.radioList}>
           {machines.map((machine) => (
-            <label key={machine.id} className={`${styles.radio} ${value === machine.id ? styles.radioOn : ""}`}>
-              <input type="radio" name={name} value={machine.id} checked={value === machine.id} onChange={() => onChange(machine.id)} />
+            <label
+              key={machine.id}
+              className={`${styles.radio} ${value === machine.id ? styles.radioOn : ""} ${machine.unavailable ? styles.radioOff : ""}`}
+              title={machine.unavailable ?? undefined}
+            >
+              <input
+                type="radio"
+                name={name}
+                value={machine.id}
+                checked={value === machine.id}
+                disabled={Boolean(machine.unavailable)}
+                onChange={() => onChange(machine.id)}
+              />
               <span>{machine.name}</span>
             </label>
           ))}

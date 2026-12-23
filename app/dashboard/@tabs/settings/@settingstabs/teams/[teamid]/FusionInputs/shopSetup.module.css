@@ -392,3 +392,33 @@
     transition: none;
   }
 }
+
+/* A machine's largest sheet: width × length in. */
+.sizeFields {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--text);
+}
+
+.sizeInput {
+  width: 76px;
+  height: 32px;
+  padding: 0 var(--space-2);
+  box-sizing: border-box;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface-1);
+  color: var(--text-strong);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+}
+
+.sizeInput:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.sizeUnit {
+  font-size: var(--fs-meta);
+}
