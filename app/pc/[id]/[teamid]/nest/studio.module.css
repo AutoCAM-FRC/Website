@@ -1580,11 +1580,40 @@
 }
 
 .decisionPart {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
   color: var(--text-strong);
   font-size: var(--fs-meta);
   font-weight: 600;
   line-height: 1.35;
   overflow-wrap: anywhere;
+}
+
+/* Answered but not saved yet: a check by the name and a calmer border. */
+.decisionCheck {
+  flex: none;
+  margin-top: 1px;
+  color: var(--accent);
+}
+
+.decisionRowPicked .decisionSelect {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
+}
+
+.decisionsFoot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 4px;
+}
+
+.decisionsCount {
+  color: var(--muted);
+  font-size: var(--fs-meta);
+  font-variant-numeric: tabular-nums;
 }
 
 .decisionWhat {

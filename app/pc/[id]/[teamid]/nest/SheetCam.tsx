@@ -9,7 +9,7 @@ import { tooBigFor } from "@/lib/nesting/sheetSize";
 import type { useCamSetup } from "../workspace/useCamSetup";
 import { fetchJob } from "../workspace/api";
 import { notifyTour, reportTourDownload } from "@/components/Tutorial/bridge";
-import { DecisionList, type DecisionPick } from "./DecisionList";
+import { DecisionList, type DecisionAnswer } from "./DecisionList";
 import type { Problem } from "@/lib/machining/choices";
 import styles from "./studio.module.css";
 
@@ -339,7 +339,7 @@ export function SheetCamPanel({
   /** The sheet was cut: delete it; its parts count as made. */
   onDelete: () => Promise<void>;
   /** Answer one of the holes or corners the sheet waits on (DecisionList). */
-  onDecide?: (part_id: number, key: string, choice: DecisionPick) => Promise<void>;
+  onDecide?: (answers: DecisionAnswer[]) => Promise<void>;
   /** A question is pointed at (or no longer is): show its holes or corners on the sheet. */
   onPoint?: (problem: Problem | null) => void;
   partName?: (id: number) => string;

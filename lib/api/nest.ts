@@ -404,31 +404,40 @@ export const PostCam = routeFactory(async (req, authType, tx, id) => {
 }, { user: { emailVerified: true }, apiKey: { scopes: [scopes.jobs.create] } });
 
 /**
- * POST /api/pc/{id}/nest/decide: what to do with one hole or corner size on a
- * part, saved on the part for every sheet it goes on. A drill is looked up in
- * its library, so its name and size are the library's. Sheets waiting on
- * nothing else then go to CAM.
+ * POST /api/pc/{id}/nest/decide: what to do with a hole or corner size on a
+ * part, saved on the part for every sheet it goes on: one answer, or several
+ * together, all saved or none. A drill is looked up in its library, so its
+ * name and size are the library's. Sheets waiting on nothing else then go to CAM.
  */
 export const PostDecide = routeFactory(async (req, authType, tx, id) => {
   const category = await lockCategory(tx, authType, id);
   const body = await parseSchema(await req.json(), NestDecidePost);
-  const [part] = await tx.select().from(Parts).where(and(eq(Parts.id, body.part_id), eq(Parts.category_id, category.id))).for("update");
-  if (!part) return routeResponse(404, { message: "That part isn't in this material." });
-  const hole = body.key.startsWith("hole:");
-  const choice = body.choice;
-  if (choice && (hole ? !["drill", "skip"].includes(choice.do) : !["keep", "relief", "dogbone"].includes(choice.do)))
-    return routeResponse(422, { message: hole ? "A hole is drilled or skipped." : "A corner is kept, relief-drilled or dogboned." });
-  let saved: Choice | null = null;
-  if (choice && "tool" in choice) {
-    const [library] = await tx.select({ id: Tools.id }).from(Tools).where(and(eq(Tools.id, choice.tool.tool_id), eq(Tools.team_id, category.team_id)));
-    const drill = library ? (await sheetTools(category.team_id, { machine_id: 0, tool_ids: [library.id], tool_items: [] })).drillOptions.find((t) => t.tool_guid === choice.tool.tool_guid) : undefined;
-    if (!drill) return routeResponse(422, { message: "Pick a drill from this sheet's tool libraries." });
-    saved = { do: choice.do, tool: drill } as Choice;
-  } else if (choice) saved = { do: choice.do } as Choice;
-  const machining = { ...((part.machining as PartChoices | null) ?? {}) };
-  if (saved) machining[body.key] = saved;
-  else delete machining[body.key];
-  await tx.update(Parts).set({ machining: Object.keys(machining).length ? machining : null }).where(eq(Parts.id, part.id));
+  const answers = "answers" in body ? body.answers : [body];
+  // Any refusal throws, which rolls back the answers already written.
+  const machiningOf = new Map<number, PartChoices>();
+  for (const answer of answers) {
+    if (!machiningOf.has(answer.part_id)) {
+      const [part] = await tx.select().from(Parts).where(and(eq(Parts.id, answer.part_id), eq(Parts.category_id, category.id))).for("update");
+      if (!part) throw routeResponse(404, { message: "That part isn't in this material." });
+      machiningOf.set(part.id, { ...((part.machining as PartChoices | null) ?? {}) });
+    }
+    const hole = answer.key.startsWith("hole:");
+    const choice = answer.choice;
+    if (choice && (hole ? !["drill", "skip"].includes(choice.do) : !["keep", "relief", "dogbone"].includes(choice.do)))
+      throw routeResponse(422, { message: hole ? "A hole is drilled or skipped." : "A corner is kept, relief-drilled or dogboned." });
+    let saved: Choice | null = null;
+    if (choice && "tool" in choice) {
+      const [library] = await tx.select({ id: Tools.id }).from(Tools).where(and(eq(Tools.id, choice.tool.tool_id), eq(Tools.team_id, category.team_id)));
+      const drill = library ? (await sheetTools(category.team_id, { machine_id: 0, tool_ids: [library.id], tool_items: [] })).drillOptions.find((t) => t.tool_guid === choice.tool.tool_guid) : undefined;
+      if (!drill) throw routeResponse(422, { message: "Pick a drill from this sheet's tool libraries." });
+      saved = { do: choice.do, tool: drill } as Choice;
+    } else if (choice) saved = { do: choice.do } as Choice;
+    const machining = machiningOf.get(answer.part_id)!;
+    if (saved) machining[answer.key] = saved;
+    else delete machining[answer.key];
+  }
+  for (const [partId, machining] of machiningOf)
+    await tx.update(Parts).set({ machining: Object.keys(machining).length ? machining : null }).where(eq(Parts.id, partId));
   for (const plate of await nestPlates(tx, category.id)) {
     const nest = plateNest(plate);
     if (nest.locked && nest.cam) await advanceNestCam(tx, plate.id);
