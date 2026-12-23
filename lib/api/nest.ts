@@ -2,7 +2,9 @@ import { DeleteObjectCommand } from "@aws-sdk/client-s3";
 import { and, desc, eq, inArray, isNotNull, isNull, ne, sql } from "drizzle-orm";
 import type { NextRequest } from "next/server";
 import type { Transaction } from "@/lib/db";
-import { DeletedPlates, Jobs, PartCategories, PartCategoryAssignments, Parts, PlateJobs, Plates } from "@/lib/db/schema/cam";
+import { DeletedPlates, Jobs, Machines, PartCategories, PartCategoryAssignments, Parts, PlateJobs, Plates, ToolMachines, ToolMaterials } from "@/lib/db/schema/cam";
+import { Materials } from "@/lib/db/schema/core";
+import { defaultSheetFor, tooBigFor } from "@/lib/nesting/sheetSize";
 import {
   DEFAULT_NEST_DEFAULTS,
   NestCamPost,
@@ -13,7 +15,9 @@ import {
   type NestCounts,
   type NestDoc,
   type NestJobState,
+  type NestLayout,
   type NestLocked,
+  withLayout,
   type NestSheetDoc,
 } from "@/lib/nesting/nestDoc";
 import { scopeNames as scopes } from "@/lib/scopes";
@@ -32,7 +36,7 @@ import { tutorialResultReady } from "@/lib/tutorial/cachedDemo";
  * formats. Sheets are plates with `plates.nest` set; empty sheets aren't saved.
  */
 
-interface CategoryNest {
+export interface CategoryNest {
   /** Bumped by every edit; an edit based on an older version is refused. */
   version: number;
   /** Bumped by every saved change, edits and shared layouts alike. */
@@ -42,7 +46,7 @@ interface CategoryNest {
   group_order: string[];
 }
 
-interface PlateNest {
+export interface PlateNest {
   key: string;
   position: number;
   origin: "nest" | "api";
@@ -51,7 +55,9 @@ interface PlateNest {
   edge: number | null;
   spacing: number | null;
   pins: NestCounts;
-  layout?: { signature: string; settled: unknown } | null;
+  layout?: NestLayout | null;
+  /** Earlier layouts, newest first (see NestSheetDoc.layouts). */
+  layouts?: NestLayout[] | null;
   locked?: NestLocked | null;
   cam?: { machine_id: number; tool_ids: number[]; tool_items: { tool_id: number; tool_guid: string }[]; requested_at: string } | null;
 }
@@ -59,9 +65,9 @@ interface PlateNest {
 type Plate = typeof Plates.$inferSelect;
 type Category = typeof PartCategories.$inferSelect;
 
-const MAX_LAYOUT_BYTES = 400_000;
+export const MAX_LAYOUT_BYTES = 400_000;
 
-function categoryNest(raw: unknown): CategoryNest {
+export function categoryNest(raw: unknown): CategoryNest {
   const value = (raw ?? {}) as Partial<CategoryNest>;
   const defaults = NestDefaults.safeParse(value.defaults);
   return {
@@ -73,7 +79,7 @@ function categoryNest(raw: unknown): CategoryNest {
   };
 }
 
-const plateNest = (plate: Plate) => plate.nest as PlateNest;
+export const plateNest = (plate: Plate) => plate.nest as PlateNest;
 
 async function lockCategory(tx: Transaction, authType: Parameters<typeof checkUserTeam>[1], id: number | null) {
   if (!id) throw routeResponse(422);
@@ -84,13 +90,13 @@ async function lockCategory(tx: Transaction, authType: Parameters<typeof checkUs
   return category;
 }
 
-async function saveCategory(tx: Transaction, category: Category, state: CategoryNest, edited: boolean) {
+export async function saveCategory(tx: Transaction, category: Category, state: CategoryNest, edited: boolean) {
   const next = { ...state, version: state.version + (edited ? 1 : 0), rev: state.rev + 1 };
   await tx.update(PartCategories).set({ nest: next }).where(eq(PartCategories.id, category.id));
   return next;
 }
 
-const nestPlates = (tx: Transaction, categoryId: number, forUpdate = false) => {
+export const nestPlates = (tx: Transaction, categoryId: number, forUpdate = false) => {
   const query = tx.select().from(Plates).where(and(eq(Plates.category_id, categoryId), isNotNull(Plates.nest)));
   return forUpdate ? query.for("update") : query;
 };
@@ -144,7 +150,27 @@ export async function advanceNestCam(tx: Transaction, plateId: number) {
   return createPlateJob(tx, {}, plate, { type: "cam", arrange_job_id: arrange.id, machine_id, tool_ids, tool_items });
 }
 
-async function loadDoc(tx: Transaction, category: Category): Promise<NestDoc> {
+/**
+ * The machines that cut this category's material: plate machines whose tool
+ * libraries carry it, or every plate machine when none is linked.
+ */
+export async function materialMachines(tx: Transaction, category: Pick<Category, "team_id" | "material">) {
+  const plateMachines = await tx
+    .select()
+    .from(Machines)
+    .where(and(eq(Machines.team_id, category.team_id), eq(Machines.can_run_plates, true)));
+  const linked = await tx
+    .selectDistinct({ id: ToolMachines.machine_id })
+    .from(ToolMachines)
+    .innerJoin(ToolMaterials, eq(ToolMaterials.tool_id, ToolMachines.tool_id))
+    .innerJoin(Materials, eq(Materials.id, ToolMaterials.material_id))
+    .where(and(eq(Materials.team_id, category.team_id), eq(Materials.name, category.material)));
+  const ids = new Set(linked.map((r) => r.id));
+  const forMaterial = plateMachines.filter((m) => ids.has(m.id));
+  return forMaterial.length ? forMaterial : plateMachines;
+}
+
+export async function loadDoc(tx: Transaction, category: Category): Promise<NestDoc> {
   const state = categoryNest(category.nest);
   const plates = (await nestPlates(tx, category.id)).sort((a, b) => plateNest(a).position - plateNest(b).position || a.id - b.id);
   const jobs = await latestJobs(tx, plates.map((p) => p.id));
@@ -164,6 +190,7 @@ async function loadDoc(tx: Transaction, category: Category): Promise<NestDoc> {
       spacing: nest.spacing ?? null,
       pins: nest.pins ?? {},
       layout: nest.layout ?? null,
+      layouts: nest.layouts ?? [],
       locked: nest.locked ?? null,
       camRequested: !!nest.cam,
       arrange: nest.locked ? jobState(latest?.arrange) : null,
@@ -183,6 +210,7 @@ async function loadDoc(tx: Transaction, category: Category): Promise<NestDoc> {
     held: state.held,
     group_order: state.group_order,
     sheets,
+    default_sheet: defaultSheetFor(await materialMachines(tx, category)),
   };
 }
 
@@ -285,7 +313,7 @@ export const PostLayouts = routeFactory(async (req, authType, tx, id) => {
     const nest = plateNest(plate);
     if (nest.locked || nest.layout?.signature === entry.signature) continue;
     if (JSON.stringify(entry.settled ?? null).length > MAX_LAYOUT_BYTES) return routeResponse(413, { message: "Layout too large" });
-    const next = { ...nest, layout: { signature: entry.signature, settled: entry.settled } };
+    const next = withLayout(nest, { signature: entry.signature, settled: entry.settled });
     await tx.update(Plates).set({ nest: next }).where(eq(Plates.id, plate.id));
     plate.nest = next;
     changed = true;
@@ -310,6 +338,9 @@ export const PostCam = routeFactory(async (req, authType, tx, id) => {
   if (nest.locked) return routeResponse(409, { message: "This sheet is already sent to CAM." });
   if (await activeJob(tx, plate.id)) return routeResponse(409, { message: "This sheet already has a job running." });
   await validateToolSelection(tx, category.team_id, selection, category.material);
+  const [machine] = await tx.select().from(Machines).where(and(eq(Machines.id, selection.machine_id), eq(Machines.team_id, category.team_id)));
+  const tooBig = machine ? tooBigFor({ length: plate.length, width: plate.width }, machine) : null;
+  if (tooBig) return routeResponse(409, { message: tooBig });
 
   // Instances are numbered as the Runner numbers them: by part id, each repeated by its count.
   const counts = new Map<number, number>();
@@ -361,7 +392,9 @@ export const PostUnlock = routeFactory(async (req, authType, tx, id) => {
   if (!plate) return routeResponse(404);
   if (await activeJob(tx, plate.id)) return routeResponse(409, { message: "Wait for this sheet's job to finish." });
   await reserveAssignments(tx, plate.id, category.id, [], true);
-  await tx.update(Plates).set({ nest: { ...plateNest(plate), locked: null, cam: null, layout: null } }).where(eq(Plates.id, plate.id));
+  // The sheet keeps its layouts: if nothing changed while it was locked, the
+  // nest finds the same job for it, and every sheet keeps its layout.
+  await tx.update(Plates).set({ nest: { ...plateNest(plate), locked: null, cam: null } }).where(eq(Plates.id, plate.id));
   await saveCategory(tx, category, categoryNest(category.nest), true);
   const saved = await tx.query.PartCategories.findFirst({ where: eq(PartCategories.id, category.id) });
   return routeResponse(200, await loadDoc(tx, saved!));

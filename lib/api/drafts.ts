@@ -1,4 +1,5 @@
 import { reserveGuestUpload } from '@/lib/demo/limits';
+import { scheduleNest } from "./prenest";
 import { CategoryFields, isDxfFileName, validateCategoryMaterial, validateDraftFile } from "./inputValidation";
 import { Drafts, PartCategories, Parts, BoxTubes } from "@/lib/db/schema/cam";
 import { Teams } from "@/lib/db/schema/core";
@@ -545,6 +546,8 @@ export const FINALIZE = routeFactory(async (req, authType, tx, id) => {
 
     resultId = part.id;
     resultType = "part";
+    // A released part is nested before anyone opens its material.
+    scheduleNest(category_id);
   } else {
     // Create box tube
     const [boxTube] = await tx.insert(BoxTubes).values({

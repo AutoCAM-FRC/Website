@@ -13,7 +13,7 @@ export interface ToolLibrary {
 }
 
 export type Orientation = "vertical" | "horizontal";
-export type MachinePatch = Partial<Pick<Machine, "name" | "can_run_plates" | "can_run_box_tubes" | "box_tube_default_orientation">>;
+export type MachinePatch = Partial<Pick<Machine, "name" | "can_run_plates" | "can_run_box_tubes" | "box_tube_default_orientation" | "max_sheet_width" | "max_sheet_length">>;
 type LoadState = "loading" | "ready" | "error";
 
 const SAVE_DELAY_MS = 500;
@@ -26,6 +26,8 @@ function normalizeMachine(raw: Partial<Machine>): Machine {
     can_run_plates: raw.can_run_plates === undefined ? true : Boolean(raw.can_run_plates),
     can_run_box_tubes: Boolean(raw.can_run_box_tubes),
     box_tube_default_orientation: raw.box_tube_default_orientation === "horizontal" ? "horizontal" : "vertical",
+    max_sheet_width: typeof raw.max_sheet_width === "number" ? raw.max_sheet_width : null,
+    max_sheet_length: typeof raw.max_sheet_length === "number" ? raw.max_sheet_length : null,
   };
 }
 

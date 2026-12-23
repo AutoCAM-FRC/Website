@@ -127,7 +127,8 @@ const OLD_HINT_KEY = "autocam:nest-hand-hint";
 
 // ── The shared nest, as the studio edits it ─────────────────────────────────
 
-const STARTER: SheetSize = { length: 48, width: 24 };
+/** A new sheet's size until the server says what this material's machines take. */
+const STANDARD: SheetSize = { length: 48, width: 24 };
 
 const toStudio = (s: NestSheetEdit): StudioSheet => ({
   key: s.key,
@@ -328,6 +329,8 @@ export function NestStudio({
   header: (actions: ReactNode, onBack?: (e: ReactMouseEvent<HTMLAnchorElement>) => void) => ReactNode;
 }) {
   const nest = useSharedNest(categoryId, live);
+  // New sheets fit every machine that cuts this material (lib/nesting/sheetSize.ts).
+  const STARTER: SheetSize = nest.defaultSheet ?? STANDARD;
   const [starterKey] = useState(randomKey);
   const { edit, saved, change } = nest;
   // Live, the nest places what isn't on a plate yet; it changes as others send sheets to CAM.
@@ -514,10 +517,13 @@ export function NestStudio({
   };
 
   // Layouts someone else finished win: every viewer shows (and cuts) the same one.
+  // Earlier layouts too, so undoing a change (unlocking a sheet) brings them back.
   const sharedLayouts = shown
     .map((s) => saved.get(s.key))
-    .filter((d) => d && !d.locked && d.layout)
-    .map((d) => d!.layout!.settled);
+    .filter((d) => d && !d.locked)
+    .flatMap((d) => [d!.layout, ...(d!.layouts ?? [])])
+    .filter((l) => !!l)
+    .map((l) => l!.settled);
   const sharedJson = live ? JSON.stringify(sharedLayouts) : "[]";
   useEffect(() => {
     const sheets = (JSON.parse(sharedJson) as unknown[]).map(asSettled).filter((s) => s !== null);
