@@ -50,10 +50,13 @@ export function DecisionList({
   decisions,
   partName,
   onDecide,
+  onPoint,
 }: {
   decisions: NestDecisions;
   partName: (id: number) => string;
   onDecide: (part_id: number, key: string, choice: DecisionPick) => Promise<void>;
+  /** The question under the pointer or keyboard focus, to show on the sheet; null when none. */
+  onPoint?: (problem: Problem | null) => void;
 }) {
   const [saving, setSaving] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -93,7 +96,14 @@ export function DecisionList({
           const { title, why } = describe(p);
           const byFit = p.kind === "hole" ? [...drills].sort((a, b) => Math.abs(a.diameter - p.size) - Math.abs(b.diameter - p.size)) : drills;
           return (
-            <li key={id} className={styles.decisionRow}>
+            <li
+              key={id}
+              className={styles.decisionRow}
+              onPointerEnter={() => onPoint?.(p)}
+              onPointerLeave={() => onPoint?.(null)}
+              onFocus={() => onPoint?.(p)}
+              onBlur={() => onPoint?.(null)}
+            >
               <span className={styles.decisionPart}>{partName(p.part_id)}</span>
               <span className={styles.decisionWhat}>{title}</span>
               <span className={styles.decisionWhy}>{why}</span>

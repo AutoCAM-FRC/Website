@@ -1562,6 +1562,12 @@
   border-top: 1px solid var(--border);
 }
 
+.decisionRow:hover,
+.decisionRow:focus-within {
+  border-radius: 6px;
+  box-shadow: -6px 0 0 color-mix(in srgb, var(--warn-tone) 70%, transparent);
+}
+
 .decisionRow:first-child {
   padding-top: 0;
   border-top: 0;

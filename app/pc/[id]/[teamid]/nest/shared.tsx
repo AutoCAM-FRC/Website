@@ -16,6 +16,7 @@ import {
   type PlacedPart,
   type SheetSize,
 } from "./engine";
+import type { Mark } from "@/lib/machining/locate";
 import styles from "./nest.module.css";
 
 // ── Data ─────────────────────────────────────────────────────────────────────
@@ -73,6 +74,11 @@ export function useNestParts(multiplier: number | null) {
 
 // ── Drawing ──────────────────────────────────────────────────────────────────
 
+/** A ring a little wider than the feature, and never too small to see on the sheet. */
+function markRadius(mark: Mark, sheetLength: number): number {
+  return Math.max(mark.r * 1.6, mark.r + 0.12, sheetLength * 0.009);
+}
+
 function loopPath(points: Point[], map: (p: Point) => Point): string {
   return points.map((p, i) => {
     const [x, y] = map(p);
@@ -129,6 +135,7 @@ export function SheetView({
   grid = true,
   label,
   className,
+  marks,
 }: {
   sheet: SheetSize;
   margins: Margins;
@@ -144,6 +151,8 @@ export function SheetView({
   grid?: boolean;
   label: string;
   className?: string;
+  /** Spots to ring on parts, in each part's own frame: the holes or corners a question is about. */
+  marks?: Map<number, Mark[]>;
 }) {
   const { length: L, width: W } = sheet;
   const pad = Math.max(L, W) * 0.015;
@@ -200,6 +209,12 @@ export function SheetView({
             >
               <title>{`${part?.name ?? "Part"}${partAction ? ` (click to ${partAction})` : ""}`}</title>
               <path d={d} fillRule="evenodd" vectorEffect="non-scaling-stroke" />
+              {marks?.get(p.partId)?.map((m, i) => (
+                <g key={i} className={styles.mark}>
+                  <circle className={styles.markHalo} cx={m.x} cy={m.y} r={markRadius(m, L)} vectorEffect="non-scaling-stroke" />
+                  <circle className={styles.markRing} cx={m.x} cy={m.y} r={markRadius(m, L)} vectorEffect="non-scaling-stroke" />
+                </g>
+              ))}
             </g>
           );
         })}

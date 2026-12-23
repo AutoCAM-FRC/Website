@@ -10,6 +10,7 @@ import type { useCamSetup } from "../workspace/useCamSetup";
 import { fetchJob } from "../workspace/api";
 import { notifyTour, reportTourDownload } from "@/components/Tutorial/bridge";
 import { DecisionList, type DecisionPick } from "./DecisionList";
+import type { Problem } from "@/lib/machining/choices";
 import styles from "./studio.module.css";
 
 export type CamSetup = ReturnType<typeof useCamSetup>;
@@ -323,6 +324,7 @@ export function SheetCamPanel({
   onUnlock,
   onDelete,
   onDecide,
+  onPoint,
   partName = (id) => `Part ${id}`,
   label,
   warnings = [],
@@ -338,6 +340,8 @@ export function SheetCamPanel({
   onDelete: () => Promise<void>;
   /** Answer one of the holes or corners the sheet waits on (DecisionList). */
   onDecide?: (part_id: number, key: string, choice: DecisionPick) => Promise<void>;
+  /** A question is pointed at (or no longer is): show its holes or corners on the sheet. */
+  onPoint?: (problem: Problem | null) => void;
   partName?: (id: number) => string;
   label: string;
 }) {
@@ -392,7 +396,7 @@ export function SheetCamPanel({
       <div className={styles.camPanel}>
         <SheetJobBar sheet={sheet} label={label} large />
         {status.tone === "ask" && sheet.decisions && onDecide ? (
-          <DecisionList decisions={sheet.decisions} partName={partName} onDecide={onDecide} />
+          <DecisionList decisions={sheet.decisions} partName={partName} onDecide={onDecide} onPoint={onPoint} />
         ) : null}
         {error ? <p className={styles.camError}>{error}</p> : null}
         <div className={styles.camButtons}>
