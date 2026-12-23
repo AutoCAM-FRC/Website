@@ -1,4 +1,5 @@
 import { reserveGuestUpload } from '@/lib/demo/limits';
+import { prerenderFace } from "./boxTubes/face";
 import { scheduleNest } from "./prenest";
 import { CategoryFields, isDxfFileName, validateCategoryMaterial, validateDraftFile } from "./inputValidation";
 import { Drafts, PartCategories, Parts, BoxTubes } from "@/lib/db/schema/cam";
@@ -571,6 +572,7 @@ export const FINALIZE = routeFactory(async (req, authType, tx, id) => {
 
     resultId = boxTube.id;
     resultType = "box_tube";
+    prerenderFace(draft.team_id, boxTube.id);
   }
 
   // Delete the draft and its S3 file
