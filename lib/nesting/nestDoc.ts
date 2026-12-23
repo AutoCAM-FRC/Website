@@ -90,7 +90,7 @@ export const NestCamPost = z.object({
 export const NestUnlockPost = z.object({ plate_id: z.number().int().positive() });
 const PickedTool = z.object({ tool_id: z.number().int().positive(), tool_guid: z.string().min(1).max(200) });
 /** A choice for one hole or corner size on a part; null clears it (lib/machining/choices.ts). */
-export const NestDecidePost = z.object({
+export const NestAnswer = z.object({
   part_id: z.number().int().positive(),
   key: z.string().regex(/^(hole|corner:(inside|outline)):\d+\.\d{3}$/),
   choice: z.union([
@@ -100,11 +100,23 @@ export const NestDecidePost = z.object({
     z.null(),
   ]),
 });
+export type NestAnswer = z.infer<typeof NestAnswer>;
+
+/**
+ * POST /api/pc/{id}/nest/decide: one answer, or several saved together
+ * (the page's Save & start CAM). All are checked before any is saved.
+ */
+export const NestDecidePost = z.union([NestAnswer, z.object({ answers: z.array(NestAnswer).min(1).max(500) })]);
 
 export interface NestJobState {
   id: number;
   status: "queued" | "running" | "done" | "failed";
   message: string | null;
+  /**
+   * CAM still going: how long it usually takes for this many parts, and how
+   * long it has been going, in seconds (both from the server's clock).
+   */
+  eta?: { expected: number; elapsed: number };
 }
 
 /** A finished layout and the signature of what it was nested from. */

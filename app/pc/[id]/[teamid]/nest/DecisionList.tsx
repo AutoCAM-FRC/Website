@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { TriangleAlert } from "lucide-react";
+import { Check, TriangleAlert } from "lucide-react";
 import type { NestDecisions } from "@/lib/nesting/nestDoc";
 import type { Problem, SheetTool } from "@/lib/machining/choices";
 import styles from "./studio.module.css";
@@ -10,6 +10,23 @@ import styles from "./studio.module.css";
 export type DecisionPick =
   | { do: "drill" | "relief"; tool: { tool_id: number; tool_guid: string } }
   | { do: "skip" | "keep" | "dogbone" };
+
+/** One answered question, as Save & start CAM sends it. */
+export interface DecisionAnswer {
+  part_id: number;
+  key: string;
+  choice: DecisionPick;
+}
+
+/** A dropdown value ("drill:12|guid", "skip", …) as the server wants it. */
+function toPick(value: string): DecisionPick {
+  const [kind, rest] = value.split(":", 2) as [string, string | undefined];
+  if (kind === "drill" || kind === "relief") {
+    const [tool_id, tool_guid] = (rest ?? "").split("|");
+    return { do: kind, tool: { tool_id: Number(tool_id), tool_guid } };
+  }
+  return { do: kind as "skip" | "keep" | "dogbone" };
+}
 
 const inches = (n: number) => `${n.toFixed(3).replace(/0+$/, "").replace(/\.$/, "")} in`;
 const toolValue = (t: SheetTool) => `${t.tool_id}|${t.tool_guid}`;
@@ -43,8 +60,8 @@ function describe(p: Problem) {
 
 /**
  * Inside a sent sheet whose layout passed: the holes and corners its tools
- * can't cut as drawn. Picking an option saves it on the part, for every sheet
- * it goes on; CAM starts once each one is answered.
+ * can't cut as drawn. Picks stay in the list until Save & start CAM saves
+ * them all on their parts, for every sheet they go on, and CAM starts.
  */
 export function DecisionList({
   decisions,
@@ -54,31 +71,30 @@ export function DecisionList({
 }: {
   decisions: NestDecisions;
   partName: (id: number) => string;
-  onDecide: (part_id: number, key: string, choice: DecisionPick) => Promise<void>;
+  onDecide: (answers: DecisionAnswer[]) => Promise<void>;
   /** The question under the pointer or keyboard focus, to show on the sheet; null when none. */
   onPoint?: (problem: Problem | null) => void;
 }) {
-  const [saving, setSaving] = useState<string | null>(null);
+  // Picks not saved yet, by question; questions answered elsewhere drop out.
+  const [picks, setPicks] = useState<Record<string, string>>({});
+  const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const drills = decisions.drills;
+  const idOf = (p: Problem) => `${p.part_id}:${p.key}`;
+  const answered = decisions.open.filter((p) => picks[idOf(p)]);
+  const ready = answered.length === decisions.open.length;
 
-  const pick = async (p: Problem, value: string) => {
-    if (!value) return;
-    const [kind, rest] = value.split(":", 2) as [string, string | undefined];
-    let choice: DecisionPick;
-    if (kind === "drill" || kind === "relief") {
-      const [tool_id, tool_guid] = (rest ?? "").split("|");
-      choice = { do: kind, tool: { tool_id: Number(tool_id), tool_guid } };
-    } else choice = { do: kind as "skip" | "keep" | "dogbone" };
-    const id = `${p.part_id}:${p.key}`;
-    setSaving(id);
+  const save = async () => {
+    if (!ready || saving) return;
+    setSaving(true);
     setError(null);
     try {
-      await onDecide(p.part_id, p.key, choice);
+      await onDecide(answered.map((p) => ({ part_id: p.part_id, key: p.key, choice: toPick(picks[idOf(p)]) })));
+      setPicks({});
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Couldn’t save that choice.");
+      setError(err instanceof Error ? err.message : "Couldn’t save those choices.");
     } finally {
-      setSaving(null);
+      setSaving(false);
     }
   };
 
@@ -87,34 +103,41 @@ export function DecisionList({
       <p className={styles.decisionsHead}>
         <TriangleAlert size={14} aria-hidden />
         <span>
-          CAM starts once each of these is answered. Answers are saved on the part, for every sheet it goes on.
+          Answer each of these, then save to start CAM. Answers are saved on the part, for every sheet it goes on.
         </span>
       </p>
       <ul className={styles.decisionRows}>
         {decisions.open.map((p) => {
-          const id = `${p.part_id}:${p.key}`;
+          const id = idOf(p);
+          const picked = Boolean(picks[id]);
           const { title, why } = describe(p);
           const byFit = p.kind === "hole" ? [...drills].sort((a, b) => Math.abs(a.diameter - p.size) - Math.abs(b.diameter - p.size)) : drills;
           return (
             <li
               key={id}
-              className={styles.decisionRow}
+              className={`${styles.decisionRow} ${picked ? styles.decisionRowPicked : ""}`}
               onPointerEnter={() => onPoint?.(p)}
               onPointerLeave={() => onPoint?.(null)}
               onFocus={() => onPoint?.(p)}
               onBlur={() => onPoint?.(null)}
             >
-              <span className={styles.decisionPart}>{partName(p.part_id)}</span>
+              <span className={styles.decisionPart}>
+                {partName(p.part_id)}
+                {picked ? <Check size={14} className={styles.decisionCheck} aria-label="Answered" /> : null}
+              </span>
               <span className={styles.decisionWhat}>{title}</span>
               <span className={styles.decisionWhy}>{why}</span>
               <select
                 className={styles.decisionSelect}
                 aria-label={`${partName(p.part_id)}: ${title}`}
-                disabled={saving !== null}
-                value=""
-                onChange={(e) => void pick(p, e.target.value)}
+                disabled={saving}
+                value={picks[id] ?? ""}
+                onChange={(e) => {
+                  const value = e.target.value;
+                  setPicks((now) => ({ ...now, [id]: value }));
+                }}
               >
-                <option value="">{saving === id ? "Saving…" : "Choose…"}</option>
+                <option value="">Choose…</option>
                 {p.kind === "hole" ? (
                   <>
                     <optgroup label="Drill it with">
@@ -145,6 +168,16 @@ export function DecisionList({
         })}
       </ul>
       {error ? <p className={styles.camError}>{error}</p> : null}
+      <div className={styles.decisionsFoot}>
+        <button
+          type="button"
+          className={`${styles.button} ${styles.decisionsSave}`}
+          disabled={!ready || saving}
+          onClick={() => void save()}
+        >
+          {saving ? "Saving…" : "Save & start CAM"}
+        </button>
+      </div>
     </section>
   );
 }
