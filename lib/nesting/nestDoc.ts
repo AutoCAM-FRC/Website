@@ -138,6 +138,11 @@ export interface NestDoc {
   sheets: NestSheetDoc[];
   /** Copies of each part not yet on a plate sent to CAM (or any other plate): what the nest places. */
   available: Record<string, number>;
+  /**
+   * A new sheet's size: the largest every machine that cuts this material
+   * takes (lib/nesting/sheetSize.ts). Missing from servers before machine sizes.
+   */
+  default_sheet?: { length: number; width: number };
 }
 
 /** Earlier layouts kept per sheet, besides the current one. */

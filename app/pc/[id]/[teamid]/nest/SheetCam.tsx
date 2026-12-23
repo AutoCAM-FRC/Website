@@ -5,6 +5,7 @@ import { ArrowUpRight, Check, Download, LoaderCircle, Lock, LockOpen, Send, Tras
 import { MachinePicker, ToolPicker } from "@/components/StepLayout/CamPickers";
 import { hasDownloadableResult, resultError } from "@/lib/jobResult";
 import type { NestSheetDoc } from "@/lib/nesting/nestDoc";
+import { tooBigFor } from "@/lib/nesting/sheetSize";
 import type { useCamSetup } from "../workspace/useCamSetup";
 import { fetchJob } from "../workspace/api";
 import { notifyTour, reportTourDownload } from "@/components/Tutorial/bridge";
@@ -328,6 +329,18 @@ export function SheetCamPanel({
   const camDone = sheet?.locked && sheet.camJob?.status === "done" ? sheet.camJob : null;
   const downloaded = useDownloaded(camDone?.id ?? null);
 
+  // Machines too small for this sheet are greyed out; the pick moves to one it fits.
+  const machines = (cam.machines ?? []).map((m) => ({
+    ...m,
+    unavailable: sheet ? tooBigFor({ length: sheet.length, width: sheet.width }, m) : null,
+  }));
+  const picked = machines.find((m) => m.id === cam.machineId) ?? null;
+  const fallback = picked?.unavailable ? (machines.find((m) => !m.unavailable) ?? null) : null;
+  const { selectMachine } = cam;
+  useEffect(() => {
+    if (fallback && !sheet?.locked) selectMachine(fallback.id);
+  }, [fallback, sheet?.locked, selectMachine]);
+
   const run = async (work: () => Promise<void>) => {
     setBusy(true);
     setError(null);
@@ -411,7 +424,9 @@ export function SheetCamPanel({
       ? "Loading machines and tools…"
       : cam.machineId == null
         ? "No machine can run plates"
-        : items.length === 0
+        : picked?.unavailable
+          ? picked.unavailable
+          : items.length === 0
           ? "Choose at least one tool"
           : null);
   const send = () =>
@@ -425,7 +440,7 @@ export function SheetCamPanel({
     });
   return (
     <div className={styles.camPanel}>
-      <MachinePicker machines={cam.machines} loading={cam.loading} value={cam.machineId} onChange={cam.selectMachine} />
+      <MachinePicker machines={machines} loading={cam.loading} value={cam.machineId} onChange={cam.selectMachine} />
       <ToolPicker
         loading={cam.loading}
         groups={cam.groups}

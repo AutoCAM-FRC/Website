@@ -52,6 +52,9 @@ export const Machines = pgTable("machines", {
   can_run_box_tubes: boolean().notNull().default(false),
   can_run_plates: boolean().notNull().default(true),
   box_tube_default_orientation: text().notNull().default("vertical"),
+  /** The largest sheet it takes, inches; null: no limit. */
+  max_sheet_width: doublePrecision(),
+  max_sheet_length: doublePrecision(),
 }, table => [
   unique().on(table.name, table.team_id),
 ]);

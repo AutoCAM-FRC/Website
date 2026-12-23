@@ -476,3 +476,9 @@ legend.sectionTitle + * {
     to { opacity: 1; transform: scale(1); }
   }
 }
+
+/* A machine that can't take this job (a sheet too big for it). */
+.radioOff {
+  opacity: 0.45;
+  cursor: not-allowed;
+}

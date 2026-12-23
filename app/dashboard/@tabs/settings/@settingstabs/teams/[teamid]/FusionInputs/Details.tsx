@@ -18,6 +18,46 @@ function linkedTools(tools: ToolLibrary[], key: "machine_ids" | "material_ids", 
   return tools.filter((t) => t[key].includes(id)).map((t) => t.id);
 }
 
+/** A side of the largest sheet; saved when the field is left, blank for no limit. */
+function LimitInput({ label, value, onSave }: { label: string; value: number | null | undefined; onSave: (value: number | null) => void }) {
+  return (
+    <input
+      key={value ?? "none"}
+      className={styles.sizeInput}
+      type="number"
+      inputMode="decimal"
+      min={1}
+      step={0.5}
+      aria-label={label}
+      placeholder="—"
+      defaultValue={value ?? ""}
+      onBlur={(e) => {
+        const raw = e.currentTarget.value.trim();
+        const next = raw === "" ? null : Number(raw);
+        if (next !== null && (!Number.isFinite(next) || next <= 0)) {
+          e.currentTarget.value = value == null ? "" : String(value);
+          return;
+        }
+        if (next !== (value ?? null)) onSave(next);
+      }}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") e.currentTarget.blur();
+      }}
+    />
+  );
+}
+
+function SheetLimitFields({ machine, shop }: { machine: Machine; shop: ShopSetup }) {
+  return (
+    <div className={styles.sizeFields}>
+      <LimitInput label="Largest sheet width" value={machine.max_sheet_width} onSave={(v) => shop.patchMachine(machine.id, { max_sheet_width: v })} />
+      <span aria-hidden="true">×</span>
+      <LimitInput label="Largest sheet length" value={machine.max_sheet_length} onSave={(v) => shop.patchMachine(machine.id, { max_sheet_length: v })} />
+      <span className={styles.sizeUnit}>in</span>
+    </div>
+  );
+}
+
 export function MachineDetail({ machine, shop, confirm }: { machine: Machine; shop: ShopSetup; confirm: Confirm }) {
   const label = machine.name ? `“${machine.name}”` : "this machine";
   return (
@@ -35,6 +75,11 @@ export function MachineDetail({ machine, shop, confirm }: { machine: Machine; sh
           <Toggle pressed={Boolean(machine.can_run_box_tubes)} onClick={() => shop.patchMachine(machine.id, { can_run_box_tubes: !machine.can_run_box_tubes })}>Box tubes</Toggle>
         </div>
       </Row>
+      {machine.can_run_plates ? (
+        <Row label="Largest sheet" hint="Inches, either way round. Blank: no limit">
+          <SheetLimitFields machine={machine} shop={shop} />
+        </Row>
+      ) : null}
       {machine.can_run_box_tubes ? (
         <Row label="Box tube clamp" hint="Default for new box tube jobs">
           <Segmented
