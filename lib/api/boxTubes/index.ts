@@ -3,6 +3,7 @@ import { reserveGuestUpload } from '@/lib/demo/limits';
 import { validateStepFile } from "../inputValidation";
 import "./jobs";
 import { deleteTubeImage } from "./image";
+import { prerenderFace } from "./face";
 
 import { BoxTubes } from "@/lib/db/schema/cam";
 import { createInsertSchema, createSelectSchema, createUpdateSchema } from "drizzle-zod";
@@ -195,6 +196,8 @@ export const POST = routeFactory(async (req, authType, tx, team_id) => {
     Body: await file.bytes(),
     ContentType: file.type
   }));
+  // The setup preview's face, worked out now so the page opens straight away.
+  prerenderFace(team_id!, id.id);
   return routeResponse(201, id);
 }, {
   user: { idPolicy: IDPolicy.Required },
@@ -219,6 +222,10 @@ export const DELETE = routeFactory(async (req, authType, tx, id) => {
   await client.send(new DeleteObjectCommand({
     Bucket: process.env.AUTOCAM_BUCKET,
     Key: `teams/${boxTube.team_id}/boxTubes/${id}`
+  }));
+  await client.send(new DeleteObjectCommand({
+    Bucket: process.env.AUTOCAM_BUCKET,
+    Key: `teams/${boxTube.team_id}/boxTubes/${id}.face`
   }));
   await deleteTubeImage(boxTube.team_id, id);
 }, { user: { emailVerified: true }, apiKey: { scopes: [scopes.boxTubes.write] } });

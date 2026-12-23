@@ -94,7 +94,8 @@ function TubeCamForm({ tube, busy, teamId, teamMaterialId }: { tube: BoxTube & {
   const backHref = tubeListHref(epicParam);
   const epic = epicOf(tube);
 
-  const missing = cam.loading ? null : cam.machineId == null ? "Pick a machine" : cam.selected.length === 0 ? "Pick a tool" : null;
+  // Start CAM waits for a machine and a tool; the footer doesn't spell it out.
+  const missing = cam.loading ? null : cam.machineId == null || cam.selected.length === 0;
   const canStart = !busy && !missing && !cam.loading;
 
   async function start() {
@@ -183,7 +184,6 @@ function TubeCamForm({ tube, busy, teamId, teamMaterialId }: { tube: BoxTube & {
           ) : null}
         </>
       }
-      footerStatus={missing}
       footer={
         <>
           <LinkButton href={backHref}>Cancel</LinkButton>

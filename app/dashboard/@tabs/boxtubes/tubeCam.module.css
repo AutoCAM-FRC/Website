@@ -26,19 +26,6 @@
   text-align: center;
 }
 
-.previewAxis {
-  position: absolute;
-  bottom: var(--space-4);
-  left: var(--space-4);
-  padding: 4px 8px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-control);
-  background: var(--surface-1);
-  color: var(--muted);
-  font-size: var(--fs-meta);
-  pointer-events: none;
-}
-
 @media (max-width: 1024px), (max-height: 650px) {
   .preview {
     height: clamp(300px, 55dvh, 550px);
