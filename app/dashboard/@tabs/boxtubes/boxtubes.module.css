@@ -6,21 +6,24 @@
   gap: var(--space-4);
 }
 
-/* The whole card is the button: a link to CAM setup, or Download once ready. */
+/* The whole card is the button: a link to CAM setup, or Download once ready.
+   The picture fills the card and fades to dark at the bottom, where the text sits. */
 .tc {
   position: relative;
   display: flex;
   flex-direction: column;
+  justify-content: flex-end;
   width: 100%;
   min-width: 0;
-  min-height: 300px;
+  aspect-ratio: 1.38;
+  min-height: 250px;
   box-sizing: border-box;
   isolation: isolate;
   overflow: hidden;
   padding: 0;
   border: 1px solid var(--border);
   border-radius: var(--radius-card);
-  background: radial-gradient(120% 90% at 50% 30%, #fff 0%, #eef2f6 55%, #d9e0e8 100%);
+  background: #141414;
   color: #fff;
   font: inherit;
   text-align: left;
@@ -48,13 +51,30 @@
 }
 
 .tcPicture {
-  position: relative;
+  position: absolute;
+  inset: 0;
+  z-index: 0;
   display: grid;
   place-items: center;
-  flex: 1 0 auto;
-  min-height: 158px;
-  aspect-ratio: 2.15;
   overflow: hidden;
+  /* Neutral white like the CAD renders, so multiply blends their backgrounds away. */
+  background: radial-gradient(130% 100% at 50% 25%, #ffffff 0%, #f6f6f4 60%, #ebebe8 100%);
+}
+
+/* The fade: clear over the top of the picture, dark behind the text. */
+.tcPicture::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    transparent 0%,
+    transparent 50%,
+    rgb(20 20 20 / 0.35) 62%,
+    rgb(20 20 20 / 0.8) 77%,
+    #141414 92%
+  );
 }
 
 .tcImage {
@@ -64,7 +84,7 @@
   width: 100%;
   height: 100%;
   box-sizing: border-box;
-  padding: 20px 24px 2px;
+  padding: 18px 22px 16%;
   mix-blend-mode: multiply;
   object-fit: contain;
   opacity: 0;
@@ -84,7 +104,7 @@
 .tcLoading {
   position: absolute;
   inset: 0;
-  background: linear-gradient(100deg, transparent 30%, rgb(255 255 255 / 0.18) 50%, transparent 70%);
+  background: linear-gradient(100deg, transparent 30%, rgb(0 0 0 / 0.05) 50%, transparent 70%);
   background-size: 220% 100%;
   animation: tcShimmer 1.4s linear infinite;
 }
@@ -99,7 +119,8 @@
   flex-direction: column;
   align-items: center;
   gap: 6px;
-  color: #626d78;
+  margin-bottom: 22%;
+  color: #6f6f6b;
   font-size: var(--fs-meta);
 }
 
@@ -116,7 +137,7 @@
   z-index: 2;
   padding: 2px 9px;
   border-radius: 999px;
-  background: rgb(15 17 20 / 0.72);
+  background: rgb(20 20 20 / 0.72);
   color: #fff;
   font-size: var(--fs-meta);
   font-weight: 700;
@@ -124,21 +145,21 @@
 }
 
 .tcText {
+  position: relative;
+  z-index: 1;
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 2px;
   min-width: 0;
-  padding: var(--space-3) var(--space-4) var(--space-2);
-  background: #151618;
-  box-shadow: 0 -25px 28px -15px rgb(16 17 19 / 0.52);
+  padding: 0 var(--space-4) var(--space-2);
 }
 
 .tcEpic {
   overflow: hidden;
-  color: rgb(255 255 255 / 0.74);
-  font-size: 11px;
+  color: rgb(255 255 255 / 0.78);
+  font-size: 12px;
   font-weight: 700;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -146,11 +167,12 @@
 
 .tcName {
   overflow: hidden;
-  font-size: clamp(16px, 1.35vw, 22px);
+  font-size: clamp(18px, 1.5vw, 24px);
   font-weight: 700;
   line-height: 1.2;
   white-space: nowrap;
   text-overflow: ellipsis;
+  text-shadow: 0 1px 8px rgb(0 0 0 / 0.35);
 }
 
 .tcTicket {
@@ -166,8 +188,7 @@
   display: flex;
   flex-direction: column;
   gap: 7px;
-  padding-top: var(--space-2);
-  background: #151618;
+  padding-top: var(--space-1);
 }
 
 .tcStatusRow {
