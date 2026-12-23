@@ -9,6 +9,7 @@ import { tooBigFor } from "@/lib/nesting/sheetSize";
 import type { useCamSetup } from "../workspace/useCamSetup";
 import { fetchJob } from "../workspace/api";
 import { notifyTour, reportTourDownload } from "@/components/Tutorial/bridge";
+import { DecisionList, type DecisionPick } from "./DecisionList";
 import styles from "./studio.module.css";
 
 export type CamSetup = ReturnType<typeof useCamSetup>;
@@ -19,7 +20,7 @@ export interface CamSelection {
   tool_items: { tool_id: number; tool_guid: string }[];
 }
 
-type Tone = "busy" | "done" | "failed";
+type Tone = "busy" | "done" | "failed" | "ask";
 
 /** Something off between the tools picked and the cutter the sheet was nested for. */
 export interface ToolWarning {
@@ -50,6 +51,10 @@ export function lockedStatus(sheet: NestSheetDoc): JobStatus {
   if (camJob) return { label: "CAM queued", title: "Waiting for the Runner to start CAM", tone: "busy", progress: 58, step: 1 };
   if (arrange?.status === "failed")
     return { label: "Refused", title: arrange.message ?? "The Runner refused this layout", tone: "failed", progress: 100, step: 0 };
+  if (arrange?.status === "done" && sheet.decisions?.open.length) {
+    const n = sheet.decisions.open.length;
+    return { label: "Needs a decision", title: `${n} ${n === 1 ? "hole or corner" : "holes or corners"} to decide before CAM`, tone: "ask", progress: 45, step: 1 };
+  }
   if (arrange?.status === "done")
     return { label: "Starting CAM", title: "Layout approved; CAM starts next", tone: "busy", progress: 45, step: 1 };
   if (arrange?.status === "running")
@@ -195,7 +200,7 @@ export function SheetJobBar({
           {status.tone === "busy" ? <span className={styles.statusPulse} aria-hidden /> : <Lock size={12} aria-hidden />}
           <span className={styles.jobLabel}>{status.label}</span>
           <span className={styles.jobTitle}>
-            {status.tone === "failed" ? status.title : done ? "done" : `step ${status.step + 1} of 3`}
+            {status.tone === "failed" || status.tone === "ask" ? status.title : done ? "done" : `step ${status.step + 1} of 3`}
           </span>
           {onOpen ? (
             <button
@@ -214,13 +219,21 @@ export function SheetJobBar({
 
   // Inside the sheet: the status, then one bar per step with its name under it.
   const stepTone = (i: number) =>
-    done || i < status.step ? styles.segDone : i === status.step ? (status.tone === "failed" ? styles.segFailed : styles.segNow) : "";
+    done || i < status.step
+      ? styles.segDone
+      : i === status.step
+        ? status.tone === "failed"
+          ? styles.segFailed
+          : status.tone === "ask"
+            ? styles.segAsk
+            : styles.segNow
+        : "";
   return (
     <div className={`${styles.camCard} ${styles[`camCard_${status.tone}`]}`}>
       <span className={styles.camCardLabel}>
         {done ? (
           <Check size={15} strokeWidth={2.5} aria-hidden />
-        ) : status.tone === "failed" ? (
+        ) : status.tone === "failed" || status.tone === "ask" ? (
           <TriangleAlert size={15} aria-hidden />
         ) : (
           <LoaderCircle size={15} className={styles.camCardSpin} aria-hidden />
@@ -309,6 +322,8 @@ export function SheetCamPanel({
   onSend,
   onUnlock,
   onDelete,
+  onDecide,
+  partName = (id) => `Part ${id}`,
   label,
   warnings = [],
 }: {
@@ -321,6 +336,9 @@ export function SheetCamPanel({
   onUnlock: () => Promise<void>;
   /** The sheet was cut: delete it; its parts count as made. */
   onDelete: () => Promise<void>;
+  /** Answer one of the holes or corners the sheet waits on (DecisionList). */
+  onDecide?: (part_id: number, key: string, choice: DecisionPick) => Promise<void>;
+  partName?: (id: number) => string;
   label: string;
 }) {
   const [busy, setBusy] = useState(false);
@@ -373,6 +391,9 @@ export function SheetCamPanel({
     return (
       <div className={styles.camPanel}>
         <SheetJobBar sheet={sheet} label={label} large />
+        {status.tone === "ask" && sheet.decisions && onDecide ? (
+          <DecisionList decisions={sheet.decisions} partName={partName} onDecide={onDecide} />
+        ) : null}
         {error ? <p className={styles.camError}>{error}</p> : null}
         <div className={styles.camButtons}>
           {camDone ? (

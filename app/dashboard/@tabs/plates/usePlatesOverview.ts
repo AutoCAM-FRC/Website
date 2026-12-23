@@ -25,6 +25,8 @@ function sheetBucket(sheet: NestSheetDoc): ProgressBucket {
   if (!sheet.locked) return "notSent";
   if (sheet.camJob?.status === "done") return "ready";
   if (sheet.camJob?.status === "failed" || (!sheet.camJob && sheet.arrange?.status === "failed")) return "attention";
+  // Waiting on a choice for a hole or corner the tools can't cut as drawn.
+  if (!sheet.camJob && sheet.decisions?.open.length) return "attention";
   return "running";
 }
 

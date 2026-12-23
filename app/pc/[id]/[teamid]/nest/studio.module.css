@@ -1490,3 +1490,108 @@
     animation: none;
   }
 }
+
+/* A sent sheet waiting on choices: the same orange as tool warnings, not a failure. */
+.job_ask {
+  --warn-tone: color-mix(in srgb, var(--danger) 55%, var(--accent));
+  border-color: color-mix(in srgb, var(--warn-tone) 45%, var(--border));
+  background: color-mix(in srgb, var(--warn-tone) 6%, var(--surface-1));
+}
+
+.job_ask .jobFill {
+  background: var(--warn-tone);
+}
+
+.job_ask .jobLabel {
+  color: var(--warn-tone);
+}
+
+.camCard_ask {
+  --tone: color-mix(in srgb, var(--danger) 55%, var(--accent));
+}
+
+.segAsk .camSegTrack {
+  background: var(--tone);
+}
+
+.segAsk .camSegName {
+  color: var(--tone);
+  font-weight: 600;
+}
+
+.decisions {
+  --warn-tone: color-mix(in srgb, var(--danger) 55%, var(--accent));
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid color-mix(in srgb, var(--warn-tone) 55%, var(--border));
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--warn-tone) 8%, var(--surface-1));
+}
+
+.decisionsHead {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  margin: 0;
+  color: var(--text-strong);
+  font-size: var(--fs-meta);
+  line-height: 1.4;
+}
+
+.decisionsHead svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--warn-tone);
+}
+
+.decisionRows {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.decisionRow {
+  display: grid;
+  gap: 2px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+
+.decisionRow:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.decisionPart {
+  color: var(--text-strong);
+  font-size: var(--fs-meta);
+  font-weight: 600;
+}
+
+.decisionWhat {
+  color: var(--text);
+  font-size: var(--fs-meta);
+}
+
+.decisionWhy {
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.35;
+}
+
+.decisionSelect {
+  margin-top: 4px;
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-2, var(--surface-1));
+  color: var(--text-strong);
+  font: inherit;
+  font-size: var(--fs-meta);
+}

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { Problem, SheetTool } from "@/lib/machining/choices";
 
 /**
  * The shared nest page's saved state, as the browser and server exchange it.
@@ -87,6 +88,18 @@ export const NestCamPost = z.object({
 
 /** POST /api/pc/{id}/nest/unlock: let a sent sheet nest again; its parts go back to unplaced. */
 export const NestUnlockPost = z.object({ plate_id: z.number().int().positive() });
+const PickedTool = z.object({ tool_id: z.number().int().positive(), tool_guid: z.string().min(1).max(200) });
+/** A choice for one hole or corner size on a part; null clears it (lib/machining/choices.ts). */
+export const NestDecidePost = z.object({
+  part_id: z.number().int().positive(),
+  key: z.string().regex(/^(hole|corner:(inside|outline)):\d+\.\d{3}$/),
+  choice: z.union([
+    z.object({ do: z.literal("drill"), tool: PickedTool }),
+    z.object({ do: z.literal("relief"), tool: PickedTool }),
+    z.object({ do: z.enum(["skip", "keep", "dogbone"]) }),
+    z.null(),
+  ]),
+});
 
 export interface NestJobState {
   id: number;
@@ -126,6 +139,17 @@ export interface NestSheetDoc extends NestSheetEdit {
   camRequested: boolean;
   arrange: NestJobState | null;
   camJob: NestJobState | null;
+  /**
+   * Holes and corners the sheet's tools can't cut as drawn that still need a
+   * choice, and the drills one may pick: CAM waits until each is answered.
+   * Missing from servers before this was added, and when nothing is open.
+   */
+  decisions?: NestDecisions;
+}
+
+export interface NestDecisions {
+  open: Problem[];
+  drills: SheetTool[];
 }
 
 export interface NestDoc {

@@ -14,7 +14,9 @@ const ArrangementFields = {
   inputs:z.object({ assignments:Assignments, stock:Stock, files:z.record(z.string(),z.string().regex(/^[a-f0-9]{64}$/)) }),
   placements:z.array(z.object({index:z.number().int().nonnegative(),transform:z.array(z.number()).length(16)})).min(1).max(1000),
   geometry:z.array(z.object({thickness:z.number().positive(),body_count:z.literal(1),supported_geometry:z.literal('single-sided-2.5d'),length:z.number().positive(),width:z.number().positive()})),
-  spacing:z.number().positive()
+  spacing:z.number().positive(),
+  // Each part's round holes and inside corners (inches), from a Runner that reports them.
+  features:z.record(z.string().regex(/^\d+$/),z.object({holes:z.array(z.number().nonnegative()).max(10000),corners:z.array(z.object({r:z.number().nonnegative(),where:z.enum(['inside','outline'])})).max(10000)})).optional()
 };
 /**
  * Where the website's true-shape nest puts one part instance (inches, degrees).
