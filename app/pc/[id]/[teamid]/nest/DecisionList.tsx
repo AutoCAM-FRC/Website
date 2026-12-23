@@ -169,12 +169,9 @@ export function DecisionList({
       </ul>
       {error ? <p className={styles.camError}>{error}</p> : null}
       <div className={styles.decisionsFoot}>
-        <span className={styles.decisionsCount} aria-live="polite">
-          {answered.length} of {decisions.open.length} answered
-        </span>
         <button
           type="button"
-          className={`${styles.button} ${styles.primary}`}
+          className={`${styles.button} ${styles.decisionsSave}`}
           disabled={!ready || saving}
           onClick={() => void save()}
         >

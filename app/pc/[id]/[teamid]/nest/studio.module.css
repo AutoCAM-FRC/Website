@@ -1186,6 +1186,31 @@
   background: var(--accent);
 }
 
+/* With an ETA, the step fills solid as the time passes, over its stripes. */
+.camSegTrack {
+  position: relative;
+  overflow: hidden;
+}
+
+.camSegTrack::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--fill, 0%);
+  border-radius: inherit;
+  background: var(--tone, var(--accent));
+  transition: width 1s linear;
+}
+
+.camCardEta {
+  margin: 0;
+  color: var(--text-strong);
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
 .segNow .camSegTrack {
   background: repeating-linear-gradient(-45deg, var(--tone) 0 6px, color-mix(in srgb, var(--tone) 45%, transparent) 6px 12px);
   background-size: 17px 100%;
@@ -1603,17 +1628,23 @@
 }
 
 .decisionsFoot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
   padding-top: 4px;
 }
 
-.decisionsCount {
-  color: var(--muted);
-  font-size: var(--fs-meta);
-  font-variant-numeric: tabular-nums;
+/* In the list's orange, across its whole width. */
+.decisionsSave {
+  justify-content: center;
+  width: 100%;
+  height: 36px;
+  border-color: var(--warn-tone);
+  background: var(--warn-tone);
+  color: #fff;
+  font-weight: 600;
+}
+
+.decisionsSave:hover:not(:disabled) {
+  border-color: var(--warn-tone);
+  background: color-mix(in srgb, var(--warn-tone) 88%, white);
 }
 
 .decisionWhat {

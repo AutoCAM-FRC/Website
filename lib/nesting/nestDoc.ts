@@ -112,6 +112,11 @@ export interface NestJobState {
   id: number;
   status: "queued" | "running" | "done" | "failed";
   message: string | null;
+  /**
+   * CAM still going: how long it usually takes for this many parts, and how
+   * long it has been going, in seconds (both from the server's clock).
+   */
+  eta?: { expected: number; elapsed: number };
 }
 
 /** A finished layout and the signature of what it was nested from. */

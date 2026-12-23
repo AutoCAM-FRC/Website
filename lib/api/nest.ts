@@ -32,6 +32,8 @@ import { createPlateJob } from "./plates/jobs";
 import { tutorialResultReady } from "@/lib/tutorial/cachedDemo";
 import { sheetMachining, sheetTools } from "./machining";
 import { camChoices, choiceTools, type Choice, type PartChoices } from "@/lib/machining/choices";
+import { estimateSeconds, fitPace, type CamPace } from "@/lib/nesting/eta";
+import { LEASE_MS } from "./jobClaims";
 
 /**
  * The shared nest page (app/pc/[id]/[teamid]/nest): every viewer sees the same
@@ -113,6 +115,47 @@ function jobState(job: typeof Jobs.$inferSelect | undefined): NestJobState | nul
     status: job.response === null || !tutorialResultReady(job.payload) ? (job.claimed_by || job.response !== null ? "running" : "queued") : typeof error === "string" ? "failed" : "done",
     message: typeof error === "string" ? error : null,
   };
+}
+
+// The Runner renews a job's lease every 20 s while it works, so the last
+// expiry, less one lease, is about when it finished.
+const camSeconds = sql<number>`((${Jobs.payload}->'_claim'->>'expires_at')::bigint / 1000.0 - ${LEASE_MS / 1000} - extract(epoch from ${Jobs.created_at}::timestamptz))::float8`;
+const camParts = sql<number>`coalesce(jsonb_array_length(${Jobs.payload}->'arrangement'->'placements'), 0)::int`;
+
+/** How fast CAM has been for this team lately (everyone's, until it has a few jobs of its own). */
+async function camPace(tx: Transaction, teamId: number): Promise<CamPace> {
+  const recent = (team: boolean) =>
+    tx
+      .select({ parts: camParts, seconds: camSeconds })
+      .from(Jobs)
+      .where(
+        and(
+          eq(Jobs.kind, "plate:cam"),
+          isNotNull(Jobs.response),
+          sql`not (${Jobs.response} ? 'error')`,
+          sql`${Jobs.payload} ? '_claim'`,
+          team ? eq(Jobs.team_id, teamId) : undefined,
+        ),
+      )
+      .orderBy(desc(Jobs.id))
+      .limit(20);
+  const own = await recent(true);
+  return fitPace(own.length >= 3 ? own : await recent(false));
+}
+
+/** Give each running CAM job how long it should take and how long it has been going. */
+async function addEtas(tx: Transaction, teamId: number, sheets: NestSheetDoc[]) {
+  const going = sheets.map((s) => s.camJob).filter((j): j is NestJobState => !!j && (j.status === "queued" || j.status === "running"));
+  if (!going.length) return;
+  const pace = await camPace(tx, teamId);
+  const rows = await tx
+    .select({ id: Jobs.id, parts: camParts, elapsed: sql<number>`extract(epoch from (localtimestamp - ${Jobs.created_at}))::float8` })
+    .from(Jobs)
+    .where(inArray(Jobs.id, going.map((j) => j.id)));
+  for (const row of rows) {
+    const job = going.find((j) => j.id === row.id)!;
+    job.eta = { expected: estimateSeconds(pace, row.parts), elapsed: Math.max(0, Math.round(row.elapsed)) };
+  }
 }
 
 /** Each plate's latest arrange and CAM job. */
@@ -216,6 +259,7 @@ export async function loadDoc(tx: Transaction, category: Category): Promise<Nest
     const machining = await sheetMachining(tx, category.team_id, nest.cam, (arrange.response as { arrangement?: unknown } | null)?.arrangement);
     if (machining?.open.length) sheet.decisions = { open: machining.open, drills: machining.tools.drillOptions };
   }
+  await addEtas(tx, category.team_id, sheets);
   const decisionsKey = sheets.map((s) => s.decisions?.open.map((p) => `${p.part_id}${p.key}`).join("+") ?? "").join(",");
   const jobsKey = sheets.map((s) => `${s.arrange?.id}${s.arrange?.status}${s.camJob?.id}${s.camJob?.status}`).join(",") + (decisionsKey.replace(/,/g, "") ? `:${decisionsKey}` : "");
   const parts = await tx.select({ id: Parts.id, quantity: Parts.quantity }).from(Parts).where(eq(Parts.category_id, category.id));
