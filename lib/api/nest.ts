@@ -2,7 +2,7 @@ import { DeleteObjectCommand } from "@aws-sdk/client-s3";
 import { and, desc, eq, inArray, isNotNull, isNull, ne, sql } from "drizzle-orm";
 import type { NextRequest } from "next/server";
 import type { Transaction } from "@/lib/db";
-import { DeletedPlates, Jobs, Machines, PartCategories, PartCategoryAssignments, Parts, PlateJobs, Plates, ToolMachines, ToolMaterials } from "@/lib/db/schema/cam";
+import { DeletedPlates, Jobs, Machines, PartCategories, PartCategoryAssignments, Parts, PlateJobs, Plates, ToolMachines, ToolMaterials, Tools } from "@/lib/db/schema/cam";
 import { Materials } from "@/lib/db/schema/core";
 import { defaultSheetFor, tooBigFor } from "@/lib/nesting/sheetSize";
 import {
@@ -12,6 +12,7 @@ import {
   NestEdit,
   NestLayoutPost,
   NestUnlockPost,
+  NestDecidePost,
   type NestCounts,
   type NestDoc,
   type NestJobState,
@@ -29,6 +30,8 @@ import { ToolSelection, validateToolSelection } from "./jobValidation";
 import { reserveAssignments } from "./pc/assignments";
 import { createPlateJob } from "./plates/jobs";
 import { tutorialResultReady } from "@/lib/tutorial/cachedDemo";
+import { sheetMachining, sheetTools } from "./machining";
+import { camChoices, choiceTools, type Choice, type PartChoices } from "@/lib/machining/choices";
 
 /**
  * The shared nest page (app/pc/[id]/[teamid]/nest): every viewer sees the same
@@ -147,7 +150,14 @@ export async function advanceNestCam(tx: Transaction, plateId: number) {
   if (!arrange || arrange.response === null || typeof (arrange.response as { error?: unknown }).error === "string") return null;
   if (cam && cam.id > arrange.id) return null;
   const { machine_id, tool_ids, tool_items } = nest.cam;
-  return createPlateJob(tx, {}, plate, { type: "cam", arrange_job_id: arrange.id, machine_id, tool_ids, tool_items });
+  // Holes and corners the tools can't cut as drawn wait for a choice; answered ones go to CAM.
+  const machining = await sheetMachining(tx, plate.category.team_id, nest.cam, (arrange.response as { arrangement?: unknown }).arrangement);
+  if (machining?.open.length) return null;
+  const extra = machining ? choiceTools(machining.problems, machining.choices, machining.tools) : [];
+  const items = [...tool_items];
+  for (const t of extra) if (!items.some((i) => i.tool_id === t.tool_id && i.tool_guid === t.tool_guid)) items.push({ tool_id: t.tool_id, tool_guid: t.tool_guid });
+  const choices = machining ? camChoices(machining.problems, machining.choices, machining.tools) : undefined;
+  return createPlateJob(tx, {}, plate, { type: "cam", arrange_job_id: arrange.id, machine_id, tool_ids, tool_items: items }, choices);
 }
 
 /**
@@ -198,7 +208,16 @@ export async function loadDoc(tx: Transaction, category: Category): Promise<Nest
       camJob: nest.locked && latest?.cam && (!latest.arrange || latest.cam.id > latest.arrange.id) ? jobState(latest.cam) : null,
     };
   });
-  const jobsKey = sheets.map((s) => `${s.arrange?.id}${s.arrange?.status}${s.camJob?.id}${s.camJob?.status}`).join(",");
+  // A sent sheet whose layout passed but whose CAM waits: the holes and corners it waits on.
+  for (const [i, sheet] of sheets.entries()) {
+    const nest = plateNest(plates[i]);
+    const arrange = jobs.get(plates[i].id)?.arrange;
+    if (!nest.locked || !nest.cam || sheet.camJob || sheet.arrange?.status !== "done" || !arrange) continue;
+    const machining = await sheetMachining(tx, category.team_id, nest.cam, (arrange.response as { arrangement?: unknown } | null)?.arrangement);
+    if (machining?.open.length) sheet.decisions = { open: machining.open, drills: machining.tools.drillOptions };
+  }
+  const decisionsKey = sheets.map((s) => s.decisions?.open.map((p) => `${p.part_id}${p.key}`).join("+") ?? "").join(",");
+  const jobsKey = sheets.map((s) => `${s.arrange?.id}${s.arrange?.status}${s.camJob?.id}${s.camJob?.status}`).join(",") + (decisionsKey.replace(/,/g, "") ? `:${decisionsKey}` : "");
   const parts = await tx.select({ id: Parts.id, quantity: Parts.quantity }).from(Parts).where(eq(Parts.category_id, category.id));
   const available = Object.fromEntries(parts.map((p) => [String(p.id), p.quantity]));
   const partsKey = parts.map((p) => `${p.id}=${p.quantity}`).join(",");
@@ -383,6 +402,41 @@ export const PostCam = routeFactory(async (req, authType, tx, id) => {
   const saved = await tx.query.PartCategories.findFirst({ where: eq(PartCategories.id, category.id) });
   return routeResponse(201, await loadDoc(tx, saved!));
 }, { user: { emailVerified: true }, apiKey: { scopes: [scopes.jobs.create] } });
+
+/**
+ * POST /api/pc/{id}/nest/decide: what to do with one hole or corner size on a
+ * part, saved on the part for every sheet it goes on. A drill is looked up in
+ * its library, so its name and size are the library's. Sheets waiting on
+ * nothing else then go to CAM.
+ */
+export const PostDecide = routeFactory(async (req, authType, tx, id) => {
+  const category = await lockCategory(tx, authType, id);
+  const body = await parseSchema(await req.json(), NestDecidePost);
+  const [part] = await tx.select().from(Parts).where(and(eq(Parts.id, body.part_id), eq(Parts.category_id, category.id))).for("update");
+  if (!part) return routeResponse(404, { message: "That part isn't in this material." });
+  const hole = body.key.startsWith("hole:");
+  const choice = body.choice;
+  if (choice && (hole ? !["drill", "skip"].includes(choice.do) : !["keep", "relief", "dogbone"].includes(choice.do)))
+    return routeResponse(422, { message: hole ? "A hole is drilled or skipped." : "A corner is kept, relief-drilled or dogboned." });
+  let saved: Choice | null = null;
+  if (choice && "tool" in choice) {
+    const [library] = await tx.select({ id: Tools.id }).from(Tools).where(and(eq(Tools.id, choice.tool.tool_id), eq(Tools.team_id, category.team_id)));
+    const drill = library ? (await sheetTools(category.team_id, { machine_id: 0, tool_ids: [library.id], tool_items: [] })).drillOptions.find((t) => t.tool_guid === choice.tool.tool_guid) : undefined;
+    if (!drill) return routeResponse(422, { message: "Pick a drill from this sheet's tool libraries." });
+    saved = { do: choice.do, tool: drill } as Choice;
+  } else if (choice) saved = { do: choice.do } as Choice;
+  const machining = { ...((part.machining as PartChoices | null) ?? {}) };
+  if (saved) machining[body.key] = saved;
+  else delete machining[body.key];
+  await tx.update(Parts).set({ machining: Object.keys(machining).length ? machining : null }).where(eq(Parts.id, part.id));
+  for (const plate of await nestPlates(tx, category.id)) {
+    const nest = plateNest(plate);
+    if (nest.locked && nest.cam) await advanceNestCam(tx, plate.id);
+  }
+  await saveCategory(tx, category, categoryNest(category.nest), true);
+  const reloaded = await tx.query.PartCategories.findFirst({ where: eq(PartCategories.id, category.id) });
+  return routeResponse(200, await loadDoc(tx, reloaded!));
+}, { user: { emailVerified: true }, apiKey: { scopes: [scopes.plates.write] } });
 
 /** POST /api/pc/{id}/nest/unlock: a sent sheet nests again; its parts go back to unplaced. Its jobs stay as history. */
 export const PostUnlock = routeFactory(async (req, authType, tx, id) => {

@@ -126,7 +126,7 @@ type JobPlate = Parameters<typeof plateStock>[0] & { id: number; category_id: nu
  * Queue an arrange or CAM job for a plate the caller may use (checked already),
  * with the same rules as POST /api/plates/{id}/jobs. Returns that route's response.
  */
-export async function createPlateJob(tx: Transaction, authType: { userId?: string }, plate: JobPlate, body: PlateJobRequest) {
+export async function createPlateJob(tx: Transaction, authType: { userId?: string }, plate: JobPlate, body: PlateJobRequest, machining?: Record<string, unknown>) {
   const plate_id = plate.id;
   const { type, ...selection } = body;
   const layout = body.type === "arrange" ? body.layout : undefined;
@@ -173,7 +173,8 @@ export async function createPlateJob(tx: Transaction, authType: { userId?: strin
     if (!approved.success || JSON.stringify(approved.data.inputs.stock)!==JSON.stringify(stock) || JSON.stringify(approved.data.inputs.assignments)!==JSON.stringify(assignments)) return routeResponse(409,{message:"Arrange this plate again: the preview is missing or the inputs changed"});
     arrangement=approved.data;
   }
-  const payload={...selection,assignments,plate_id,stock,...(materialId?{material_id:materialId}:{}),...(arrangement?{arrangement}:{})};
+  // `machining`: what to do with holes and corners the tools can't cut as drawn, per part; older Runners ignore it.
+  const payload={...selection,assignments,plate_id,stock,...(materialId?{material_id:materialId}:{}),...(arrangement?{arrangement}:{}),...(machining&&Object.keys(machining).length?{machining}:{})};
   const practice=await tx.query.PracticeWorkspaces.findFirst({where:eq(PracticeWorkspaces.team_id,(plate.category as PlateCategoryRef).team_id)});
   if(practice?.mode==='onboarding') {
     if(layout) return routeResponse(422,{message:'The tutorial uses its own arrangement. Arrange without a layout.'});

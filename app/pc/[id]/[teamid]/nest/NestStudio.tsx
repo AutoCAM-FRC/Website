@@ -1715,6 +1715,8 @@ export function NestStudio({
                     exitSheet();
                   }}
                   onUnlock={() => nest.act("unlock", { plate_id: doc!.plate_id })}
+                  onDecide={(part_id, key, choice) => nest.act("decide", { part_id, key, choice })}
+                  partName={(id) => byId.get(id)?.name ?? `Part ${id}`}
                   onDelete={async () => {
                     await nest.act("finish", { plate_id: doc!.plate_id });
                     exitSheet();

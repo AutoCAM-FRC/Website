@@ -1,0 +1,140 @@
+"use client";
+
+import { useState } from "react";
+import { TriangleAlert } from "lucide-react";
+import type { NestDecisions } from "@/lib/nesting/nestDoc";
+import type { Problem, SheetTool } from "@/lib/machining/choices";
+import styles from "./studio.module.css";
+
+/** What a pick in the list sends to the server (POST …/nest/decide). */
+export type DecisionPick =
+  | { do: "drill" | "relief"; tool: { tool_id: number; tool_guid: string } }
+  | { do: "skip" | "keep" | "dogbone" };
+
+const inches = (n: number) => `${n.toFixed(3).replace(/0+$/, "").replace(/\.$/, "")} in`;
+const toolValue = (t: SheetTool) => `${t.tool_id}|${t.tool_guid}`;
+/** Library names often carry the size already ("Drill #F (0.257")"); then don't say it twice. */
+const namesSize = (t: SheetTool) => [t.diameter.toFixed(3), t.diameter.toFixed(3).replace(/^0/, ""), String(t.diameter)].some((s) => t.name.includes(s));
+const drillLabel = (t: SheetTool, hole?: number) => {
+  const parts = [namesSize(t) ? null : inches(t.diameter), hole === undefined ? null : fit(t.diameter, hole)].filter(Boolean);
+  return parts.length ? `${t.name} (${parts.join(", ")})` : t.name;
+};
+
+/** A drill's size against the hole's, as a reader wants it: "0.009 in under". */
+function fit(drill: number, hole: number) {
+  const diff = drill - hole;
+  if (Math.abs(diff) < 0.0005) return "exact";
+  return `${inches(Math.abs(diff))} ${diff < 0 ? "under" : "over"}`;
+}
+
+function describe(p: Problem) {
+  if (p.kind === "hole")
+    return {
+      title: `${p.count} ${p.count === 1 ? "hole" : "holes"} of ${inches(p.size)}`,
+      why: "No drill matches it, and it’s too small for the end mill to spiral into.",
+    };
+  const where = p.where === "outline" ? "on the outline" : "inside the part";
+  const what = p.size === 0 ? "sharp" : `${inches(p.size)} radius`;
+  return {
+    title: `${p.count} ${p.count === 1 ? "corner" : "corners"} ${where}, ${what}`,
+    why: `The ${inches(p.cutter)} end mill leaves a ${inches(p.cutter / 2)} radius there.`,
+  };
+}
+
+/**
+ * Inside a sent sheet whose layout passed: the holes and corners its tools
+ * can't cut as drawn. Picking an option saves it on the part, for every sheet
+ * it goes on; CAM starts once each one is answered.
+ */
+export function DecisionList({
+  decisions,
+  partName,
+  onDecide,
+}: {
+  decisions: NestDecisions;
+  partName: (id: number) => string;
+  onDecide: (part_id: number, key: string, choice: DecisionPick) => Promise<void>;
+}) {
+  const [saving, setSaving] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const drills = decisions.drills;
+
+  const pick = async (p: Problem, value: string) => {
+    if (!value) return;
+    const [kind, rest] = value.split(":", 2) as [string, string | undefined];
+    let choice: DecisionPick;
+    if (kind === "drill" || kind === "relief") {
+      const [tool_id, tool_guid] = (rest ?? "").split("|");
+      choice = { do: kind, tool: { tool_id: Number(tool_id), tool_guid } };
+    } else choice = { do: kind as "skip" | "keep" | "dogbone" };
+    const id = `${p.part_id}:${p.key}`;
+    setSaving(id);
+    setError(null);
+    try {
+      await onDecide(p.part_id, p.key, choice);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Couldn’t save that choice.");
+    } finally {
+      setSaving(null);
+    }
+  };
+
+  return (
+    <section className={styles.decisions} aria-label="Needs a decision before CAM">
+      <p className={styles.decisionsHead}>
+        <TriangleAlert size={14} aria-hidden />
+        <span>
+          CAM starts once each of these is answered. Answers are saved on the part, for every sheet it goes on.
+        </span>
+      </p>
+      <ul className={styles.decisionRows}>
+        {decisions.open.map((p) => {
+          const id = `${p.part_id}:${p.key}`;
+          const { title, why } = describe(p);
+          const byFit = p.kind === "hole" ? [...drills].sort((a, b) => Math.abs(a.diameter - p.size) - Math.abs(b.diameter - p.size)) : drills;
+          return (
+            <li key={id} className={styles.decisionRow}>
+              <span className={styles.decisionPart}>{partName(p.part_id)}</span>
+              <span className={styles.decisionWhat}>{title}</span>
+              <span className={styles.decisionWhy}>{why}</span>
+              <select
+                className={styles.decisionSelect}
+                aria-label={`${partName(p.part_id)}: ${title}`}
+                disabled={saving !== null}
+                value=""
+                onChange={(e) => void pick(p, e.target.value)}
+              >
+                <option value="">{saving === id ? "Saving…" : "Choose…"}</option>
+                {p.kind === "hole" ? (
+                  <>
+                    <optgroup label="Drill it with">
+                      {byFit.map((t) => (
+                        <option key={toolValue(t)} value={`drill:${toolValue(t)}`}>
+                          {drillLabel(t, p.size)}
+                        </option>
+                      ))}
+                    </optgroup>
+                    <option value="skip">Leave it uncut: drill it by hand</option>
+                  </>
+                ) : (
+                  <>
+                    <option value="keep">Keep the end mill’s {inches(p.cutter / 2)} radius</option>
+                    <option value="dogbone">Dogbone the corners</option>
+                    <optgroup label="Drill a relief hole first with">
+                      {byFit.map((t) => (
+                        <option key={toolValue(t)} value={`relief:${toolValue(t)}`}>
+                          {drillLabel(t)}
+                        </option>
+                      ))}
+                    </optgroup>
+                  </>
+                )}
+              </select>
+            </li>
+          );
+        })}
+      </ul>
+      {error ? <p className={styles.camError}>{error}</p> : null}
+    </section>
+  );
+}

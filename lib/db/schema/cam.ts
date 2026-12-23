@@ -22,7 +22,9 @@ export const Parts = pgTable("parts", {
   ticket: text().notNull(),
   quantity: integer().notNull(),
   original_quantity: integer().notNull(),
-  category_id: integer().notNull().references(() => PartCategories.id, { onDelete: "cascade" })
+  category_id: integer().notNull().references(() => PartCategories.id, { onDelete: "cascade" }),
+  // What to do with holes and corners the tools can't cut as drawn (lib/machining/choices.ts).
+  machining: jsonb(),
 });
 
 export const Plates = pgTable("plates", {
