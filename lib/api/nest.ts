@@ -15,7 +15,9 @@ import {
   type NestCounts,
   type NestDoc,
   type NestJobState,
+  type NestLayout,
   type NestLocked,
+  withLayout,
   type NestSheetDoc,
 } from "@/lib/nesting/nestDoc";
 import { scopeNames as scopes } from "@/lib/scopes";
@@ -53,7 +55,9 @@ interface PlateNest {
   edge: number | null;
   spacing: number | null;
   pins: NestCounts;
-  layout?: { signature: string; settled: unknown } | null;
+  layout?: NestLayout | null;
+  /** Earlier layouts, newest first (see NestSheetDoc.layouts). */
+  layouts?: NestLayout[] | null;
   locked?: NestLocked | null;
   cam?: { machine_id: number; tool_ids: number[]; tool_items: { tool_id: number; tool_guid: string }[]; requested_at: string } | null;
 }
@@ -186,6 +190,7 @@ async function loadDoc(tx: Transaction, category: Category): Promise<NestDoc> {
       spacing: nest.spacing ?? null,
       pins: nest.pins ?? {},
       layout: nest.layout ?? null,
+      layouts: nest.layouts ?? [],
       locked: nest.locked ?? null,
       camRequested: !!nest.cam,
       arrange: nest.locked ? jobState(latest?.arrange) : null,
@@ -308,7 +313,7 @@ export const PostLayouts = routeFactory(async (req, authType, tx, id) => {
     const nest = plateNest(plate);
     if (nest.locked || nest.layout?.signature === entry.signature) continue;
     if (JSON.stringify(entry.settled ?? null).length > MAX_LAYOUT_BYTES) return routeResponse(413, { message: "Layout too large" });
-    const next = { ...nest, layout: { signature: entry.signature, settled: entry.settled } };
+    const next = withLayout(nest, { signature: entry.signature, settled: entry.settled });
     await tx.update(Plates).set({ nest: next }).where(eq(Plates.id, plate.id));
     plate.nest = next;
     changed = true;
@@ -387,7 +392,9 @@ export const PostUnlock = routeFactory(async (req, authType, tx, id) => {
   if (!plate) return routeResponse(404);
   if (await activeJob(tx, plate.id)) return routeResponse(409, { message: "Wait for this sheet's job to finish." });
   await reserveAssignments(tx, plate.id, category.id, [], true);
-  await tx.update(Plates).set({ nest: { ...plateNest(plate), locked: null, cam: null, layout: null } }).where(eq(Plates.id, plate.id));
+  // The sheet keeps its layouts: if nothing changed while it was locked, the
+  // nest finds the same job for it, and every sheet keeps its layout.
+  await tx.update(Plates).set({ nest: { ...plateNest(plate), locked: null, cam: null } }).where(eq(Plates.id, plate.id));
   await saveCategory(tx, category, categoryNest(category.nest), true);
   const saved = await tx.query.PartCategories.findFirst({ where: eq(PartCategories.id, category.id) });
   return routeResponse(200, await loadDoc(tx, saved!));

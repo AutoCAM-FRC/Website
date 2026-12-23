@@ -94,6 +94,12 @@ export interface NestJobState {
   message: string | null;
 }
 
+/** A finished layout and the signature of what it was nested from. */
+export interface NestLayout {
+  signature: string;
+  settled: unknown;
+}
+
 /** A sheet's layout fixed when it was sent to CAM. */
 export interface NestLocked {
   at: string;
@@ -108,7 +114,13 @@ export interface NestSheetDoc extends NestSheetEdit {
   /** "api": a plate someone added by API, kept at its own size. */
   origin: "nest" | "api";
   /** The shared finished layout and the signature of what it was nested from. */
-  layout: { signature: string; settled: unknown } | null;
+  layout: NestLayout | null;
+  /**
+   * The sheet's earlier layouts, newest first. When a change is undone (a sheet
+   * unlocked again, say) the nest finds its old layout here instead of
+   * nesting it afresh. Missing from servers before this was added.
+   */
+  layouts?: NestLayout[];
   locked: NestLocked | null;
   /** CAM asked for; it's queued once the Runner approves the layout. */
   camRequested: boolean;
@@ -131,4 +143,20 @@ export interface NestDoc {
    * takes (lib/nesting/sheetSize.ts). Missing from servers before machine sizes.
    */
   default_sheet?: { length: number; width: number };
+}
+
+/** Earlier layouts kept per sheet, besides the current one. */
+const KEEP_LAYOUTS = 4;
+
+/**
+ * A sheet's nest with `entry` as its layout. A layout already saved for that
+ * signature wins over the new one, so every browser ends up showing the same;
+ * the one it replaces moves to the sheet's earlier layouts.
+ */
+export function withLayout<T extends { layout?: NestLayout | null; layouts?: NestLayout[] | null }>(nest: T, entry: NestLayout): T {
+  if (nest.layout?.signature === entry.signature) return nest;
+  const known = [nest.layout, ...(nest.layouts ?? [])].filter((l): l is NestLayout => !!l && typeof l.signature === "string");
+  const layout = known.find((l) => l.signature === entry.signature) ?? entry;
+  const layouts = known.filter((l) => l.signature !== entry.signature).slice(0, KEEP_LAYOUTS);
+  return { ...nest, layout, layouts };
 }

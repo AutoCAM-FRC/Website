@@ -517,10 +517,13 @@ export function NestStudio({
   };
 
   // Layouts someone else finished win: every viewer shows (and cuts) the same one.
+  // Earlier layouts too, so undoing a change (unlocking a sheet) brings them back.
   const sharedLayouts = shown
     .map((s) => saved.get(s.key))
-    .filter((d) => d && !d.locked && d.layout)
-    .map((d) => d!.layout!.settled);
+    .filter((d) => d && !d.locked)
+    .flatMap((d) => [d!.layout, ...(d!.layouts ?? [])])
+    .filter((l) => !!l)
+    .map((l) => l!.settled);
   const sharedJson = live ? JSON.stringify(sharedLayouts) : "[]";
   useEffect(() => {
     const sheets = (JSON.parse(sharedJson) as unknown[]).map(asSettled).filter((s) => s !== null);
