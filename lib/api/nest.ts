@@ -36,7 +36,7 @@ import { tutorialResultReady } from "@/lib/tutorial/cachedDemo";
  * formats. Sheets are plates with `plates.nest` set; empty sheets aren't saved.
  */
 
-interface CategoryNest {
+export interface CategoryNest {
   /** Bumped by every edit; an edit based on an older version is refused. */
   version: number;
   /** Bumped by every saved change, edits and shared layouts alike. */
@@ -46,7 +46,7 @@ interface CategoryNest {
   group_order: string[];
 }
 
-interface PlateNest {
+export interface PlateNest {
   key: string;
   position: number;
   origin: "nest" | "api";
@@ -65,9 +65,9 @@ interface PlateNest {
 type Plate = typeof Plates.$inferSelect;
 type Category = typeof PartCategories.$inferSelect;
 
-const MAX_LAYOUT_BYTES = 400_000;
+export const MAX_LAYOUT_BYTES = 400_000;
 
-function categoryNest(raw: unknown): CategoryNest {
+export function categoryNest(raw: unknown): CategoryNest {
   const value = (raw ?? {}) as Partial<CategoryNest>;
   const defaults = NestDefaults.safeParse(value.defaults);
   return {
@@ -79,7 +79,7 @@ function categoryNest(raw: unknown): CategoryNest {
   };
 }
 
-const plateNest = (plate: Plate) => plate.nest as PlateNest;
+export const plateNest = (plate: Plate) => plate.nest as PlateNest;
 
 async function lockCategory(tx: Transaction, authType: Parameters<typeof checkUserTeam>[1], id: number | null) {
   if (!id) throw routeResponse(422);
@@ -90,13 +90,13 @@ async function lockCategory(tx: Transaction, authType: Parameters<typeof checkUs
   return category;
 }
 
-async function saveCategory(tx: Transaction, category: Category, state: CategoryNest, edited: boolean) {
+export async function saveCategory(tx: Transaction, category: Category, state: CategoryNest, edited: boolean) {
   const next = { ...state, version: state.version + (edited ? 1 : 0), rev: state.rev + 1 };
   await tx.update(PartCategories).set({ nest: next }).where(eq(PartCategories.id, category.id));
   return next;
 }
 
-const nestPlates = (tx: Transaction, categoryId: number, forUpdate = false) => {
+export const nestPlates = (tx: Transaction, categoryId: number, forUpdate = false) => {
   const query = tx.select().from(Plates).where(and(eq(Plates.category_id, categoryId), isNotNull(Plates.nest)));
   return forUpdate ? query.for("update") : query;
 };
@@ -170,7 +170,7 @@ export async function materialMachines(tx: Transaction, category: Pick<Category,
   return forMaterial.length ? forMaterial : plateMachines;
 }
 
-async function loadDoc(tx: Transaction, category: Category): Promise<NestDoc> {
+export async function loadDoc(tx: Transaction, category: Category): Promise<NestDoc> {
   const state = categoryNest(category.nest);
   const plates = (await nestPlates(tx, category.id)).sort((a, b) => plateNest(a).position - plateNest(b).position || a.id - b.id);
   const jobs = await latestJobs(tx, plates.map((p) => p.id));

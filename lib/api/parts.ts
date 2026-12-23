@@ -1,4 +1,5 @@
 import { reserveGuestUpload } from '@/lib/demo/limits';
+import { scheduleNest } from "./prenest";
 import { validatePartFile } from "./inputValidation";
 import { PartCategories, Parts } from "@/lib/db/schema/cam";
 import { createInsertSchema, createSelectSchema, createUpdateSchema } from "drizzle-zod";
@@ -180,6 +181,8 @@ export const POST = routeFactory(async (req, authType, tx, category_id) => {
     Body: await file.bytes(),
     ContentType: file.type
   }));
+  // New parts (the Jira connector's, say) are nested before anyone opens the page.
+  scheduleNest(category_id);
   return routeResponse(201, id);
 }, { user: { emailVerified: true }, apiKey: { scopes: [scopes.parts.write] } });
 
@@ -192,6 +195,7 @@ export const PATCH = routeFactory(async (req, authType, tx, id) => {
   await checkUserTeam(tx, authType, part?.category.team_id);
   const body = await parseSchema(await req.json(), UpdateSchema);
   await tx.update(Parts).set(body).where(eq(Parts.id, id)).returning({ id: Parts.id });
+  scheduleNest(part?.category_id);
 }, { user: { emailVerified: true }, apiKey: { scopes: [scopes.parts.write] } });
 
 export const DELETE = routeFactory(async (req, authType, tx, id) => {
@@ -208,4 +212,5 @@ export const DELETE = routeFactory(async (req, authType, tx, id) => {
     Bucket: process.env.AUTOCAM_BUCKET,
     Key: `teams/${team_id}/pc/${part.category_id}/parts/${id}`
   }));
+  scheduleNest(part.category_id);
 }, { user: { emailVerified: true }, apiKey: { scopes: [scopes.parts.write] } });
