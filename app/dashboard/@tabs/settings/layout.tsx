@@ -7,6 +7,7 @@ import type { LucideIcon } from "lucide-react";
 import trpcClient from "@/lib/trpc/client";
 import { TabEventsProvider, useTabEvents } from "./teamUpdate";
 import styles from "./layout.module.css";
+import side from "@/app/dashboard/sidebar/sidebarNav.module.css";
 
 /** The settings tab key: "personal", "newteam", "jointeam", or a team id. */
 function useCurrentTab(): string {
@@ -29,12 +30,12 @@ function NavItem({ href, label, icon: Icon, current }: NavItemProps) {
     <li>
       <Link
         href={href}
-        className={styles.navItem}
+        className={`${side.row} ${styles.navItem} ${current ? side.current : ""}`}
         aria-current={current ? "page" : undefined}
         title={label}
       >
-        <Icon aria-hidden="true" className={styles.icon} />
-        <span className={styles.navLabel}>{label}</span>
+        <Icon aria-hidden="true" className={`${side.icon} ${styles.icon}`} />
+        <span className={side.label}>{label}</span>
       </Link>
     </li>
   );
@@ -61,8 +62,8 @@ function SettingsNav() {
   }, [updateCount, setTeams]);
 
   return (
-    <nav className={styles.nav} aria-label="Settings sections">
-      <ul className={styles.navList}>
+    <nav className={`${side.nav} ${styles.nav}`} aria-label="Settings sections">
+      <ul className={`${side.list} ${styles.navList}`}>
         <NavItem href="/dashboard/settings/personal" label="Personal" icon={CircleUser} current={tab === "personal"} />
         {teams.map((team) => (
           <NavItem
@@ -74,7 +75,7 @@ function SettingsNav() {
           />
         ))}
       </ul>
-      <ul className={`${styles.navList} ${styles.navSecondary}`}>
+      <ul className={`${side.list} ${styles.navList}`}>
         <NavItem href="/dashboard/settings/newteam" label="New team" icon={Plus} current={tab === "newteam"} />
         <NavItem href="/dashboard/settings/jointeam" label="Join team" icon={LogIn} current={tab === "jointeam"} />
       </ul>
@@ -84,16 +85,19 @@ function SettingsNav() {
 
 export default function SettingsLayout({ settingstabs }: { settingstabs: React.ReactNode }) {
   return (
-    <div className={styles.page}>
-      <div className={styles.header}>
-        <h1 className={styles.title}>Settings</h1>
-      </div>
-      <TabEventsProvider>
-        <div className={styles.body}>
+    <TabEventsProvider>
+      {/* The same left sidebar as Plates and Box tubes, holding the settings sections. */}
+      <div className={styles.page}>
+        <aside className={styles.side} aria-label="Settings">
           <SettingsNav />
-          <section className={styles.content}>{settingstabs}</section>
-        </div>
-      </TabEventsProvider>
-    </div>
+        </aside>
+        <section className={styles.content}>
+          <div className={styles.header}>
+            <h1 className={styles.title}>Settings</h1>
+          </div>
+          {settingstabs}
+        </section>
+      </div>
+    </TabEventsProvider>
   );
 }

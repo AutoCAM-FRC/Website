@@ -1,7 +1,42 @@
-/* Settings shell: shared page header, then a section nav beside the content. */
+/*
+ * Settings shell: the settings sections in a left sidebar styled like the
+ * Plates / Box tubes one (rows from sidebarNav.module.css), the page beside it.
+ */
 .page {
+  display: flex;
   width: 100%;
-  margin: 0 auto;
+  min-height: calc(100vh - var(--shell-header-h, 56px));
+}
+
+/* Matches the shell's .sideNav: full height under the top bar, flush left. */
+.side {
+  position: sticky;
+  top: var(--shell-header-h, 56px);
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  width: 256px;
+  height: calc(100vh - var(--shell-header-h, 56px));
+  padding: var(--space-3);
+  box-sizing: border-box;
+  background: var(--surface-1);
+  border-right: 1px solid var(--border);
+}
+
+/* The sidebar rows draw a rule above the list for the rail; not needed here. */
+.nav {
+  border-top: 0;
+  padding-top: 0;
+}
+
+/* Lucide icons are drawn in the text colour, so they follow the row like the sidebar's SVGs. */
+.icon {
+  color: currentColor;
+}
+
+.content {
+  flex: 1;
+  min-width: 0;
   padding: var(--space-5) var(--space-6) var(--space-7);
   box-sizing: border-box;
 }
@@ -23,109 +58,28 @@
   color: var(--text-strong);
 }
 
-.body {
-  display: grid;
-  grid-template-columns: 200px minmax(0, 1fr);
-  gap: var(--space-6);
-  align-items: start;
-}
-
-.nav {
-  position: sticky;
-  top: var(--space-5);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-
-.navList {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.navSecondary {
-  padding-top: var(--space-2);
-  border-top: 1px solid var(--border);
-}
-
-.navItem {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  height: 32px;
-  padding: 0 var(--space-3);
-  border-radius: var(--radius-control);
-  color: var(--text);
-  font-size: var(--fs-body);
-  text-decoration: none;
-  transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
-}
-
-.navItem:hover {
-  background: rgba(255, 255, 255, 0.06);
-  color: var(--text-strong);
-}
-
-.navItem:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-
-.navItem[aria-current="page"] {
-  background: var(--surface-3);
-  color: var(--text-strong);
-  font-weight: 500;
-}
-
-.navItem[aria-current="page"] .icon {
-  color: var(--accent);
-}
-
-.icon {
-  flex: none;
-  width: 16px;
-  height: 16px;
-  color: var(--muted);
-}
-
-.navLabel {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.content {
-  min-width: 0;
-}
-
 @media (max-width: 860px) {
   .page {
-    padding: var(--space-4) var(--space-4) var(--space-6);
+    flex-direction: column;
+    min-height: 0;
   }
 
-  .title {
-    font-size: 20px;
-  }
-
-  .body {
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-5);
-  }
-
-  /* The section nav becomes one scrollable row of tabs. */
-  .nav {
+  /* On a phone the sections become one scrollable row of tabs above the page. */
+  .side {
     position: static;
-    flex-direction: row;
-    gap: var(--space-2);
-    overflow-x: auto;
-    margin: 0 calc(var(--space-4) * -1);
-    padding: 0 var(--space-4) var(--space-2);
+    width: auto;
+    height: auto;
+    padding: var(--space-2) var(--space-4);
+    border-right: 0;
     border-bottom: 1px solid var(--border);
+  }
+
+  .nav {
+    flex-direction: row;
+    justify-content: flex-start;
+    overflow-x: auto;
+    margin: 0;
+    padding: 0;
     scrollbar-width: none;
   }
 
@@ -137,15 +91,19 @@
     flex-direction: row;
   }
 
-  .navSecondary {
-    padding-top: 0;
-    padding-left: var(--space-2);
-    border-top: 0;
-    border-left: 1px solid var(--border);
-  }
-
   .navItem {
     max-width: 180px;
-    white-space: nowrap;
+  }
+
+  .navItem::before {
+    display: none;
+  }
+
+  .content {
+    padding: var(--space-4) var(--space-4) var(--space-6);
+  }
+
+  .title {
+    font-size: 20px;
   }
 }
