@@ -1,5 +1,6 @@
 import { reserveGuestUpload } from '@/lib/demo/limits';
 import { scheduleNest } from "./prenest";
+import { dropEmptySentSheets } from "./nest";
 import { validatePartFile } from "./inputValidation";
 import { PartCategories, Parts } from "@/lib/db/schema/cam";
 import { createInsertSchema, createSelectSchema, createUpdateSchema } from "drizzle-zod";
@@ -207,6 +208,8 @@ export const DELETE = routeFactory(async (req, authType, tx, id) => {
   if (!part) return routeResponse(404);
   await checkUserTeam(tx, authType, part.category.team_id);
   await tx.delete(Parts).where(eq(Parts.id, id));
+  // A sent sheet left with no parts has nothing to cut: it goes too.
+  await dropEmptySentSheets(tx, part.category_id);
   const { team_id } = (await tx.query.PartCategories.findFirst({ where: eq(PartCategories.id, part.category_id) }))!;
   await client.send(new DeleteObjectCommand({
     Bucket: process.env.AUTOCAM_BUCKET,

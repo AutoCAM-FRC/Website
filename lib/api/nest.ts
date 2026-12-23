@@ -232,12 +232,34 @@ async function activeJob(tx: Transaction, plateId: number) {
   return !!row;
 }
 
+/**
+ * Remove sent sheets that have no parts left. Deleting a part (by hand, or the
+ * Jira connector when its ticket leaves the queue) takes it off its sheet; a
+ * sent sheet holds parts from the moment it is sent, so one with none left was
+ * emptied that way and has nothing to cut. A sheet with a job still running is
+ * left until the job ends. The jobs stay as history, as for a sheet deleted as cut.
+ */
+export async function dropEmptySentSheets(tx: Transaction, categoryId: number) {
+  const dropped: number[] = [];
+  for (const plate of await nestPlates(tx, categoryId, true)) {
+    if (!plateNest(plate).locked) continue;
+    const [onSheet] = await tx.select({ id: PartCategoryAssignments.part_id }).from(PartCategoryAssignments).where(eq(PartCategoryAssignments.plate_id, plate.id)).limit(1);
+    if (onSheet || (await activeJob(tx, plate.id))) continue;
+    await tx.delete(PlateJobs).where(eq(PlateJobs.plate_id, plate.id));
+    await tx.delete(Plates).where(eq(Plates.id, plate.id));
+    dropped.push(plate.id);
+  }
+  return dropped;
+}
+
 /** GET /api/pc/{id}/nest[?rev=…]: the shared nest; 204 when nothing changed since `rev`. */
 export const GET = routeFactory(async (req: NextRequest, authType, tx, id) => {
   if (!id) return routeResponse(422);
   const category = await tx.query.PartCategories.findFirst({ where: eq(PartCategories.id, id) });
   if (!category) return routeResponse(404);
   await checkUserTeam(tx, authType, category.team_id);
+  // Sheets emptied before parts deletes cleaned up after themselves go now.
+  await dropEmptySentSheets(tx, id);
   // A sent sheet whose layout the Runner approved gets its CAM job, even if no runner-side hook did it.
   for (const plate of await nestPlates(tx, id)) {
     const nest = plateNest(plate);

@@ -68,21 +68,24 @@ export function NestPrototype() {
 
   return (
     <div className={styles.page}>
-      {/* With no parts the studio still shows sheets saved earlier, and this when there are none. */}
-      <NestStudio
-        parts={parts}
-        categoryId={ws.category.id}
-        teamId={ws.teamId}
-        material={ws.category.material}
-        epics={epics}
-        header={header}
-        live={live}
-        empty={
+      {parts.length === 0 ? (
+        <>
+          {header()}
           <p className={`${styles.card} ${styles.empty}`}>
             No parts in this material yet.
           </p>
-        }
-      />
+        </>
+      ) : (
+        <NestStudio
+          parts={parts}
+          categoryId={ws.category.id}
+          teamId={ws.teamId}
+          material={ws.category.material}
+          epics={epics}
+          header={header}
+          live={live}
+        />
+      )}
     </div>
   );
 }

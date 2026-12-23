@@ -313,11 +313,8 @@ export function NestStudio({
   epics,
   header,
   live,
-  empty,
 }: {
   parts: NestPart[];
-  /** Shown instead of the studio when the material has no parts and no saved sheets. */
-  empty: ReactNode;
   /** Shared with everyone and saved; off for demos, which stay in this browser. */
   live: boolean;
   /** Each part's epic (its subsystem), by part id. */
@@ -1854,16 +1851,6 @@ export function NestStudio({
       })}
     </div>
   );
-
-  // No parts left can still mean saved sheets: one sent to CAM keeps its plate when its
-  // parts are deleted. Show those so they can be unlocked and deleted; with none, say so.
-  if (allParts.length === 0 && nest.saved.size === 0)
-    return (
-      <>
-        {header(null)}
-        {nest.loading ? null : nest.error ? <p className={styles.banner} role="status">{nest.error}</p> : empty}
-      </>
-    );
 
   return (
     <div
