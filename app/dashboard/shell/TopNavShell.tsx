@@ -79,11 +79,14 @@ export function TopNavFrame({
         <TopBar teamSwitcher={teamSwitcher} search={search} crumb={PAGE_LABELS[tab]} />
       </header>
       <div className={styles.body}>
-        <aside className={styles.sideNav} aria-label="Sidebar">
-          <Suspense fallback={null}>
-            <SidebarNav tab={tab} primary={SECTIONS} secondary={FOOTER} />
-          </Suspense>
-        </aside>
+        {/* Settings has its own section list; the plate and box tube tree would only crowd it. */}
+        {tab === "settings" ? null : (
+          <aside className={styles.sideNav} aria-label="Sidebar">
+            <Suspense fallback={null}>
+              <SidebarNav tab={tab} primary={SECTIONS} secondary={FOOTER} />
+            </Suspense>
+          </aside>
+        )}
         <main className={styles.main} data-tour="main">
           {children}
         </main>
