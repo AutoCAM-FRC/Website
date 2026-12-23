@@ -311,3 +311,43 @@
   color: var(--text-strong);
 }
 
+
+/* The holes or corners a decision question is about (DecisionList hover/focus):
+   an orange ring, the same orange as the question list, with a soft pulse. */
+.mark {
+  --mark-tone: color-mix(in srgb, var(--danger) 55%, var(--accent));
+  pointer-events: none;
+}
+
+.markRing {
+  fill: color-mix(in srgb, var(--mark-tone) 25%, transparent);
+  stroke: var(--mark-tone);
+  stroke-width: 2px;
+}
+
+.markHalo {
+  fill: none;
+  stroke: var(--mark-tone);
+  stroke-width: 6px;
+  opacity: 0.35;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: markPulse 1.2s var(--ease-out) infinite;
+}
+
+@keyframes markPulse {
+  from {
+    transform: scale(1);
+    opacity: 0.45;
+  }
+  to {
+    transform: scale(1.9);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .markHalo {
+    animation: none;
+  }
+}

@@ -60,6 +60,8 @@ import {
 } from "./SheetCam";
 import { useCamSetup } from "../workspace/useCamSetup";
 import type { NestSheetEdit, NestCounts } from "@/lib/nesting/nestDoc";
+import { locate } from "@/lib/machining/locate";
+import type { Problem } from "@/lib/machining/choices";
 import styles from "./studio.module.css";
 import { randomUUID } from "@/lib/uuid";
 
@@ -435,6 +437,8 @@ export function NestStudio({
   const setHeld = (next: Counts) =>
     change((st) => ({ ...st, edit: { ...st.edit, held: cleanCounts(next) } }));
   const [hover, setHover] = useState<number | null>(null);
+  // The decision question under the pointer or focus, shown on the open sheet.
+  const [pointAt, setPointAt] = useState<Problem | null>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
   const [bump, setBump] = useState<{
     id: string;
@@ -1676,6 +1680,11 @@ export function NestStudio({
         const name = sheetName(sheet.key);
         const counts = new Map<number, number>();
         for (const p of result.placed) counts.set(p.partId, (counts.get(p.partId) ?? 0) + 1);
+        // Only while the question is still open on this sheet.
+        const pointed =
+          pointAt && doc?.decisions?.open.some((q) => q.key === pointAt.key && q.part_id === pointAt.part_id) ? pointAt : null;
+        const outline = pointed ? byId.get(pointed.part_id)?.outline : null;
+        const marks = pointed && outline ? new Map([[pointed.part_id, locate(outline, pointed)]]) : undefined;
         return (
           <div className={styles.focus}>
             <div className={styles.focusBar}>
@@ -1696,10 +1705,11 @@ export function NestStudio({
                   margins={result.sheet.margins}
                   placed={result.placed}
                   parts={byId}
-                  highlight={hover}
+                  highlight={pointed ? pointed.part_id : hover}
                   onHover={setHover}
                   grid={false}
                   label={name}
+                  marks={marks}
                 />
               </div>
               <aside className={styles.focusAside} aria-label={`${name} CAM`} data-tour="nest-cam">
@@ -1716,6 +1726,7 @@ export function NestStudio({
                   }}
                   onUnlock={() => nest.act("unlock", { plate_id: doc!.plate_id })}
                   onDecide={(part_id, key, choice) => nest.act("decide", { part_id, key, choice })}
+                  onPoint={setPointAt}
                   partName={(id) => byId.get(id)?.name ?? `Part ${id}`}
                   onDelete={async () => {
                     await nest.act("finish", { plate_id: doc!.plate_id });
