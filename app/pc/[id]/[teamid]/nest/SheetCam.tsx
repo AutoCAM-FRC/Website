@@ -4,8 +4,8 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { ArrowUpRight, Check, Download, LoaderCircle, Lock, LockOpen, Send, Trash2, TriangleAlert } from "lucide-react";
 import { MachinePicker, ToolPicker } from "@/components/StepLayout/CamPickers";
 import { hasDownloadableResult, resultError } from "@/lib/jobResult";
-import type { NestJobState, NestSheetDoc } from "@/lib/nesting/nestDoc";
-import { etaText } from "@/lib/nesting/eta";
+import type { NestSheetDoc } from "@/lib/nesting/nestDoc";
+import { useCamEta } from "@/components/useCamEta";
 import { tooBigFor } from "@/lib/nesting/sheetSize";
 import type { useCamSetup } from "../workspace/useCamSetup";
 import { fetchJob } from "../workspace/api";
@@ -64,52 +64,15 @@ export function lockedStatus(sheet: NestSheetDoc): JobStatus {
   return { label: "Queued", title: "Waiting for the Runner", tone: "busy", progress: 8, step: 0 };
 }
 
+/** Being worked on now: checking, in CAM, or waiting on an answer partway. */
+export const isWorking = (sheet: NestSheetDoc | null) =>
+  Boolean(sheet?.locked) && ["busy", "ask"].includes(lockedStatus(sheet!).tone);
+
 const STEPS = ["Layout check", "CAM", "Ready"] as const;
-
-/** Whether this browser has downloaded a CAM job's programs: Delete waits for it. */
-// ── CAM ETA ──
-// One clock for the page, ticking each second only while an ETA is shown.
-const clock = { now: 0, timer: 0, listeners: new Set<() => void>() };
-function subscribeClock(notify: () => void) {
-  clock.listeners.add(notify);
-  if (!clock.timer)
-    clock.timer = window.setInterval(() => {
-      clock.now = Date.now();
-      for (const listener of clock.listeners) listener();
-    }, 1000);
-  return () => {
-    clock.listeners.delete(notify);
-    if (!clock.listeners.size) {
-      window.clearInterval(clock.timer);
-      clock.timer = 0;
-    }
-  };
-}
-const readClock = () => (clock.now ||= Date.now());
-// When this browser first heard each ETA: the server's elapsed counts from then.
-const heardAt = new Map<string, number>();
-function heard(key: string) {
-  if (!heardAt.has(key)) heardAt.set(key, Date.now());
-  return heardAt.get(key)!;
-}
-
-/** A running CAM job's time left, ticking: null when there's no estimate. */
-function useCamEta(job: NestJobState | null) {
-  const eta = job && (job.status === "queued" || job.status === "running") ? (job.eta ?? null) : null;
-  const now = useSyncExternalStore(eta ? subscribeClock : noSubscribe, readClock, () => 0);
-  if (!eta || !now) return null;
-  const started = heard(`${job!.id}:${eta.elapsed}`) - eta.elapsed * 1000;
-  const elapsed = Math.max(0, (now - started) / 1000);
-  return {
-    text: etaText(eta.expected - elapsed),
-    /** How far through, 0–1: never quite full until it's done. */
-    share: Math.min(0.96, elapsed / Math.max(1, eta.expected)),
-  };
-}
-const noSubscribe = () => () => {};
 
 const downloadedKey = (jobId: number) => `autocam:cam-downloaded:${jobId}`;
 const downloadedEvent = "autocam:cam-downloaded";
+/** Whether this browser has downloaded a CAM job's programs: Delete waits for it. */
 export function useDownloaded(jobId: number | null) {
   return useSyncExternalStore(
     (notify) => {
@@ -220,9 +183,10 @@ export function SheetJobBar({
   large?: boolean;
 }) {
   const lockedNow = lockedStatus(sheet);
-  const eta = useCamEta(sheet.camJob);
+  const job = sheet.camJob;
+  const eta = useCamEta(job && (job.status === "queued" || job.status === "running") ? { id: job.id, running: job.status === "running", eta: job.eta } : null);
   // CAM's share of the bar runs from where it starts to nearly full.
-  const status = eta ? { ...lockedNow, progress: Math.round(lockedNow.progress + (97 - lockedNow.progress) * eta.share) } : lockedNow;
+  const status = eta?.share ? { ...lockedNow, progress: Math.round(lockedNow.progress + (97 - lockedNow.progress) * eta.share) } : lockedNow;
   const done = status.tone === "done";
   const tone = styles[`job_${status.tone}`];
   const progress = (className: string, width: number) => (
@@ -299,7 +263,7 @@ export function SheetJobBar({
           <li key={name} className={stepTone(i)}>
             <span
               className={styles.camSegTrack}
-              style={eta && i === status.step ? ({ "--fill": `${Math.round(eta.share * 100)}%` } as React.CSSProperties) : undefined}
+              style={eta?.share && i === status.step ? ({ "--fill": `${Math.round(eta.share * 100)}%` } as React.CSSProperties) : undefined}
             />
             <span className={styles.camSegName}>{name}</span>
           </li>
@@ -307,7 +271,7 @@ export function SheetJobBar({
       </ol>
       {!done && status.title ? <p className={styles.camCardSub}>{status.title}</p> : null}
       {eta ? (
-        <p className={styles.camCardEta} aria-live="polite">
+        <p className={styles.camCardEta}>
           {eta.text}
         </p>
       ) : null}

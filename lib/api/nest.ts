@@ -32,8 +32,7 @@ import { createPlateJob } from "./plates/jobs";
 import { tutorialResultReady } from "@/lib/tutorial/cachedDemo";
 import { sheetMachining, sheetTools } from "./machining";
 import { camChoices, choiceTools, type Choice, type PartChoices } from "@/lib/machining/choices";
-import { estimateSeconds, fitPace, type CamPace } from "@/lib/nesting/eta";
-import { LEASE_MS } from "./jobClaims";
+import { camEtas } from "./camEta";
 
 /**
  * The shared nest page (app/pc/[id]/[teamid]/nest): every viewer sees the same
@@ -117,45 +116,11 @@ function jobState(job: typeof Jobs.$inferSelect | undefined): NestJobState | nul
   };
 }
 
-// The Runner renews a job's lease every 20 s while it works, so the last
-// expiry, less one lease, is about when it finished.
-const camSeconds = sql<number>`((${Jobs.payload}->'_claim'->>'expires_at')::bigint / 1000.0 - ${LEASE_MS / 1000} - extract(epoch from ${Jobs.created_at}::timestamptz))::float8`;
-const camParts = sql<number>`coalesce(jsonb_array_length(${Jobs.payload}->'arrangement'->'placements'), 0)::int`;
-
-/** How fast CAM has been for this team lately (everyone's, until it has a few jobs of its own). */
-async function camPace(tx: Transaction, teamId: number): Promise<CamPace> {
-  const recent = (team: boolean) =>
-    tx
-      .select({ parts: camParts, seconds: camSeconds })
-      .from(Jobs)
-      .where(
-        and(
-          eq(Jobs.kind, "plate:cam"),
-          isNotNull(Jobs.response),
-          sql`not (${Jobs.response} ? 'error')`,
-          sql`${Jobs.payload} ? '_claim'`,
-          team ? eq(Jobs.team_id, teamId) : undefined,
-        ),
-      )
-      .orderBy(desc(Jobs.id))
-      .limit(20);
-  const own = await recent(true);
-  return fitPace(own.length >= 3 ? own : await recent(false));
-}
-
-/** Give each running CAM job how long it should take and how long it has been going. */
+/** Give each queued or running CAM job how long it should take and how long it has been going. */
 async function addEtas(tx: Transaction, teamId: number, sheets: NestSheetDoc[]) {
   const going = sheets.map((s) => s.camJob).filter((j): j is NestJobState => !!j && (j.status === "queued" || j.status === "running"));
-  if (!going.length) return;
-  const pace = await camPace(tx, teamId);
-  const rows = await tx
-    .select({ id: Jobs.id, parts: camParts, elapsed: sql<number>`extract(epoch from (localtimestamp - ${Jobs.created_at}))::float8` })
-    .from(Jobs)
-    .where(inArray(Jobs.id, going.map((j) => j.id)));
-  for (const row of rows) {
-    const job = going.find((j) => j.id === row.id)!;
-    job.eta = { expected: estimateSeconds(pace, row.parts), elapsed: Math.max(0, Math.round(row.elapsed)) };
-  }
+  const etas = await camEtas(tx, teamId, "plate:cam", going.map((j) => j.id));
+  for (const job of going) job.eta = etas.get(job.id);
 }
 
 /** Each plate's latest arrange and CAM job. */
@@ -491,7 +456,7 @@ export const PostDecide = routeFactory(async (req, authType, tx, id) => {
   return routeResponse(200, await loadDoc(tx, reloaded!));
 }, { user: { emailVerified: true }, apiKey: { scopes: [scopes.plates.write] } });
 
-/** POST /api/pc/{id}/nest/unlock: a sent sheet nests again; its parts go back to unplaced. Its jobs stay as history. */
+/** POST /api/pc/{id}/nest/unlock: a sent sheet nests again; its parts go back to unplaced and lose their hole and corner answers. Its jobs stay as history. */
 export const PostUnlock = routeFactory(async (req, authType, tx, id) => {
   const category = await lockCategory(tx, authType, id);
   const body = await parseSchema(await req.json(), NestUnlockPost);
@@ -499,6 +464,9 @@ export const PostUnlock = routeFactory(async (req, authType, tx, id) => {
   if (!plate) return routeResponse(404);
   if (await activeJob(tx, plate.id)) return routeResponse(409, { message: "Wait for this sheet's job to finish." });
   await reserveAssignments(tx, plate.id, category.id, [], true);
+  // Sent again, it asks about its holes and corners again: the answers on its parts go.
+  const onSheet = Object.keys(plateNest(plate).locked?.counts ?? {}).map(Number);
+  if (onSheet.length) await tx.update(Parts).set({ machining: null }).where(and(inArray(Parts.id, onSheet), eq(Parts.category_id, category.id)));
   // The sheet keeps its layouts: if nothing changed while it was locked, the
   // nest finds the same job for it, and every sheet keeps its layout.
   await tx.update(Plates).set({ nest: { ...plateNest(plate), locked: null, cam: null } }).where(eq(Plates.id, plate.id));

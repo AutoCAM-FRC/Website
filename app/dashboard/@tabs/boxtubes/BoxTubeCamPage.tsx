@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useId, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useState, type ReactNode } from "react";
 import dynamic from "next/dynamic";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import type { BoxTube } from "@/app/types";
 import { useDashboardEvents } from "@/app/dashboard/dashboardTeam";
 import { NoTeam } from "@/components/ui/NoTeam";
@@ -11,7 +11,9 @@ import { LinkButton, PrimaryButton } from "@/components/Buttons/Buttons";
 import { StepLayout } from "@/components/StepLayout/StepLayout";
 import { MachinePicker, ToolPicker } from "@/components/StepLayout/CamPickers";
 import layout from "@/components/StepLayout/stepLayout.module.css";
-import { fetchTube, fetchTubeStatus, startTubeCam } from "./boxTubeApi";
+import { tubeBusy, type TubeJobStatus } from "@/lib/jobResult";
+import { fetchTube, fetchTubeStatus, pollTubeStatus, startTubeCam } from "./boxTubeApi";
+import { TubeStatusCard } from "./TubeStatusCard";
 import { epicOf } from "./EpicFilter";
 import { tubeListHref } from "./links";
 import { useTubeCamSetup, type Orientation } from "./useTubeCamSetup";
@@ -58,7 +60,10 @@ function SetupSkeleton() {
   );
 }
 
-type Loaded = { id: number; tube: BoxTube | null; busy: boolean; error: string | null };
+type Loaded = { id: number; tube: BoxTube | null; status: TubeJobStatus; error: string | null };
+
+const POLL_MS = 2500;
+const NO_JOB: TubeJobStatus = { status: "pending", completedJobId: null, queuePosition: null, machiningTimeSeconds: null };
 
 function useTube(teamId: number | null, tubeId: number) {
   const [state, setState] = useState<Loaded | null>(null);
@@ -67,15 +72,25 @@ function useTube(teamId: number | null, tubeId: number) {
     let active = true;
     Promise.all([fetchTube(teamId, tubeId), fetchTubeStatus(tubeId)])
       .then(([tube, status]) => {
-        const busy = status.status === "in progress" || status.queuePosition != null;
-        if (active) setState({ id: tubeId, tube, busy, error: null });
+        if (active) setState({ id: tubeId, tube, status, error: null });
       })
-      .catch((err: Error) => active && setState({ id: tubeId, tube: null, busy: false, error: err.message }));
+      .catch((err: Error) => active && setState({ id: tubeId, tube: null, status: NO_JOB, error: err.message }));
     return () => {
       active = false;
     };
   }, [teamId, tubeId]);
-  return state?.id === tubeId ? state : null;
+
+  // Keep the status live while the page is open, whoever starts the job.
+  const refresh = useCallback(async () => {
+    const status = await pollTubeStatus(tubeId);
+    if (status) setState((prev) => (prev?.id === tubeId ? { ...prev, status } : prev));
+  }, [tubeId]);
+  useEffect(() => {
+    const timer = setInterval(() => void refresh(), POLL_MS);
+    return () => clearInterval(timer);
+  }, [refresh]);
+
+  return { loaded: state?.id === tubeId ? state : null, refresh };
 }
 
 const ORIENTATIONS: Array<{ value: Orientation; label: string }> = [
@@ -83,8 +98,20 @@ const ORIENTATIONS: Array<{ value: Orientation; label: string }> = [
   { value: "horizontal", label: "Horizontal" },
 ];
 
-function TubeCamForm({ tube, busy, teamId, teamMaterialId }: { tube: BoxTube & { id: number }; busy: boolean; teamId: number; teamMaterialId: number | null }) {
-  const router = useRouter();
+function TubeCamForm({
+  tube,
+  status,
+  refresh,
+  teamId,
+  teamMaterialId,
+}: {
+  tube: BoxTube & { id: number };
+  status: TubeJobStatus;
+  refresh: () => Promise<void>;
+  teamId: number;
+  teamMaterialId: number | null;
+}) {
+  const busy = tubeBusy(status);
   const epicParam = useSearchParams().get("epic");
   const cam = useTubeCamSetup(teamId, teamMaterialId);
   const orientationName = useId();
@@ -111,10 +138,12 @@ function TubeCamForm({ tube, busy, teamId, teamMaterialId }: { tube: BoxTube & {
         orientation: cam.orientation,
         ...(cam.materialId != null ? { material_id: cam.materialId } : {}),
       });
-      router.push(backHref);
+      // Stay here: the status card takes over from the settings.
+      await refresh();
     } catch (err) {
       console.error("Failed to request box tube CAM job:", err);
       setError(err instanceof Error ? err.message : "Couldn’t start CAM.");
+    } finally {
       setSubmitting(false);
     }
   }
@@ -134,49 +163,50 @@ function TubeCamForm({ tube, busy, teamId, teamMaterialId }: { tube: BoxTube & {
       }
       aside={
         <>
-          {busy ? (
-            <div className={`${layout.section} ${layout.problem}`} role="alert">
-              <p className={layout.sectionText}>CAM is already running</p>
+          <TubeStatusCard status={status} name={tube.name} />
+          {/* The settings are for the next run, so they wait until this one is over. */}
+          {busy ? null : (
+            <>
+            <MachinePicker machines={cam.machines} loading={cam.loading} value={cam.machineId} onChange={cam.selectMachine} />
+            <fieldset className={layout.section}>
+              <legend className={layout.srOnly}>Orientation</legend>
+              <div className={styles.segmented}>
+                {ORIENTATIONS.map((option) => (
+                  <label key={option.value} className={`${layout.radio} ${cam.orientation === option.value ? layout.radioOn : ""}`}>
+                    <input
+                      type="radio"
+                      name={orientationName}
+                      value={option.value}
+                      checked={cam.orientation === option.value}
+                      onChange={() => cam.selectOrientation(option.value)}
+                    />
+                    <span>{option.label}</span>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+            <div className={layout.section}>
+              <label htmlFor={materialId} className={layout.srOnly}>
+                Material
+              </label>
+              <select
+                id={materialId}
+                className={styles.select}
+                value={cam.materialId ?? ""}
+                disabled={cam.materials.length === 0}
+                onChange={(e) => cam.selectMaterial(Number(e.target.value))}
+              >
+                {cam.materials.length === 0 ? <option value="">No materials</option> : null}
+                {cam.materials.map((material) => (
+                  <option key={material.id} value={material.id}>
+                    {material.name}
+                  </option>
+                ))}
+              </select>
             </div>
-          ) : null}
-          <MachinePicker machines={cam.machines} loading={cam.loading} value={cam.machineId} onChange={cam.selectMachine} />
-          <fieldset className={layout.section}>
-            <legend className={layout.srOnly}>Orientation</legend>
-            <div className={styles.segmented}>
-              {ORIENTATIONS.map((option) => (
-                <label key={option.value} className={`${layout.radio} ${cam.orientation === option.value ? layout.radioOn : ""}`}>
-                  <input
-                    type="radio"
-                    name={orientationName}
-                    value={option.value}
-                    checked={cam.orientation === option.value}
-                    onChange={() => cam.selectOrientation(option.value)}
-                  />
-                  <span>{option.label}</span>
-                </label>
-              ))}
-            </div>
-          </fieldset>
-          <div className={layout.section}>
-            <label htmlFor={materialId} className={layout.srOnly}>
-              Material
-            </label>
-            <select
-              id={materialId}
-              className={styles.select}
-              value={cam.materialId ?? ""}
-              disabled={cam.materials.length === 0}
-              onChange={(e) => cam.selectMaterial(Number(e.target.value))}
-            >
-              {cam.materials.length === 0 ? <option value="">No materials</option> : null}
-              {cam.materials.map((material) => (
-                <option key={material.id} value={material.id}>
-                  {material.name}
-                </option>
-              ))}
-            </select>
-          </div>
-          <ToolPicker loading={cam.loading} groups={cam.groups} selected={cam.selected} onToggle={cam.toggleTool} onToggleAll={cam.toggleGroup} />
+            <ToolPicker loading={cam.loading} groups={cam.groups} selected={cam.selected} onToggle={cam.toggleTool} onToggleAll={cam.toggleGroup} />
+            </>
+          )}
           {cam.error || error ? (
             <p className={layout.error} role="alert">
               {error ?? cam.error}
@@ -186,10 +216,12 @@ function TubeCamForm({ tube, busy, teamId, teamMaterialId }: { tube: BoxTube & {
       }
       footer={
         <>
-          <LinkButton href={backHref}>Cancel</LinkButton>
-          <PrimaryButton onClick={start} loading={submitting} disabled={!canStart}>
-            Start CAM
-          </PrimaryButton>
+          <LinkButton href={backHref}>{busy ? "Back" : "Cancel"}</LinkButton>
+          {busy ? null : (
+            <PrimaryButton onClick={start} loading={submitting} disabled={!canStart}>
+              {status.status === "completed" || status.status === "error" ? "Run CAM again" : "Start CAM"}
+            </PrimaryButton>
+          )}
         </>
       }
     />
@@ -199,7 +231,7 @@ function TubeCamForm({ tube, busy, teamId, teamMaterialId }: { tube: BoxTube & {
 /** Full-page CAM setup for one box tube, matching the plate CAM page. */
 export function BoxTubeCamPage({ tubeId }: { tubeId: number }) {
   const { team, teamsLoaded } = useDashboardEvents();
-  const loaded = useTube(team?.id ?? null, tubeId);
+  const { loaded, refresh } = useTube(team?.id ?? null, tubeId);
 
   if (!team && teamsLoaded) return <NoTeam />;
   if (!team || !loaded) return <SetupSkeleton />;
@@ -213,7 +245,8 @@ export function BoxTubeCamPage({ tubeId }: { tubeId: number }) {
   return (
     <TubeCamForm
       tube={loaded.tube as BoxTube & { id: number }}
-      busy={loaded.busy}
+      status={loaded.status}
+      refresh={refresh}
       teamId={team.id}
       teamMaterialId={team.box_tube_material_id ?? null}
     />

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { Problem, SheetTool } from "@/lib/machining/choices";
+import type { CamEta } from "./eta";
 
 /**
  * The shared nest page's saved state, as the browser and server exchange it.
@@ -112,11 +113,8 @@ export interface NestJobState {
   id: number;
   status: "queued" | "running" | "done" | "failed";
   message: string | null;
-  /**
-   * CAM still going: how long it usually takes for this many parts, and how
-   * long it has been going, in seconds (both from the server's clock).
-   */
-  eta?: { expected: number; elapsed: number };
+  /** CAM still going: how long it should take and has taken so far. */
+  eta?: CamEta;
 }
 
 /** A finished layout and the signature of what it was nested from. */

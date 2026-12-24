@@ -54,6 +54,7 @@ import {
   SheetCamButton,
   SheetCamPanel,
   SheetJobBar,
+  isWorking,
   useDownloaded,
   type CamSelection,
   type ToolWarning,
@@ -1760,12 +1761,17 @@ export function NestStudio({
       })()
     : null;
 
+  // Sheets being worked on come first; each keeps its number, so "Sheet 3" is
+  // the same sheet wherever it shows.
+  const working = (s: StudioSheet) => isWorking(saved.get(s.key) ?? null);
+  const inOrder = [...sheets.filter(working), ...sheets.filter((s) => !working(s))];
+
   const sheetGrid = (
     <div
       className={`${styles.sheets} ${sheets.length === 1 ? styles.sheetsOne : ""}`}
       data-tour="nest-sheets"
     >
-      {sheets.map((sheet) => {
+      {inOrder.map((sheet) => {
         const locked = lockedOf(sheet.key);
         const index = runIndex.get(sheet.key) ?? null;
         const result = shownResult(sheet.key);

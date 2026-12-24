@@ -8,6 +8,7 @@ import { checkUserTeam, CommonAuthorization, Conflict, parseSchema, routeFactory
 import { apiKey, userSession } from "../auth";
 import { scopeNames as scopes } from "@/lib/scopes";
 import { Job, queuePositionSubquery } from "../jobs";
+import { camEtas } from "../camEta";
 
 import { Materials, Teams } from "@/lib/db/schema/core";
 import { ToolSelection, validateToolSelection } from "../jobValidation";
@@ -94,7 +95,10 @@ export const GET = routeFactory(async (req, authType, tx, id) => {
   const result = (await tx.select().from(BoxTubeJobs)
     .innerJoin(subquery, eq(BoxTubeJobs.job_id, subquery.id))
     .where(eq(BoxTubeJobs.box_tube_id, id))).map(x => x.job);
-  return routeResponse(200, await parseSchema(result, zod.array(JobSchema)));
+  const jobs = await parseSchema(result, zod.array(JobSchema));
+  // How long the job still going should take, for the page's countdown.
+  const etas = await camEtas(tx, tube!.team_id, "box_tube", result.filter((job) => job.response === null).map((job) => job.id));
+  return routeResponse(200, jobs.map((job) => (etas.has(job.id) ? { ...job, eta: etas.get(job.id) } : job)));
 }, { user: {}, apiKey: { scopes: [scopes.jobs.read] } });
 
 export const POST = routeFactory(async (req, authType, tx, box_tube_id) => {

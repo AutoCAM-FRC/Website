@@ -1,11 +1,11 @@
 /**
- * How long a sheet's CAM takes, from how long it has taken before: seconds =
- * base + perPart × parts placed, fitted to recent successful CAM jobs. Only a
- * guide for the page, so people know to wait; nothing depends on it.
+ * How long a CAM job takes, from how long earlier ones took: the same sheet or
+ * tube's last runs when it has any, else what recent jobs suggest. Only a guide
+ * for the page, so people know to wait; nothing depends on it.
  */
 
 export interface CamPace {
-  /** Seconds every job takes: queue, Fusion opening the document, posting. */
+  /** Seconds every job takes: Fusion opening the document, posting. */
   base: number;
   /** Seconds each placed part adds. */
   perPart: number;
@@ -14,6 +14,20 @@ export interface CamPace {
 export interface CamSample {
   parts: number;
   seconds: number;
+}
+
+/** A finished job, or the one being estimated: the plate or tube it was for. */
+export interface CamRun {
+  target: number | null;
+  parts: number;
+}
+
+/** What the page gets about a job still going (seconds, by the server's clock). */
+export interface CamEta {
+  /** How long it should take from when Fusion starts it; null with nothing to go on. */
+  expected: number | null;
+  /** How long Fusion has been on it; 0 while it's queued. */
+  elapsed: number;
 }
 
 /** Before a team has CAM history: about what the Runner took in December 2026. */
@@ -37,16 +51,40 @@ export function fitPace(samples: CamSample[]): CamPace {
   return { base, perPart };
 }
 
-/** The expected seconds for a sheet with this many parts. */
-export function estimateSeconds(pace: CamPace, parts: number): number {
-  return Math.round(pace.base + pace.perPart * Math.max(1, parts));
+const median = (ns: number[]) => {
+  const s = [...ns].sort((a, b) => a - b);
+  const mid = s.length >> 1;
+  return s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
+};
+
+/** Earlier runs of the same sheet to go by: enough to smooth one odd run. */
+const SAME_TARGET_RUNS = 3;
+
+/**
+ * The seconds a job should take. `history` is finished, successful jobs of its
+ * kind, newest first. The same plate or tube with as many parts is the best
+ * guide; else a plate goes by its part count and a tube by the usual tube.
+ */
+export function expectedSeconds(kind: "plate" | "tube", job: CamRun, history: (CamRun & { seconds: number })[]): number | null {
+  const ok = history.filter((h) => h.seconds > 0 && h.seconds < 3600);
+  const same = ok.filter((h) => h.target !== null && h.target === job.target && h.parts === job.parts).slice(0, SAME_TARGET_RUNS);
+  if (same.length) return Math.round(median(same.map((h) => h.seconds)));
+  if (kind === "tube") return ok.length ? Math.round(median(ok.map((h) => h.seconds))) : null;
+  const pace = fitPace(ok);
+  return Math.round(pace.base + pace.perPart * Math.max(1, job.parts));
+}
+
+/** Seconds as a person says them: "42 s", "1 min 5 s". */
+export function secondsText(seconds: number): string {
+  const s = Math.max(0, Math.round(seconds));
+  if (s < 60) return `${s} s`;
+  const rest = s % 60;
+  return `${Math.floor(s / 60)} min${rest ? ` ${rest} s` : ""}`;
 }
 
 /** What the page says with this many seconds left (negative: past the estimate). */
 export function etaText(remaining: number): string {
-  if (remaining <= -60) return "Taking longer than usual; still working";
-  if (remaining <= 5) return "Almost done…";
-  if (remaining < 60) return `About ${Math.ceil(remaining / 5) * 5} s left`;
-  const minutes = Math.round(remaining / 60);
-  return `About ${minutes} min left`;
+  if (remaining <= -45) return "Taking longer than usual; still working";
+  if (remaining < 1) return "Finishing up…";
+  return `About ${secondsText(Math.ceil(remaining))} left`;
 }
