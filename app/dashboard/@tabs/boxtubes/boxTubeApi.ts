@@ -20,18 +20,21 @@ async function errorText(res: Response, fallback: string): Promise<string> {
   return text || fallback;
 }
 
-/** Latest CAM job state for one tube; failures read as "no job yet" so the list still renders. */
-export async function fetchTubeStatus(boxTubeId: number): Promise<TubeJobStatus> {
+/** Latest CAM job state for one tube, or null when it can't be read just now. */
+export async function pollTubeStatus(boxTubeId: number): Promise<TubeJobStatus | null> {
   try {
     const res = await demoFetch(`/api/boxTubes/${boxTubeId}/jobs`, NO_CACHE);
-    if (!res.ok) return NO_JOB;
+    if (!res.ok) return null;
     const jobs = (await res.json()) as Parameters<typeof tubeJobStatus>[0];
     return Array.isArray(jobs) && jobs.length > 0 ? tubeJobStatus(jobs) : NO_JOB;
   } catch (err) {
     console.error("Failed to fetch jobs for box tube", boxTubeId, err);
-    return NO_JOB;
+    return null;
   }
 }
+
+/** The same for a first load; a failure reads as "no job yet" so the page still renders. */
+export const fetchTubeStatus = async (boxTubeId: number): Promise<TubeJobStatus> => (await pollTubeStatus(boxTubeId)) ?? NO_JOB;
 
 export async function fetchTeamTubes(teamId: number): Promise<BoxTubeWithStatus[]> {
   const res = await demoFetch(`/api/teams/${teamId}/boxTubes`, NO_CACHE);

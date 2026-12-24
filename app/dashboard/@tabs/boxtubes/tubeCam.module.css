@@ -104,3 +104,107 @@
     animation: none !important;
   }
 }
+
+/* Where the tube's latest CAM job is (TubeStatusCard.tsx). */
+.status {
+  --tone: var(--accent);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-4);
+  background: var(--surface-1);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+}
+
+.statusFailed {
+  --tone: var(--danger);
+  border-color: color-mix(in srgb, var(--danger) 45%, var(--border));
+}
+
+.status p {
+  margin: 0;
+}
+
+.statusLabel {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--text-strong);
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.statusLabel svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  color: var(--tone);
+}
+
+.statusSpin {
+  animation: statusSpin 1s linear infinite;
+}
+
+@keyframes statusSpin {
+  to { transform: rotate(360deg); }
+}
+
+.statusBar {
+  position: relative;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--text) 10%, transparent);
+}
+
+.statusFill,
+.statusSweep {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--tone);
+}
+
+.statusFill {
+  transition: width 1s linear;
+}
+
+/* No estimate yet: a block that sweeps across instead of filling. */
+.statusSweep {
+  width: 30%;
+  animation: statusSweep 1.6s ease-in-out infinite;
+}
+
+@keyframes statusSweep {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(340%); }
+}
+
+.statusEta {
+  color: var(--text-strong);
+  font-size: var(--fs-body);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.statusDetail {
+  color: var(--muted);
+  font-size: var(--fs-secondary);
+}
+
+/* The Runner's messages can run to several lines. */
+.statusError {
+  color: var(--text);
+  font-size: var(--fs-secondary);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .statusSpin,
+  .statusSweep {
+    animation: none;
+  }
+}

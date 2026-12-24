@@ -117,7 +117,7 @@ export const Request = routeFactory(async (req, authType, tx) => {
   const [next]=await tx.select().from(Jobs).where(and(sql`(${Jobs.team_id} = ${teamId} OR (${hosted} AND EXISTS (SELECT 1 FROM ${PracticeWorkspaces} WHERE ${PracticeWorkspaces.team_id} = ${Jobs.team_id} AND ${PracticeWorkspaces.mode} = 'demo'))) AND NOT EXISTS (SELECT 1 FROM ${PracticeWorkspaces} WHERE ${PracticeWorkspaces.team_id} = ${Jobs.team_id} AND ${PracticeWorkspaces.mode} = 'onboarding') AND NOT EXISTS (SELECT 1 FROM ${PracticeWorkspaces} JOIN ${DemoGuests} ON ${PracticeWorkspaces.owner} = ${DemoGuests.user_id} WHERE ${PracticeWorkspaces.team_id} = ${Jobs.team_id} AND ${DemoGuests.expires_at} <= now())`,isNull(Jobs.claimed_by),isNull(Jobs.response))).orderBy(asc(Jobs.created_at),asc(Jobs.id)).for('update',{skipLocked:true}).limit(1);
   if(!next) return routeResponse(204);
   const token=randomUUID();
-  const payload={...(next.payload as Record<string,unknown>),_claim:{token,expires_at:Date.now()+LEASE_MS}};
+  const payload={...(next.payload as Record<string,unknown>),_claim:{token,expires_at:Date.now()+LEASE_MS,started_at:Date.now()}};
   const [job]=await tx.update(Jobs).set({claimed_by:authType.keyDigest,payload}).where(eq(Jobs.id,next.id)).returning();
   return routeResponse(200,{...await parseSchema(job,RequestSchema),claim_token:token});
 }, { apiKey: { scopes: [scopes.jobs.process] } });
@@ -149,7 +149,8 @@ export const Complete = routeFactory(async (req, authType, tx) => {
     if(job.kind==='plate:arrange' ? !(bytes[0]===137 && bytes[1]===80 && bytes[2]===78 && bytes[3]===71) : !(bytes[0]===80 && bytes[1]===75)) return routeResponse(422,{message:'Invalid job artifact type'});
     await client.send(new PutObjectCommand({Bucket:process.env.AUTOCAM_BUCKET,Key:`teams/${job.team_id}/jobs/${job.id}`,ACL:'private',Body:bytes,ContentType:job.kind==='plate:arrange'?'image/png':'application/zip'}));
   }
-  await tx.update(Jobs).set({response:body.data}).where(eq(Jobs.id,job.id));
+  const payload={...(job.payload as Record<string,unknown>),_claim:{...claimFrom(job.payload)!,finished_at:Date.now()}};
+  await tx.update(Jobs).set({response:body.data,payload}).where(eq(Jobs.id,job.id));
   if(job.kind==='plate:arrange') {
     // A nest sheet sent to CAM gets its CAM job as soon as the Runner approves its layout.
     // In a savepoint: a problem queueing CAM must never lose the Runner's result.

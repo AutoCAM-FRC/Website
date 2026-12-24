@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { fetchTeamTubes, fetchTubeStatus, type BoxTubeWithStatus } from "./boxTubeApi";
+import { fetchTeamTubes, pollTubeStatus, type BoxTubeWithStatus } from "./boxTubeApi";
 
 const POLL_MS = 5000;
 
@@ -29,12 +29,13 @@ export function useBoxTubes(teamId: number | null) {
     let active = true;
     const timer = setInterval(async () => {
       const list = ids.split(",").map(Number);
-      const updates = await Promise.all(list.map(async (id) => [id, await fetchTubeStatus(id)] as const));
+      const updates = await Promise.all(list.map(async (id) => [id, await pollTubeStatus(id)] as const));
       if (!active) return;
-      const byId = new Map(updates);
+      // A tube whose check failed keeps the status it had.
+      const byId = new Map(updates.filter(([, status]) => status !== null));
       setState((prev) => ({
         ...prev,
-        tubes: prev.tubes?.map((tube) => (byId.has(tube.id) ? { ...tube, error: undefined, ...byId.get(tube.id) } : tube)) ?? null,
+        tubes: prev.tubes?.map((tube) => (byId.has(tube.id) ? { ...tube, error: undefined, eta: undefined, ...byId.get(tube.id) } : tube)) ?? null,
       }));
     }, POLL_MS);
     return () => {

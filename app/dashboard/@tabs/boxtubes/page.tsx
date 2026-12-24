@@ -15,6 +15,8 @@ import { useBoxTubes } from "./useBoxTubes";
 import { downloadTubeBundle, type BoxTubeWithStatus } from "./boxTubeApi";
 import { tubeCamHref } from "./links";
 import { zoomIntoSetup } from "./tubeZoom";
+import { busyTubesFirst, tubeBusy } from "@/lib/jobResult";
+import { useCamEta } from "@/components/useCamEta";
 import styles from "./boxtubes.module.css";
 
 type Tone = "idle" | "busy" | "done" | "failed";
@@ -69,7 +71,10 @@ function TubeCard({ tube, epic }: { tube: BoxTubeWithStatus; epic: string | null
   const [downloading, setDownloading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const router = useRouter();
-  const stage = stageOf(tube);
+  const running = tube.status === "in progress";
+  const eta = useCamEta(tubeBusy(tube) && tube.jobId ? { id: tube.jobId, running, eta: tube.eta } : null);
+  const still = stageOf(tube);
+  const stage = running && eta ? { ...still, detail: eta.text, progress: eta.share === null ? still.progress : Math.round(eta.share * 100) } : still;
   const subsystem = epicOf(tube);
 
   const body = (
@@ -155,7 +160,7 @@ function TubeCard({ tube, epic }: { tube: BoxTubeWithStatus; epic: string | null
   };
   return (
     <div className={styles.tc}>
-      <Link className={styles.tcCover} href={href} onClick={open} aria-label={`${stage.tone === "failed" ? "Run CAM again for" : "Run CAM for"} ${tube.name}`} />
+      <Link className={styles.tcCover} href={href} onClick={open} aria-label={`${stage.tone === "failed" ? "Run CAM again for" : stage.tone === "busy" ? "CAM status of" : "Run CAM for"} ${tube.name}`} />
       {body}
     </div>
   );
@@ -216,7 +221,7 @@ function Boxtubes() {
   }
 
   const epic = epicParam && tubes.some((tube) => epicOf(tube) === epicParam) ? epicParam : null;
-  const visible = epic ? tubes.filter((tube) => epicOf(tube) === epic) : tubes;
+  const visible = busyTubesFirst(epic ? tubes.filter((tube) => epicOf(tube) === epic) : tubes);
 
   return (
     <Page title={epic ? `Box tubes · ${epic}` : "Box tubes"}>
